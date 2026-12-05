@@ -1,0 +1,326 @@
+[
+  {
+    "id": "morning-firmware-init",
+    "title": "Morning Firmware Initialization",
+    "subtitle": "Boot calmo del sistema prima di aprire Slack, Jira o il primo DSP pipeline.",
+    "durationSec": 180,
+    "breath": {
+      "inhaleSec": 4,
+      "holdSec": 2,
+      "exhaleSec": 6,
+      "restSec": 2
+    },
+    "audioFile": "zen/morning-firmware-init.mp3",
+    "steps": [
+      {
+        "atSec": 0,
+        "text": "Benvenuto alla fase di boot, Andrea. Prima di caricare notifiche e backlog, verifica il clock interno con un respiro lungo e silenzioso."
+      },
+      {
+        "atSec": 28,
+        "text": "Inspira per quattro secondi, lasciando spazio al nuovo ciclo. Trattieni due secondi, poi espira in sei secondi scaricando la latenza residua di ieri."
+      },
+      {
+        "atSec": 60,
+        "text": "Esegui un rapido power-on self-test sulle spalle e sulla mandibola. Se c'è tensione, abbassa il gain fisico di tre decibel senza giudizio."
+      },
+      {
+        "atSec": 96,
+        "text": "Imposta l'intento della giornata in modalità incrementale: oggi non serve riscrivere tutta l'architettura entro mezzogiorno, basta un commit pulito alla volta."
+      },
+      {
+        "atSec": 132,
+        "text": "Verifica che l'headroom emotivo sia al massimo prima della prima call. La lucidità di un Director nasce dal silenzio tra un segnale e l'altro."
+      },
+      {
+        "atSec": 162,
+        "text": "Inizializzazione completata. Sistema stabile, noise floor basso, pronto a gestire codice, persone e imprevisti un passo alla volta."
+      }
+    ]
+  },
+  {
+    "id": "management-meeting-prep",
+    "title": "Management Meeting Preparation",
+    "subtitle": "Allineamento di fase e taratura del compressore vocale prima di un confronto strategico.",
+    "durationSec": 120,
+    "breath": {
+      "inhaleSec": 4,
+      "holdSec": 1,
+      "exhaleSec": 6,
+      "restSec": 1
+    },
+    "audioFile": "zen/management-meeting-prep.mp3",
+    "steps": [
+      {
+        "atSec": 0,
+        "text": "Due minuti di calibrazione prima di entrare in stanza. Lascia fuori dalla porta la fretta e prepara l'ascolto a banda larga."
+      },
+      {
+        "atSec": 24,
+        "text": "Inspira con calma e ricorda che un punto di vista diverso non è un bug del collega, ma un sensore aggiuntivo sul sistema."
+      },
+      {
+        "atSec": 50,
+        "text": "Attiva il filtro passa-basso sull'urgenza di replicare subito. Ascolta la frase intera dell'altro prima di compilare la risposta."
+      },
+      {
+        "atSec": 78,
+        "text": "Scegli un solo obiettivo incrementale per questa riunione: sbloccare il prossimo passo concreto vale più di vincere una disputa teorica."
+      },
+      {
+        "atSec": 102,
+        "text": "Controlla il tono di voce: caldo, fermo, misurato. Sei pronto per guidare la conversazione con autorevolezza e calma."
+      }
+    ]
+  },
+  {
+    "id": "acceptance-alternative-opinions",
+    "title": "Acceptance of Alternative Opinions",
+    "subtitle": "Protocollo per accogliere architetture, stime o visioni diverse dalla propria senza saturazione.",
+    "durationSec": 300,
+    "breath": {
+      "inhaleSec": 4,
+      "holdSec": 2,
+      "exhaleSec": 7,
+      "restSec": 2
+    },
+    "audioFile": "zen/acceptance-alternative-opinions.mp3",
+    "steps": [
+      {
+        "atSec": 0,
+        "text": "Quando un'idea altrui urta contro il nostro modello mentale, il cervello segnala subito un merge conflict. Fermati un attimo prima di forzare il push."
+      },
+      {
+        "atSec": 42,
+        "text": "Segui il respiro: inspira quattro secondi accogliendo il dato nuovo, espira sette secondi lasciando andare il bisogno di avere ragione subito."
+      },
+      {
+        "atSec": 90,
+        "text": "Distingui il segnale dall'ego. Se la proposta sembra fragile o troppo audace, trattala come un prototipo su un branch separato da osservare con curiosità."
+      },
+      {
+        "atSec": 144,
+        "text": "Prova a formulare mentalmente una domanda onesta invece di un'obiezione: cosa vede l'altra persona che dal mio punto di osservazione è fuori fase?"
+      },
+      {
+        "atSec": 198,
+        "text": "Ricorda l'approccio incrementale: anche un esperimento piccolo e reversibile può testare un'idea diversa senza mettere a rischio la produzione."
+      },
+      {
+        "atSec": 246,
+        "text": "Rilassa il diaframma e abbassa la guardia. Accettare altre prospettive non riduce la tua competenza tecnica; ne moltiplica la portata."
+      },
+      {
+        "atSec": 282,
+        "text": "Sessione completata. Torna al tavolo con curiosità scientifica e zero attrito personale."
+      }
+    ]
+  },
+  {
+    "id": "ego-garbage-collection",
+    "title": "Ego Garbage Collection",
+    "subtitle": "Deallocazione gentile di orgoglio difensivo, frustrazione da code review e vecchie polemiche.",
+    "durationSec": 240,
+    "breath": {
+      "inhaleSec": 4,
+      "holdSec": 2,
+      "exhaleSec": 6,
+      "restSec": 2
+    },
+    "audioFile": "zen/ego-garbage-collection.mp3",
+    "steps": [
+      {
+        "atSec": 0,
+        "text": "Anche i sistemi migliori accumulano oggetti orfani in memoria dopo discussioni intense. Dedichiamo quattro minuti a una pulizia pulita e senza drammi."
+      },
+      {
+        "atSec": 38,
+        "text": "Individua il pensiero che sta consumando più cicli di CPU: una critica ricevuta, un codice scritto male o una decisione che avresti preso diversamente."
+      },
+      {
+        "atSec": 80,
+        "text": "Con ogni espirazione lunga di sei secondi, togli il puntatore emotivo da quell'episodio. Il codice si refactora, la reputazione non è legata a una singola riga."
+      },
+      {
+        "atSec": 124,
+        "text": "Osserva dove l'orgoglio tecnico si traveste da rigore assoluto. Chiediti con affetto: voglio migliorare il sistema o voglio dimostrare che avevo previsto tutto?"
+      },
+      {
+        "atSec": 172,
+        "text": "Libera la RAM mentale da tutto ciò che non serve al prossimo passo utile. Lascia spazio per la leggerezza e per l'umorismo."
+      },
+      {
+        "atSec": 216,
+        "text": "Memoria liberata, heap ordinato. Puoi riprendere il lavoro con la mente leggera e disponibile."
+      }
+    ]
+  },
+  {
+    "id": "emergency-cooling",
+    "title": "Emergency Cooling",
+    "subtitle": "Intervento rapido anti-clipping quando la temperatura della discussione supera la soglia critica.",
+    "durationSec": 120,
+    "breath": {
+      "inhaleSec": 3,
+      "holdSec": 1,
+      "exhaleSec": 6,
+      "restSec": 2
+    },
+    "audioFile": "zen/emergency-cooling.mp3",
+    "steps": [
+      {
+        "atSec": 0,
+        "text": "Stop. Limiter attivo. Non dire altro per i prossimi centoventi secondi e appoggia entrambi i piedi a terra."
+      },
+      {
+        "atSec": 20,
+        "text": "Espira lentamente dalla bocca come se dovessi raffreddare un dissipatore rovente. Sei secondi fuori, tre secondi dentro."
+      },
+      {
+        "atSec": 45,
+        "text": "Sciogli la presa delle mani, abbassa le spalle e bevi un sorso d'acqua se puoi. Nessuna decisione critica va presa in thermal throttling."
+      },
+      {
+        "atSec": 72,
+        "text": "Ricorda che la persona davanti a te non è il problema: il problema è un sistema complesso che richiede tempo e test incrementali."
+      },
+      {
+        "atSec": 98,
+        "text": "Quando rientri, parla più piano del solito e proponi un passo piccolo o un rinvio di mezz'ora. La calma è il tuo miglior segnale di leadership."
+      }
+    ]
+  },
+  {
+    "id": "post-meeting-recovery",
+    "title": "Post Meeting System Recovery",
+    "subtitle": "Decompressione guidata dopo una call lunga, densa o ad alta carica di feedback.",
+    "durationSec": 300,
+    "breath": {
+      "inhaleSec": 4,
+      "holdSec": 2,
+      "exhaleSec": 6,
+      "restSec": 2
+    },
+    "audioFile": "zen/post-meeting-recovery.mp3",
+    "steps": [
+      {
+        "atSec": 0,
+        "text": "La riunione è finita. Chiudi il tab della call e concediti cinque minuti di buffer prima di saltare su un altro task."
+      },
+      {
+        "atSec": 44,
+        "text": "Lascia che il respiro torni regolare e profondo. Inspira per quattro secondi, espira per sei, permettendo al sistema nervoso di uscire dalla modalità reattiva."
+      },
+      {
+        "atSec": 92,
+        "text": "Se qualcosa è andato storto o il tono si è alzato, separa subito i fatti dalle interpretazioni. Cosa è stato deciso davvero e cosa è solo rumore residuo?"
+      },
+      {
+        "atSec": 145,
+        "text": "Appunta al massimo due azioni concrete emerse dalla call e metti il resto in pausa asincrona. Non tutto merita di restare in cache."
+      },
+      {
+        "atSec": 198,
+        "text": "Riconosci anche un solo aspetto positivo dello scambio: un rischio emerso in tempo, una chiarificazione utile, un compromesso onesto."
+      },
+      {
+        "atSec": 246,
+        "text": "Distendi gli occhi guardando lontano dallo schermo per qualche secondo. Stai recuperando piena dinamica."
+      },
+      {
+        "atSec": 282,
+        "text": "Recovery completato. Il sistema è di nuovo pulito e pronto per lavorare senza strascichi."
+      }
+    ]
+  },
+  {
+    "id": "smart-working-zen",
+    "title": "Smart Working Zen",
+    "subtitle": "Riconnessione tra stanza domestica, team remoto e ritmo umano senza alienazione da webcam.",
+    "durationSec": 300,
+    "breath": {
+      "inhaleSec": 4,
+      "holdSec": 2,
+      "exhaleSec": 6,
+      "restSec": 2
+    },
+    "audioFile": "zen/smart-working-zen.mp3",
+    "steps": [
+      {
+        "atSec": 0,
+        "text": "In smart working ogni discussione avviene dentro un rettangolo luminoso, senza il calore naturale di una stanza condivisa. Ritroviamo presenza fisica."
+      },
+      {
+        "atSec": 45,
+        "text": "Senti la sedia sotto di te, l'aria della stanza, i suoni reali intorno alla scrivania. Non sei un avatar in una grid di videochiamata."
+      },
+      {
+        "atSec": 96,
+        "text": "Quando un messaggio su Slack sembra freddo o brusco, ricorda che il testo taglia via il settanta per cento delle armoniche emotive. Presumi buona fede."
+      },
+      {
+        "atSec": 148,
+        "text": "Se senti salire l'isolamento o la stanchezza da microfono chiuso, alzati in piedi per un minuto e fai tre respiri profondi guardando fuori dalla finestra."
+      },
+      {
+        "atSec": 200,
+        "text": "Scegli una micro-connessione umana autentica con un collega: un ringraziamento sincero o una domanda leggera prima di parlare di ticket."
+      },
+      {
+        "atSec": 248,
+        "text": "Riallinea la postura e ricorda che la qualità del lavoro remoto nasce da confini chiari, pause vere e fiducia reciproca."
+      },
+      {
+        "atSec": 284,
+        "text": "Connessione ristabilita. Lavora da casa con presenza, equilibrio e un passo leggero."
+      }
+    ]
+  },
+  {
+    "id": "incremental-inner-peace",
+    "title": "Incremental Inner Peace",
+    "subtitle": "Meditazione profonda di otto minuti sull'arte di cambiare sistemi, idee e abitudini un passo alla volta.",
+    "durationSec": 480,
+    "breath": {
+      "inhaleSec": 4,
+      "holdSec": 3,
+      "exhaleSec": 7,
+      "restSec": 2
+    },
+    "audioFile": "zen/incremental-inner-peace.mp3",
+    "steps": [
+      {
+        "atSec": 0,
+        "text": "Mettiti comodo e concediti otto minuti interi fuori dall'urgenza delle grandi rivoluzioni. Questa è la tua architettura interiore, versione stabile."
+      },
+      {
+        "atSec": 56,
+        "text": "Segui il ritmo del respiro: quattro secondi di ingresso, tre di pausa sospesa, sette di rilascio lento. Ogni ciclo è una piccola iterazione di calma."
+      },
+      {
+        "atSec": 118,
+        "text": "Pensa a quanto ami costruire soluzioni solide passo dopo passo. Eppure, quando l'ansia o l'entusiasmo salgono, è facile pretendere tutto e subito da sé e dagli altri."
+      },
+      {
+        "atSec": 184,
+        "text": "Osserva con sorriso affettuoso quella parte di te che vorrebbe rifare il mondo in un solo sprint. Ringraziala per l'energia, poi riportala sul binario incrementale."
+      },
+      {
+        "atSec": 250,
+        "text": "Come in un filtro DSP ben progettato, la stabilità non arriva con un guadagno infinito ma con tanti stadi piccoli, puliti e verificabili."
+      },
+      {
+        "atSec": 318,
+        "text": "Applica la stessa gentilezza anche all'AI e ai nuovi strumenti: non serve padroneggiare ogni paradigma oggi, basta restare curiosi e lucidi sul prossimo esperimento."
+      },
+      {
+        "atSec": 388,
+        "text": "Senti il silenzio di fondo sotto tutti i pensieri. È il tuo headroom più prezioso: ampio, calmo, sempre disponibile quando rallenti."
+      },
+      {
+        "atSec": 452,
+        "text": "Apri gli occhi con calma. Un passo alla volta è più che sufficiente per arrivare lontano, con BDsound e con te stesso."
+      }
+    ]
+  }
+]

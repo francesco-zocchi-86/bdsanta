@@ -1,0 +1,322 @@
+[
+  {
+    "id": "phase-alignment",
+    "number": 1,
+    "title": "Phase Alignment",
+    "category": "Prevention",
+    "tagline": "Due onde identiche fuori fase si annullano; due colleghi anche.",
+    "instruction": "Prima di discutere la soluzione tecnica in call, chiedi a tutti di riassumere in una frase qual è il problema reale che state cercando di risolvere.",
+    "dspNote": "Se i segnali arrivano con 180 gradi di sfasamento sul bus di somma, alzare il volume crea solo cancellazione distruttiva.",
+    "qrSlug": "phase-alignment"
+  },
+  {
+    "id": "git-stash",
+    "number": 2,
+    "title": "Git Stash",
+    "category": "Intervention",
+    "tagline": "Non cancellare la tua idea brillante: parcheggiala al sicuro per dopo.",
+    "instruction": "Quando senti l'urgenza di correggere una deriva durante un meeting già teso, scrivi l'obiezione su un foglio o su una nota privata e rimetti l'attenzione su chi sta parlando.",
+    "dspNote": "Come `git stash push -m`, salva lo stato della working directory mentale senza sporcare il branch condiviso della conversazione.",
+    "qrSlug": "git-stash"
+  },
+  {
+    "id": "incremental-rollout",
+    "number": 3,
+    "title": "Incremental Rollout",
+    "category": "Legendary",
+    "tagline": "La firma del Maestro: un passo piccolo, misurabile e reversibile.",
+    "instruction": "Trasforma una discussione bloccata sul massimo sistema in un esperimento da 48 ore su un perimetro ristretto, con un criterio chiaro per valutarne l'esito.",
+    "dspNote": "Un deploy canary al 5% costa meno in sonno e in rollback di un big-bang release fatto sull'onda dell'entusiasmo.",
+    "qrSlug": "incremental-rollout"
+  },
+  {
+    "id": "legacy-code",
+    "number": 4,
+    "title": "Legacy Code",
+    "category": "Prevention",
+    "tagline": "Quel modulo brutto funziona in produzione dal 2019 per un motivo.",
+    "instruction": "Prima di definire 'orribile' un'architettura o una scelta passata, trova almeno una ragione storica o di vincolo reale per cui chi l'ha scritta ha deciso così.",
+    "dspNote": "Ogni workaround polveroso spesso nasconde un filtro anti-crash tarato su hardware reale che oggi non ricordi più.",
+    "qrSlug": "legacy-code"
+  },
+  {
+    "id": "dynamic-range",
+    "number": 5,
+    "title": "Dynamic Range",
+    "category": "Intervention",
+    "tagline": "Se ogni bug è un'emergenza P0, nulla è davvero prioritario.",
+    "instruction": "Scala volontariamente l'intensità emotiva della tua risposta al livello reale dell'impatto: usa tono leggero per dettagli estetici e riserva la fermezza ai rischi critici.",
+    "dspNote": "La loudness war distrugge l'espressività di una traccia audio esattamente come l'allarmismo cronico appiattisce un team engineering.",
+    "qrSlug": "dynamic-range"
+  },
+  {
+    "id": "code-review",
+    "number": 6,
+    "title": "Code Review",
+    "category": "Intervention",
+    "tagline": "Critica il diff, abbraccia il developer.",
+    "instruction": "Riscrivi ogni commento in PR sostituendo 'tu hai fatto' con 'questo blocco potrebbe...' e aggiungi almeno un apprezzamento esplicito su qualcosa di ben fatto.",
+    "dspNote": "Il linter verifica la sintassi del codice, ma la prosodia del commento decide se il team manterrà alto il rapporto segnale/rumore.",
+    "qrSlug": "code-review"
+  },
+  {
+    "id": "feedback-loop",
+    "number": 7,
+    "title": "Feedback Loop",
+    "category": "Prevention",
+    "tagline": "Attento al Larsen: microfono vicino alla cassa fa fischiare la stanza.",
+    "instruction": "Se una discussione ripete gli stessi due argomenti in cerchio da più di cinque minuti, interrompi il loop proponendo un cambio di formato o una pausa breve.",
+    "dspNote": "Quando l'uscita rientra nell'ingresso con guadagno maggiore di uno, il sistema entra in auto-oscillazione acuta in pochi millisecondi.",
+    "qrSlug": "feedback-loop"
+  },
+  {
+    "id": "hallucination-check",
+    "number": 8,
+    "title": "Hallucination Check",
+    "category": "Intervention",
+    "tagline": "Anche gli umani generano certezze ad alta confidenza senza fonti.",
+    "instruction": "Prima di reagire a una frase che ti sembra assurda — o prima di difendere una tua intuizione — verifica su log, metriche o codice quali fatti sono davvero osservati.",
+    "dspNote": "Un LLM sicuro di sé ma privo di grounding sembra convincente al 99%, proprio come il nostro bias di conferma nei momenti di stress.",
+    "qrSlug": "hallucination-check"
+  },
+  {
+    "id": "merge-conflict",
+    "number": 9,
+    "title": "Merge Conflict",
+    "category": "Intervention",
+    "tagline": "Due branch validi possono toccare le stesse righe senza avere torto.",
+    "instruction": "Esplicita quali vincoli dell'altra persona sono legittimi prima di mostrare i tuoi, poi cercate insieme una terza soluzione che salvi entrambi i requisiti chiave.",
+    "dspNote": "Risolvere un conflitto con `--ours` a occhi chiusi è veloce, finché non scopri in staging cosa hai sovrascritto.",
+    "qrSlug": "merge-conflict"
+  },
+  {
+    "id": "revolution-mode",
+    "number": 10,
+    "title": "Revolution Mode",
+    "category": "Legendary",
+    "tagline": "Allarme rosso: vuoi riscrivere tutto da zero entro venerdì.",
+    "instruction": "Se ti sorprendi a pensare 'buttiamo tutto e rifacciamo da capo', imponiti 24 ore di raffreddamento e scrivi prima una roadmap di tre micro-step incrementali.",
+    "dspNote": "La modalità rivoluzione scatta quando la frustrazione supera l'headroom: ottima energia creativa, pessimo piano di release.",
+    "qrSlug": "revolution-mode"
+  },
+  {
+    "id": "rubber-duck-cluster",
+    "number": 11,
+    "title": "Rubber Duck Cluster",
+    "category": "Self-Care",
+    "tagline": "Spiegalo a una papera prima di scaricarlo su un collega.",
+    "instruction": "Quando un problema ti manda in ebollizione, descrivilo ad alta voce per 90 secondi come se dovessi spiegarlo a una papera di gomma o a un prompt vuoto.",
+    "dspNote": "Verbalizzare un bug architetturale fuori dal contesto emotivo dimezza il jitter e fa emergere l'anello mancante da solo.",
+    "qrSlug": "rubber-duck-cluster"
+  },
+  {
+    "id": "oral-gain-reducer-6db",
+    "number": 12,
+    "title": "Oral Gain Reducer (-6 dB)",
+    "category": "Intervention",
+    "tagline": "Abbassa la voce di sei decibel: l'autorevolezza sale da sola.",
+    "instruction": "Al prossimo picco emotivo in riunione, parla deliberatamente più piano e più lentamente di quanto ti verrebbe naturale, mantenendo frasi corte.",
+    "dspNote": "Un attenuatore passivo sull'uscita vocale riduce immediatamente la distorsione percepita dall'interlocutore e riapre l'ascolto.",
+    "qrSlug": "oral-gain-reducer-6db"
+  },
+  {
+    "id": "cooling-coin",
+    "number": 13,
+    "title": "Cooling Coin",
+    "category": "Assisted",
+    "tagline": "Gettone ufficiale per una pausa tecnica di raffreddamento senza spiegazioni.",
+    "instruction": "Usa questa carta (o il pulsante in Modalità Assistita) per chiedere 60 secondi di pausa neutra o un bicchiere d'acqua prima di proseguire il confronto.",
+    "dspNote": "Ogni amplificatore in classe A merita un dissipatore adeguato; fermarsi due minuti evita il shutdown termico della stanza.",
+    "qrSlug": "cooling-coin"
+  },
+  {
+    "id": "emotional-envelope",
+    "number": 14,
+    "title": "Emotional Envelope",
+    "category": "Self-Care",
+    "tagline": "Attack lungo, release morbido: niente transienti appuntiti.",
+    "instruction": "Inserisci almeno tre secondi di silenzio consapevole tra la fine della frase altrui e l'inizio della tua risposta.",
+    "dspNote": "Un inviluppo ADSR con attack troppo veloce produce un click uditivo sgradevole su qualunque forma d'onda, inclusa una call mattutina.",
+    "qrSlug": "emotional-envelope"
+  },
+  {
+    "id": "noise-floor-check",
+    "number": 15,
+    "title": "Noise Floor Check",
+    "category": "Prevention",
+    "tagline": "Quanta parte della tua irritazione arriva da fame, sonno o troppe call?",
+    "instruction": "Prima di entrare in una discussione delicata, valuta da 1 a 5 il tuo livello fisico di stanchezza: se è alto, dichiara subito un limite di durata.",
+    "dspNote": "Se il noise floor del preamplificatore è già a -20 dB, anche un segnale debole manda il meter in zona rossa.",
+    "qrSlug": "noise-floor-check"
+  },
+  {
+    "id": "mute-switch",
+    "number": 16,
+    "title": "Mute Switch",
+    "category": "Assisted",
+    "tagline": "Il tasto mute è il miglior compressore mai inventato per lo smart working.",
+    "instruction": "Tieni il microfono su mute mentre qualcun altro espone una tesi che non condividi: annota due domande invece di sospirare o interrompere.",
+    "dspNote": "Tagliare il canale di ritorno durante la fase di analisi evita crosstalk indesiderato sul master bus della call.",
+    "qrSlug": "mute-switch"
+  },
+  {
+    "id": "anti-aliasing-filter",
+    "number": 17,
+    "title": "Anti-Aliasing Filter",
+    "category": "Intervention",
+    "tagline": "Non campionare l'urgenza altrui più velocemente della tua lucidità.",
+    "instruction": "Quando arrivano cinque richieste urgenti insieme su Slack, fermati, raggruppale in un elenco unico e chiedi quale singola cosa va fatta per prima.",
+    "dspNote": "Senza un filtro passa-basso prima del campionamento, le alte frequenze dell'ansia rientrano in banda come falsi allarmi fantasma.",
+    "qrSlug": "anti-aliasing-filter"
+  },
+  {
+    "id": "high-pass-ego",
+    "number": 18,
+    "title": "High-Pass Ego",
+    "category": "Recovery",
+    "tagline": "Taglia il rimbombo sotto gli 80 Hz dell'orgoglio personale.",
+    "instruction": "Dopo una discussione in cui hai dovuto cedere su un dettaglio tecnico, lascia andare la voglia di avere l'ultima parola e celebra comunque il risultato del team.",
+    "dspNote": "Le sub-armoniche dell'orgoglio consumano moltissima energia sul mix senza aggiungere alcuna intelligibilità al messaggio.",
+    "qrSlug": "high-pass-ego"
+  },
+  {
+    "id": "graceful-degradation",
+    "number": 19,
+    "title": "Graceful Degradation",
+    "category": "Recovery",
+    "tagline": "Se la riunione deraglia, salva l'essenziale senza far crashare la relazione.",
+    "instruction": "Quando capisci che non troverete accordo oggi, proponi gentilmente di chiudere con un solo next step di approfondimento offline.",
+    "dspNote": "Un buon firmware audio preferisce ridurre la banda o passare in mono piuttosto che produrre un pop digitale sulle casse.",
+    "qrSlug": "graceful-degradation"
+  },
+  {
+    "id": "latency-buffer",
+    "number": 20,
+    "title": "Latency Buffer",
+    "category": "Assisted",
+    "tagline": "Aggiungi 256 sample di margine prima di premere Invio.",
+    "instruction": "Scrivi la risposta pungente che ti viene di getto, poi aspetta 10 minuti prima di inviarla — oppure passala nel Traduttore Diplomatico.",
+    "dspNote": "Zero-latency monitoring è fantastico per cantare in studio, ma disastroso per rispondere a un'email passivo-aggressiva.",
+    "qrSlug": "latency-buffer"
+  },
+  {
+    "id": "dry-wet-mix",
+    "number": 21,
+    "title": "Dry/Wet Mix",
+    "category": "Self-Care",
+    "tagline": "Dosaggio sano tra rigore ingegneristico ed empatia umana.",
+    "instruction": "In un feedback difficile, mantieni il 70% di chiarezza oggettiva sui fatti e almeno il 30% di calore e riconoscimento verso l'impegno della persona.",
+    "dspNote": "Un riverbero al 100% wet fa perdere il fuoco del discorso; un segnale al 100% dry suona tagliente e faticoso da ascoltare.",
+    "qrSlug": "dry-wet-mix"
+  },
+  {
+    "id": "sample-rate-reset",
+    "number": 22,
+    "title": "Sample Rate Reset",
+    "category": "Recovery",
+    "tagline": "Alzati dalla sedia e cambia stanza fisica per tre minuti.",
+    "instruction": "Dopo una call pesante in smart working, stacca gli occhi dallo schermo, cammina fino a un'altra stanza e fai dieci respiri lenti.",
+    "dspNote": "Quando due clock vanno in drift asincrono compaiono click periodici: un hard reset fisico riallinea subito il PLL interiore.",
+    "qrSlug": "sample-rate-reset"
+  },
+  {
+    "id": "ground-loop-isolation",
+    "number": 23,
+    "title": "Ground Loop Isolation",
+    "category": "Recovery",
+    "tagline": "Non portare il ronzio di un progetto sulla call di un altro team.",
+    "instruction": "Prima di aprire una nuova riunione, chiudi i tab del problema precedente e dichiara mentalmente chiuso il vecchio contesto per i prossimi 30 minuti.",
+    "dspNote": "Un ronzio a 50 Hz tra masse diverse sporca l'intera catena audio finché non inserisci un trasformatore di isolamento galvanico.",
+    "qrSlug": "ground-loop-isolation"
+  },
+  {
+    "id": "zero-crossing-pause",
+    "number": 24,
+    "title": "Zero-Crossing Pause",
+    "category": "Legendary",
+    "tagline": "Taglia il discorso solo quando l'onda emotiva passa per lo zero.",
+    "instruction": "Se stai per interrompere o chiudere bruscamente una conversazione, aspetta il primo istante di respiro neutro e chiudi con una sintesi costruttiva.",
+    "dspNote": "Editare una forma d'onda esattamente sullo zero-crossing elimina il click di discontinuità e rende il montaggio invisibile.",
+    "qrSlug": "zero-crossing-pause"
+  },
+  {
+    "id": "pull-request-pace",
+    "number": 25,
+    "title": "Pull Request Pace",
+    "category": "Prevention",
+    "tagline": "Diff piccoli generano feedback gentili; diff da 2.000 righe generano guerre.",
+    "instruction": "Applica la regola delle PR piccole anche alle proposte strategiche: presenta un cambiamento per volta invece di un documento monolitico da approvare al volo.",
+    "dspNote": "La capacità di attenzione cognitiva satura esattamente come un buffer circolare troppo piccolo rispetto al burst in ingresso.",
+    "qrSlug": "pull-request-pace"
+  },
+  {
+    "id": "rollback-protocol",
+    "number": 26,
+    "title": "Rollback Protocol",
+    "category": "Recovery",
+    "tagline": "Chiedere scusa per un tono eccessivo è il miglior hotfix da senior.",
+    "instruction": "Se ti accorgi di aver alzato il tono o tagliato corto con un collega, manda entro un'ora un messaggio breve e sincero per riallineare la relazione.",
+    "dspNote": "Un rollback rapido e trasparente dimostra maturità operativa molto più di una difesa ostinata di un commit difettoso.",
+    "qrSlug": "rollback-protocol"
+  },
+  {
+    "id": "headroom-reserve",
+    "number": 27,
+    "title": "Headroom Reserve",
+    "category": "Self-Care",
+    "tagline": "Lascia sempre almeno 6 dB di margine tra te e lo 0 dBFS.",
+    "instruction": "Non riempire l'agenda di call consecutive senza pause: proteggi almeno 15 minuti cuscinetto tra una riunione impegnativa e la successiva.",
+    "dspNote": "Senza headroom di progetto, il primo picco imprevisto del mondo reale ti manda dritto in hard clipping.",
+    "qrSlug": "headroom-reserve"
+  },
+  {
+    "id": "async-reply",
+    "number": 28,
+    "title": "Async Reply",
+    "category": "Self-Care",
+    "tagline": "Non ogni messaggio su Slack richiede una risposta in realtime DSP.",
+    "instruction": "Quando un thread diventa carico o ambiguo, scrivi 'ci rifletto con calma e ti rispondo nel pomeriggio' invece di duellare in chat in diretta.",
+    "dspNote": "Passare dal processing sample-by-sample a un batch asincrono riduce il carico di CPU e migliora la precisione del filtro.",
+    "qrSlug": "async-reply"
+  },
+  {
+    "id": "token-budget",
+    "number": 29,
+    "title": "Token Budget",
+    "category": "Prevention",
+    "tagline": "Meno parole per argomento, più contesto utile nella finestra.",
+    "instruction": "Prima di un intervento complesso, condensa la tua tesi in tre punti essenziali da 30 secondi l'uno e lascia spazio alle reazioni degli altri.",
+    "dspNote": "Anche la context window umana va in overflow se spari un monologo da ottomila token senza checkpoint intermedi.",
+    "qrSlug": "token-budget"
+  },
+  {
+    "id": "active-listening-bus",
+    "number": 30,
+    "title": "Active Listening Bus",
+    "category": "Assisted",
+    "tagline": "Metti in solo il canale di chi parla prima di aprire il tuo microfono.",
+    "instruction": "Ripeti con parole tue in una riga ciò che hai capito della posizione dell'interlocutore e chiedi 'ho colto bene?' prima di proporre la tua.",
+    "dspNote": "Ascoltare in solo rivela dettagli e intenzioni che nel mix affollato della propria risposta mentale spariscono del tutto.",
+    "qrSlug": "active-listening-bus"
+  },
+  {
+    "id": "thermal-throttling",
+    "number": 31,
+    "title": "Thermal Throttling",
+    "category": "Assisted",
+    "tagline": "Quando la frequenza cala per sicurezza, non forzare l'overclock.",
+    "instruction": "Se avverti mascella tesa, respiro corto o battito accelerato, riconosci che il sistema sta proteggendo se stesso e rinvia decisioni irreversibili.",
+    "dspNote": "Un processore che riduce il clock sotto carico termico non è rotto: sta evitando di fondere il silicio.",
+    "qrSlug": "thermal-throttling"
+  },
+  {
+    "id": "golden-master",
+    "number": 32,
+    "title": "Golden Master",
+    "category": "Legendary",
+    "tagline": "Leadership calma: alta dinamica, zero distorsione, un passo alla volta.",
+    "instruction": "Chiudi la giornata annotando una sola situazione che hai gestito con più calma rispetto a sei mesi fa: è la tua nuova baseline di riferimento.",
+    "dspNote": "Il master finale non brilla per volume massimo, ma per equilibrio spettrale, chiarezza dei dettagli e piacere d'ascolto nel tempo.",
+    "qrSlug": "golden-master"
+  }
+]

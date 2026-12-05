@@ -1,0 +1,1202 @@
+[
+  {
+    "id": "l1-01",
+    "level": 1,
+    "tags": ["management", "code-debate"],
+    "text": "Headroom pieno, Andrea: oggi il tuo compressore interno può restare in bypass. Goditi la linearità finché dura il silenzio prima delle call.",
+    "actionHint": "Bevi un sorso d'acqua e sorridi prima di aprire la prima tab della giornata.",
+    "audioFile": "calm/l1-01.mp3"
+  },
+  {
+    "id": "l1-02",
+    "level": 1,
+    "tags": ["ai-hype", "management"],
+    "text": "Qualcuno in board dirà sicuramente che l'AI risolve tutto entro martedì. Tu annuisci con grazia e proponi un piccolo proof-of-concept misurabile.",
+    "actionHint": "Tieni pronto un numero reale di latenza o costo per riportare il discorso a terra.",
+    "audioFile": "calm/l1-02.mp3"
+  },
+  {
+    "id": "l1-03",
+    "level": 1,
+    "tags": ["code-debate"],
+    "text": "Se oggi vedi una funzione da trecento righe senza commenti, respira e pensa che è solo codice in attesa di un gentile refactoring incrementale.",
+    "actionHint": "Segnala un solo miglioramento piccolo invece di riscrivere mentalmente l'intero file.",
+    "audioFile": "calm/l1-03.mp3"
+  },
+  {
+    "id": "l1-04",
+    "level": 1,
+    "tags": ["smart-working"],
+    "text": "Modalità smart working nominale: microfono acceso solo quando serve, caffè caldo a destra e zero dramma se il corriere suona durante lo stand-up.",
+    "actionHint": "Verifica che le spalle siano rilassate lontano dalle orecchie mentre guardi il monitor.",
+    "audioFile": "calm/l1-04.mp3"
+  },
+  {
+    "id": "l1-05",
+    "level": 1,
+    "tags": ["management"],
+    "text": "Essere Director of Engineering significa avere la visione sull'intera architettura senza dover suonare personalmente ogni singolo strumento dell'orchestra.",
+    "actionHint": "Delega oggi una decisione tecnica di media importanza senza controllarne ogni riga.",
+    "audioFile": "calm/l1-05.mp3"
+  },
+  {
+    "id": "l1-06",
+    "level": 1,
+    "tags": ["ai-hype"],
+    "text": "Il tuo amore per l'AI è bellissimo, purché oggi non ti venga voglia di sostituire anche il buongiorno mattutino con un agente autonomo.",
+    "actionHint": "Scrivi un messaggio umano e diretto di ringraziamento a un collega senza usare nessun LLM.",
+    "audioFile": "calm/l1-06.mp3"
+  },
+  {
+    "id": "l1-07",
+    "level": 1,
+    "tags": ["code-debate", "smart-working"],
+    "text": "In BDsound i decibel si progettano con precisione chirurgica: mantieni lo stesso noise floor bassissimo anche nei commenti su GitHub.",
+    "actionHint": "Inizia la tua prossima code review evidenziando prima cosa funziona bene.",
+    "audioFile": "calm/l1-07.mp3"
+  },
+  {
+    "id": "l1-08",
+    "level": 1,
+    "tags": ["management"],
+    "text": "Un passo alla volta non è lentezza: è l'unico algoritmo che converge senza esplodere in produzione.",
+    "actionHint": "Scegli qual è l'unico risultato davvero importante di questa mattina e mettilo in cima.",
+    "audioFile": "calm/l1-08.mp3"
+  },
+  {
+    "id": "l1-09",
+    "level": 1,
+    "tags": ["smart-working", "ai-hype"],
+    "text": "Anche il miglior modello generativo ha bisogno di un prompt chiaro e di un po' di contesto. Tratta te stesso con la stessa pazienza.",
+    "actionHint": "Prima di partire a razzo, scrivi in tre righe l'obiettivo della prossima ora di lavoro.",
+    "audioFile": "calm/l1-09.mp3"
+  },
+  {
+    "id": "l1-10",
+    "level": 1,
+    "tags": ["code-debate"],
+    "text": "Oggi i meter sono verdi e la risposta in frequenza è piatta: momento perfetto per apprezzare chi fa domande scomode in fase di design.",
+    "actionHint": "Ringrazia il prossimo collega che solleva un dubbio prima del merge.",
+    "audioFile": "calm/l1-10.mp3"
+  },
+  {
+    "id": "l1-11",
+    "level": 1,
+    "tags": ["management", "smart-working"],
+    "text": "Tra una call e l'altra lascia almeno qualche minuto di silenzio analogico. Anche i DSP migliori hanno bisogno di clock cycle liberi per non andare in overrun.",
+    "actionHint": "Chiudi la call 3 minuti prima dell'ora per sgranchirti le gambe.",
+    "audioFile": "calm/l1-11.mp3"
+  },
+  {
+    "id": "l1-12",
+    "level": 1,
+    "tags": ["ai-hype", "code-debate"],
+    "text": "Se l'assistente AI ti propone una magia elegante ma incomprensibile, trattala come un filtro IIR instabile: testala con cautela prima di innamorartene.",
+    "actionHint": "Chiedi un test unitario in più prima di fidarti di una soluzione generata al volo.",
+    "audioFile": "calm/l1-12.mp3"
+  },
+  {
+    "id": "l1-13",
+    "level": 1,
+    "tags": ["management"],
+    "text": "Quando il tono è calmo, la tua competenza tecnica risuona dieci volte più forte di qualsiasi slide colorata.",
+    "actionHint": "Mantieni un respiro lento e regolare mentre presenti la roadmap di oggi.",
+    "audioFile": "calm/l1-13.mp3"
+  },
+  {
+    "id": "l1-14",
+    "level": 1,
+    "tags": ["smart-working"],
+    "text": "Lavorare da casa ti risparmia il traffico, ma non il bisogno di aria fresca: apri la finestra ogni tanto per fare un reset acustico della stanza.",
+    "actionHint": "Guarda fuori dalla finestra per 20 secondi fissando un punto lontano.",
+    "audioFile": "calm/l1-14.mp3"
+  },
+  {
+    "id": "l1-15",
+    "level": 1,
+    "tags": ["code-debate", "management"],
+    "text": "Una buona architettura software somiglia a una bella catena audio: pochi stadi chiari, zero guadagni inutili, tanta leggibilità.",
+    "actionHint": "Semplifica oggi una singola interfaccia o un singolo documento prima di aggiungere altro.",
+    "audioFile": "calm/l1-15.mp3"
+  },
+  {
+    "id": "l1-16",
+    "level": 1,
+    "tags": ["ai-hype"],
+    "text": "Ricorda che l'AI può riassumere un meeting in dieci secondi, ma solo tu sai cogliere quando un ingegnere sta dicendo 'va bene' con la voce di chi è stanco.",
+    "actionHint": "Chiedi a un membro del team come sta davvero, fuori dai soliti ticket.",
+    "audioFile": "calm/l1-16.mp3"
+  },
+  {
+    "id": "l1-17",
+    "level": 1,
+    "tags": ["code-debate"],
+    "text": "Se oggi nasce un dibattito su tabs vs spaces o su C++ vs Rust, sorridi: vuol dire che non ci sono bug critici in produzione.",
+    "actionHint": "Usa una battuta leggera per chiudere velocemente le discussioni di puro stile.",
+    "audioFile": "calm/l1-17.mp3"
+  },
+  {
+    "id": "l1-18",
+    "level": 1,
+    "tags": ["management", "ai-hype"],
+    "text": "L'entusiasmo per una nuova tecnologia è il carburante migliore del team, finché lo dosiamo con il contagocce dell'approccio incrementale.",
+    "actionHint": "Proponi un criterio di successo chiaro prima di avviare qualsiasi nuovo esperimento AI.",
+    "audioFile": "calm/l1-18.mp3"
+  },
+  {
+    "id": "l1-19",
+    "level": 1,
+    "tags": ["smart-working", "management"],
+    "text": "In videochiamata il tuo volto occupa mezzo schermo: un sorriso rilassato abbatte la resistenza all'ingresso di tutta la stanza virtuale.",
+    "actionHint": "Sciogli la mandibola e distendi la fronte prima di attivare la webcam.",
+    "audioFile": "calm/l1-19.mp3"
+  },
+  {
+    "id": "l1-20",
+    "level": 1,
+    "tags": ["code-debate"],
+    "text": "Non c'è bisogno di avere sempre la soluzione più furba della stanza: spesso la soluzione più noiosa è quella che ti fa dormire sereno il weekend.",
+    "actionHint": "Scegli oggi l'opzione tecnicamente più semplice che soddisfa i requisiti attuali.",
+    "audioFile": "calm/l1-20.mp3"
+  },
+  {
+    "id": "l1-21",
+    "level": 1,
+    "tags": ["smart-working"],
+    "text": "Lo smart working funziona alla grande quando proteggi la differenza tra modalità 'deep focus' e modalità 'sempre online'.",
+    "actionHint": "Imposta lo stato di Slack su focus per 45 minuti su un task che rimandi da giorni.",
+    "audioFile": "calm/l1-21.mp3"
+  },
+  {
+    "id": "l1-22",
+    "level": 1,
+    "tags": ["management", "code-debate"],
+    "text": "Un feedback dato con leggerezza a freddo vale dieci prediche appassionate a caldo.",
+    "actionHint": "Dai oggi un piccolo feedback costruttivo subito, mentre il contesto è ancora neutro.",
+    "audioFile": "calm/l1-22.mp3"
+  },
+  {
+    "id": "l1-23",
+    "level": 1,
+    "tags": ["ai-hype"],
+    "text": "Se oggi leggi l'ennesimo post su 'la fine dei programmatori', chiudilo con serenità: qualcuno dovrà pur fare il debug dei prompt e delle schede audio.",
+    "actionHint": "Silenzia per oggi le newsletter più sensazionalistiche e resta sui dati reali del tuo team.",
+    "audioFile": "calm/l1-23.mp3"
+  },
+  {
+    "id": "l1-24",
+    "level": 1,
+    "tags": ["management"],
+    "text": "La calma non è passività: è riserva di dinamica pronta per quando serve davvero guidare la nave.",
+    "actionHint": "Proteggi oggi almeno mezz'ora in agenda senza riunioni per pensare alla strategia.",
+    "audioFile": "calm/l1-24.mp3"
+  },
+  {
+    "id": "l1-25",
+    "level": 1,
+    "tags": ["code-debate", "ai-hype"],
+    "text": "Ottimo segnale: mente lucida, bias bassi e voglia di capire prima di giudicare. Così l'ingegneria torna a essere un gioco serio e divertente.",
+    "actionHint": "Fai una domanda genuinamente curiosa nella prossima discussione tecnica.",
+    "audioFile": "calm/l1-25.mp3"
+  },
+  {
+    "id": "l1-26",
+    "level": 1,
+    "tags": ["smart-working", "code-debate"],
+    "text": "Se i cavi sulla scrivania sono in ordine ma la testa è piena di thread aperti, chiudi cinque tab inutili e sentirai subito meno fruscio.",
+    "actionHint": "Chiudi tutte le finestre del browser che non c'entrano con l'attività corrente.",
+    "audioFile": "calm/l1-26.mp3"
+  },
+  {
+    "id": "l1-27",
+    "level": 1,
+    "tags": ["management"],
+    "text": "Ogni grande evoluzione in BDsound è nata da tante piccole calibrazioni pazienti, mai da un solo colpo di volume.",
+    "actionHint": "Celebra mentalmente un piccolo passo avanti fatto questa settimana dal team.",
+    "audioFile": "calm/l1-27.mp3"
+  },
+  {
+    "id": "l1-28",
+    "level": 1,
+    "tags": ["ai-hype", "smart-working"],
+    "text": "Puoi chiedere all'AI dieci idee in cinque secondi, ma scegliene una sola da provare davvero oggi: l'abbondanza di opzioni non è ancora esecuzione.",
+    "actionHint": "Trasforma una buona idea appena letta in una singola azione concreta da 15 minuti.",
+    "audioFile": "calm/l1-28.mp3"
+  },
+  {
+    "id": "l1-29",
+    "level": 1,
+    "tags": ["code-debate"],
+    "text": "Oggi hai ancora tutto il margine di fase del mondo: perfetto per ascoltare una proposta bizzarra senza alzare subito gli scudi.",
+    "actionHint": "Ascolta il prossimo collega fino alla fine prima di formulare qualsiasi obiezione.",
+    "audioFile": "calm/l1-29.mp3"
+  },
+  {
+    "id": "l1-30",
+    "level": 1,
+    "tags": ["management", "smart-working"],
+    "text": "Sistema nominale, temperatura stabile, zero clipping. Continua esattamente così: un commit calmo alla volta.",
+    "actionHint": "Fai un respiro profondo di piacere e goditi questo momento di equilibrio.",
+    "audioFile": "calm/l1-30.mp3"
+  },
+  {
+    "id": "l2-01",
+    "level": 2,
+    "tags": ["management"],
+    "text": "Early saturation rilevata (+3 dB): la riunione sta scaldando gli animi, ma tu sei il fan numero uno dell'approccio incrementale. Un passo piccolo ora evita una guerra dopo.",
+    "actionHint": "Proponi di testare l'idea su un perimetro ridotto invece di discutere l'assoluto.",
+    "audioFile": "calm/l2-01.mp3"
+  },
+  {
+    "id": "l2-02",
+    "level": 2,
+    "tags": ["code-debate"],
+    "text": "Attenzione: stai già compilando la replica in testa mentre l'altro è ancora a metà frase. Metti in pausa il compilatore e ascolta fino al punto fermo.",
+    "actionHint": "Appunta una parola chiave su un foglio invece di interrompere chi parla.",
+    "audioFile": "calm/l2-02.mp3"
+  },
+  {
+    "id": "l2-03",
+    "level": 2,
+    "tags": ["ai-hype", "management"],
+    "text": "Qualcuno ha appena lanciato una buzzword AI fuori scala? Respira: non serve smontare il mito in diretta, basta chiedere quale problema concreto risolve domani.",
+    "actionHint": "Fai una domanda calma e specifica su costi, dati o casi limite.",
+    "audioFile": "calm/l2-03.mp3"
+  },
+  {
+    "id": "l2-04",
+    "level": 2,
+    "tags": ["smart-working"],
+    "text": "Quel messaggio su Slack sembra secco e acido, ma il testo scritto taglia via tutta l'intonazione vocale. Non rispondere al tono immaginato.",
+    "actionHint": "Rileggi il messaggio assumendo la migliore intenzione possibile prima di scrivere.",
+    "audioFile": "calm/l2-04.mp3"
+  },
+  {
+    "id": "l2-05",
+    "level": 2,
+    "tags": ["management", "code-debate"],
+    "text": "Piccolo avviso dal preamplificatore: ti sta venendo voglia di rifare tutto il processo da zero entro sera. Ricorda la tua regola d'oro: un incremento alla volta.",
+    "actionHint": "Riduci la tua proposta alla metà più piccola e facile da accettare oggi.",
+    "audioFile": "calm/l2-05.mp3"
+  },
+  {
+    "id": "l2-06",
+    "level": 2,
+    "tags": ["code-debate"],
+    "text": "Non tutto il codice imperfetto merita una crociata architettonica alle quattro del pomeriggio. Scegli con cura su quale collina vuoi davvero piantare la bandiera.",
+    "actionHint": "Chiediti se questo dettaglio conterà ancora tra tre settimane.",
+    "audioFile": "calm/l2-06.mp3"
+  },
+  {
+    "id": "l2-07",
+    "level": 2,
+    "tags": ["smart-working", "management"],
+    "text": "In call da due ore di fila il gain emotivo sale da solo per pura stanchezza da schermo. Non confondere il mal di sedia con l'incompetenza altrui.",
+    "actionHint": "Alza lo sguardo dallo schermo per cinque secondi e rilassa le spalle.",
+    "audioFile": "calm/l2-07.mp3"
+  },
+  {
+    "id": "l2-08",
+    "level": 2,
+    "tags": ["ai-hype"],
+    "text": "Senti l'impulso di dire che questo workflow è già obsoleto rispetto all'ultimo paper uscito ieri? Ricorda che il team vive di stabilità, non di demo su X.",
+    "actionHint": "Traduci la novità AI in un esperimento opzionale di massimo due ore.",
+    "audioFile": "calm/l2-08.mp3"
+  },
+  {
+    "id": "l2-09",
+    "level": 2,
+    "tags": ["management"],
+    "text": "Quando un collega difende una stima troppo ottimistica, non sta sfidando la tua autorità: sta solo guardando un altro sottoinsieme di rischi.",
+    "actionHint": "Chiedi quali ipotesi stanno sotto la sua stima prima di contestarla.",
+    "audioFile": "calm/l2-09.mp3"
+  },
+  {
+    "id": "l2-10",
+    "level": 2,
+    "tags": ["code-debate", "smart-working"],
+    "text": "Se stai scrivendo un commento in Pull Request lungo più del diff stesso, fermati: probabilmente serve una call di dieci minuti a voce gentile, non un saggio su Git.",
+    "actionHint": "Sostituisci i tre paragrafi con un invito rapido a parlarne insieme.",
+    "audioFile": "calm/l2-10.mp3"
+  },
+  {
+    "id": "l2-11",
+    "level": 2,
+    "tags": ["management"],
+    "text": "Stai entrando in modalità 'spiego io come funziona il mondo'? Buona intenzione, ma l'altra persona smette di ascoltare appena sente salire il gain.",
+    "actionHint": "Trasforma la tua prossima affermazione in una domanda aperta.",
+    "audioFile": "calm/l2-11.mp3"
+  },
+  {
+    "id": "l2-12",
+    "level": 2,
+    "tags": ["ai-hype", "code-debate"],
+    "text": "Se qualcuno usa ChatGPT per scrivere un modulo delicato senza testarlo, respira: la tua calma servirà a spiegare perché il grounding conta più della velocità.",
+    "actionHint": "Proponi di rivedere insieme i test edge-case di quel modulo.",
+    "audioFile": "calm/l2-12.mp3"
+  },
+  {
+    "id": "l2-13",
+    "level": 2,
+    "tags": ["smart-working"],
+    "text": "Quando lavori in remoto e nessuno risponde subito, il cervello riempie il silenzio con scenari ostili. Quasi sempre stanno solo prendendo un caffè.",
+    "actionHint": "Passa a un altro task per 20 minuti invece di fissare i tre puntini della chat.",
+    "audioFile": "calm/l2-13.mp3"
+  },
+  {
+    "id": "l2-14",
+    "level": 2,
+    "tags": ["management", "ai-hype"],
+    "text": "Anche con i migliori tool AI del pianeta, l'allineamento tra esseri umani resta un protocollo a bassa banda: ripeti con pazienza i concetti chiave.",
+    "actionHint": "Riassumi in una frase cosa avete già concordato prima di passare al punto critico.",
+    "audioFile": "calm/l2-14.mp3"
+  },
+  {
+    "id": "l2-15",
+    "level": 2,
+    "tags": ["code-debate"],
+    "text": "Senti una lieve distorsione armonica sulle parole 'abbiamo sempre fatto così'? Ottimo: invece di forzare il cambio totale, proponi un test A/B innocuo.",
+    "actionHint": "Chiedi il permesso di provare l'alternativa su un solo caso non critico.",
+    "audioFile": "calm/l2-15.mp3"
+  },
+  {
+    "id": "l2-16",
+    "level": 2,
+    "tags": ["management"],
+    "text": "Le persone di solito non resistono alle tue idee brillanti: resistono alla velocità con cui vuoi applicarle tutte insieme.",
+    "actionHint": "Rallenta la presentazione al prossimo punto di almeno un 20 percento.",
+    "audioFile": "calm/l2-16.mp3"
+  },
+  {
+    "id": "l2-17",
+    "level": 2,
+    "tags": ["smart-working", "code-debate"],
+    "text": "Tieni il dito lontano dal tasto Invio per dieci secondi in più: è il miglior latency buffer gratuito contro i rimpianti su Teams.",
+    "actionHint": "Rileggi il tuo messaggio dall'inizio immaginando di riceverlo tu alle cinque di sera.",
+    "audioFile": "calm/l2-17.mp3"
+  },
+  {
+    "id": "l2-18",
+    "level": 2,
+    "tags": ["ai-hype"],
+    "text": "Un po' di saturazione da hype è fisiologica nel 2026. Tu porta sul tavolo la calma di chi misura prima il segnale e poi fa i titoli.",
+    "actionHint": "Distingui ad alta voce ciò che è demo da ciò che è pronto per produzione.",
+    "audioFile": "calm/l2-18.mp3"
+  },
+  {
+    "id": "l2-19",
+    "level": 2,
+    "tags": ["management"],
+    "text": "Se ti stai accendendo perché l'altro non vede l'eleganza della tua soluzione, ricorda che chi gestisce il prodotto guarda prima il rischio cliente.",
+    "actionHint": "Collega il tuo argomento tecnico a un beneficio diretto per l'utente finale.",
+    "audioFile": "calm/l2-19.mp3"
+  },
+  {
+    "id": "l2-20",
+    "level": 2,
+    "tags": ["code-debate"],
+    "text": "Il LED giallo si è appena acceso: stai per dire 'questo è sbagliato' invece di 'ho un dubbio su questo caso limite'. Correggi il routing in tempo.",
+    "actionHint": "Inizia la frase con 'Aiutami a capire...' anziché con 'Il problema è che...'.",
+    "audioFile": "calm/l2-20.mp3"
+  },
+  {
+    "id": "l2-21",
+    "level": 2,
+    "tags": ["smart-working"],
+    "text": "Lavorare da casa rende facilissimo accumulare call a incastro senza aria. Se senti salire il nervosismo, metà è semplicemente carenza di pausa.",
+    "actionHint": "Bevi mezzo bicchiere d'acqua e fai due respiri lenti prima di aprire la prossima call.",
+    "audioFile": "calm/l2-21.mp3"
+  },
+  {
+    "id": "l2-22",
+    "level": 2,
+    "tags": ["management", "code-debate"],
+    "text": "Un Director autorevole non vince tutte le battaglie dialettiche: aiuta il team a convergere sulla prossima decisione sicura.",
+    "actionHint": "Chiedi al gruppo: 'Qual è la decisione più piccola che possiamo prendere oggi?'.",
+    "audioFile": "calm/l2-22.mp3"
+  },
+  {
+    "id": "l2-23",
+    "level": 2,
+    "tags": ["ai-hype", "smart-working"],
+    "text": "Non lasciare che un prompt andato storto o un tool lento ti alzi il battito cardiaco. Anche gli agenti hanno le giornate storte.",
+    "actionHint": "Fai un respiro di 4 secondi e semplifica il prompt invece di incaponirti.",
+    "audioFile": "calm/l2-23.mp3"
+  },
+  {
+    "id": "l2-24",
+    "level": 2,
+    "tags": ["code-debate"],
+    "text": "Se il collega ha scelto un pattern che non ami ma i test passano e la manutenzione è chiara, concediti il lusso di lasciar correre.",
+    "actionHint": "Approva il lavoro se è solido anche se tu l'avresti scritto diversamente.",
+    "audioFile": "calm/l2-24.mp3"
+  },
+  {
+    "id": "l2-25",
+    "level": 2,
+    "tags": ["management"],
+    "text": "Quando il dialogo diventa veloce e tagliente, il primo che abbassa il ritmo riprende in mano il controllo acustico della riunione.",
+    "actionHint": "Fai una pausa intenzionale di due secondi prima di pronunciare la prossima frase.",
+    "audioFile": "calm/l2-25.mp3"
+  },
+  {
+    "id": "l2-26",
+    "level": 2,
+    "tags": ["smart-working", "management"],
+    "text": "Il tuo tono in cuffia può sembrare più duro di quello che senti dentro la testa. Regala un pizzico di morbidezza extra al microfono.",
+    "actionHint": "Abbassa leggermente il volume della voce e distendi l'espressione del viso.",
+    "audioFile": "calm/l2-26.mp3"
+  },
+  {
+    "id": "l2-27",
+    "level": 2,
+    "tags": ["ai-hype"],
+    "text": "Se il management chiede 'mettiamoci l'AI dentro' senza dire dove, sorridi: è l'occasione perfetta per guidarli passo dopo passo verso un caso utile.",
+    "actionHint": "Proponi due casi d'uso concreti e chiedi quale ha priorità di business.",
+    "audioFile": "calm/l2-27.mp3"
+  },
+  {
+    "id": "l2-28",
+    "level": 2,
+    "tags": ["code-debate", "ai-hype"],
+    "text": "Ricorda che la perfezione al primo colpo è un mito: software, DSP e relazioni umane convergono sempre per iterazioni successive.",
+    "actionHint": "Accetta oggi una versione buona all'80 percento per poterla migliorare domani.",
+    "audioFile": "calm/l2-28.mp3"
+  },
+  {
+    "id": "l2-29",
+    "level": 2,
+    "tags": ["management"],
+    "text": "Un piccolo sorriso interno davanti alle assurdità aziendali protegge il tuo headroom molto meglio di un sospiro spazientito in call.",
+    "actionHint": "Rilassa la fronte e prendi nota mentalmente del lato buffo di questo momento.",
+    "audioFile": "calm/l2-29.mp3"
+  },
+  {
+    "id": "l2-30",
+    "level": 2,
+    "tags": ["smart-working", "code-debate"],
+    "text": "Soglia ancora sotto controllo: fai entrare un po' di aria, ascolta chi parla come se avesse un pezzo di verità nascosto e procedi un passo alla volta.",
+    "actionHint": "Annota un punto su cui sei d'accordo con l'altra persona e dillo per primo.",
+    "audioFile": "calm/l2-30.mp3"
+  },
+  {
+    "id": "l3-01",
+    "level": 3,
+    "tags": ["management"],
+    "text": "Compressore attivo, Andrea: hai raggiunto la soglia. Rallenta la voce, abbassa il volume e verifica prima le tue ipotesi invece di spingere sull'acceleratore.",
+    "actionHint": "Fai una pausa di tre secondi e abbassa consapevolmente il tono della voce.",
+    "audioFile": "calm/l3-01.mp3"
+  },
+  {
+    "id": "l3-02",
+    "level": 3,
+    "tags": ["code-debate"],
+    "text": "Attenzione: stai difendendo un'architettura come se fosse una questione d'onore personale. Il codice è uno strumento, non la tua carta d'identità.",
+    "actionHint": "Chiedi ad alta voce: 'Quale rischio stiamo cercando di evitare davvero?'.",
+    "audioFile": "calm/l3-02.mp3"
+  },
+  {
+    "id": "l3-03",
+    "level": 3,
+    "tags": ["smart-working", "management"],
+    "text": "Sento la tensione salire nel ritmo con cui scrivi sulla tastiera. Stacca le mani per cinque secondi e chiediti se vale la pena rispondere adesso.",
+    "actionHint": "Togli le mani dalla tastiera e appoggiale sulle gambe per un respiro lungo.",
+    "audioFile": "calm/l3-03.mp3"
+  },
+  {
+    "id": "l3-04",
+    "level": 3,
+    "tags": ["ai-hype", "code-debate"],
+    "text": "Che sia hype esagerato sull'AI o testardaggine sul legacy, l'urgenza di convincere tutti subito ti sta facendo alzare i decibel. Frena.",
+    "actionHint": "Verifica su dati o log un solo fatto oggettivo prima di aggiungere un'opinione.",
+    "audioFile": "calm/l3-04.mp3"
+  },
+  {
+    "id": "l3-05",
+    "level": 3,
+    "tags": ["management"],
+    "text": "Ratio 4:1 ingaggiato: stai parlando più veloce di prima e lasciando meno spazio alle pause. Quando acceleri così, gli altri si chiudono a riccio.",
+    "actionHint": "Dimezza la lunghezza della tua prossima frase e chiudi con una domanda sincera.",
+    "audioFile": "calm/l3-05.mp3"
+  },
+  {
+    "id": "l3-06",
+    "level": 3,
+    "tags": ["code-debate"],
+    "text": "Se state girando attorno allo stesso bug o alla stessa scelta tecnica da dieci minuti, non serve alzare la pressione: serve cambiare metodo.",
+    "actionHint": "Proponi di scrivere su schermo condiviso i pro e contro in tre righe.",
+    "audioFile": "calm/l3-06.mp3"
+  },
+  {
+    "id": "l3-07",
+    "level": 3,
+    "tags": ["smart-working"],
+    "text": "In videochiamata, quando aggrotti le sopracciglia e tagli corto, chi sta dall'altra parte percepisce il doppio della durezza che intendevi.",
+    "actionHint": "Distendi il viso, usa il mute mentre ascolti e rallenta l'attacco della prossima frase.",
+    "audioFile": "calm/l3-07.mp3"
+  },
+  {
+    "id": "l3-08",
+    "level": 3,
+    "tags": ["management", "ai-hype"],
+    "text": "Vuoi davvero avere ragione in questo istante, o vuoi costruire un sistema che funzioni bene insieme al tuo team la prossima settimana?",
+    "actionHint": "Lascia cadere una vittoria dialettica minore e porta l'attenzione sul prossimo step.",
+    "audioFile": "calm/l3-08.mp3"
+  },
+  {
+    "id": "l3-09",
+    "level": 3,
+    "tags": ["code-debate"],
+    "text": "Sei entrato in loop critico sulle scelte altrui. Ferma un attimo il giudizio e verifica l'ipotesi più semplice: potrebbe esserci un vincolo che non conosci?",
+    "actionHint": "Chiedi: 'C'è un vincolo dietro questa scelta che mi sto perdendo?'.",
+    "audioFile": "calm/l3-09.mp3"
+  },
+  {
+    "id": "l3-10",
+    "level": 3,
+    "tags": ["management"],
+    "text": "Questo non è il momento per la 'Revolution Mode'. Ogni volta che vuoi buttare via tutto in cinque minuti è il segnale che il serbatoio di pazienza è basso.",
+    "actionHint": "Parcheggia l'idea drastica su una nota e proponi solo il primo micro-passo.",
+    "audioFile": "calm/l3-10.mp3"
+  },
+  {
+    "id": "l3-11",
+    "level": 3,
+    "tags": ["smart-working", "code-debate"],
+    "text": "Una risposta piccata in chat resta lì fissata per ore e si fa rileggere dieci volte. Concediti il lusso della lentezza.",
+    "actionHint": "Metti la bozza del messaggio da parte e non inviarla per almeno dieci minuti.",
+    "audioFile": "calm/l3-11.mp3"
+  },
+  {
+    "id": "l3-12",
+    "level": 3,
+    "tags": ["ai-hype"],
+    "text": "Qualcuno promette miracoli AI senza aver mai aperto un profilo di latenza DSP? Respira: il tuo ruolo è proteggere la realtà con fermezza gentile, non con sarcasmo.",
+    "actionHint": "Porta l'esempio di un solo vincolo fisico reale con tono neutro e collaborativo.",
+    "audioFile": "calm/l3-12.mp3"
+  },
+  {
+    "id": "l3-13",
+    "level": 3,
+    "tags": ["management"],
+    "text": "Il compressore ti sta dicendo una cosa semplice e affettuosa: se abbassi di tre decibel la foga, raddoppi la probabilità che ti ascoltino davvero.",
+    "actionHint": "Appoggia la schiena allo schienale e parla con metà energia rispetto a dieci secondi fa.",
+    "audioFile": "calm/l3-13.mp3"
+  },
+  {
+    "id": "l3-14",
+    "level": 3,
+    "tags": ["code-debate", "management"],
+    "text": "Stai cercando di risolvere tre problemi architetturali dentro una sola discussione calda. Spezza il carico: uno alla volta.",
+    "actionHint": "Dichiara esplicitamente qual è l'unico punto da chiudere in questa riunione.",
+    "audioFile": "calm/l3-14.mp3"
+  },
+  {
+    "id": "l3-15",
+    "level": 3,
+    "tags": ["smart-working"],
+    "text": "Quando la stanza di casa è silenziosa e l'unico suono è la call tesa, l'irritazione rimbomba. Ricorda che è solo lavoro, non sei sotto assedio.",
+    "actionHint": "Sposta lo sguardo su un oggetto reale della stanza per tre secondi e fai un respiro lungo.",
+    "audioFile": "calm/l3-15.mp3"
+  },
+  {
+    "id": "l3-16",
+    "level": 3,
+    "tags": ["ai-hype", "management"],
+    "text": "Diffida anche delle tue certezze ad alta confidenza quando sei nervoso: proprio come un LLM stanco, sotto pressione tendiamo ad allucinare intenzioni altrui.",
+    "actionHint": "Verifica i fatti nudi prima di attribuire negligenza o mala fede al collega.",
+    "audioFile": "calm/l3-16.mp3"
+  },
+  {
+    "id": "l3-17",
+    "level": 3,
+    "tags": ["code-debate"],
+    "text": "Fermati prima della frase definitiva con 'sempre', 'mai' o 'assurdo'. Gli assolutismi non hanno mai sistemato un solo bug.",
+    "actionHint": "Sostituisci ogni giudizio assoluto con una frase su questo caso specifico.",
+    "audioFile": "calm/l3-17.mp3"
+  },
+  {
+    "id": "l3-18",
+    "level": 3,
+    "tags": ["management"],
+    "text": "Se ti senti incompreso dal management, alzare la pressione vocale fa sembrare il tuo argomento più emotivo e meno tecnico. Torna freddo e chiaro.",
+    "actionHint": "Elenca al massimo due rischi concreti e una proposta praticabile in trenta secondi.",
+    "audioFile": "calm/l3-18.mp3"
+  },
+  {
+    "id": "l3-19",
+    "level": 3,
+    "tags": ["smart-working", "ai-hype"],
+    "text": "Anche il miglior filtro adattivo converge solo se il passo di apprendimento non è troppo grande. Abbassa il tuo step size adesso.",
+    "actionHint": "Passa a una proposta più piccola che tutti possano provare senza paura.",
+    "audioFile": "calm/l3-19.mp3"
+  },
+  {
+    "id": "l3-20",
+    "level": 3,
+    "tags": ["code-debate"],
+    "text": "Se stai ripetendo lo stesso argomento tecnico per la terza volta con voce più forte, il canale è saturo. Cambia canale o fai una domanda.",
+    "actionHint": "Chiedi all'interlocutore: 'Cosa ti convince meno di questa ipotesi?'.",
+    "audioFile": "calm/l3-20.mp3"
+  },
+  {
+    "id": "l3-21",
+    "level": 3,
+    "tags": ["management"],
+    "text": "Ricorda a te stesso che questa persona è un tuo alleato in BDsound, anche se oggi avete due modelli mentali fuori fase.",
+    "actionHint": "Nomina un obiettivo comune che condividete prima di riprendere il confronto.",
+    "audioFile": "calm/l3-21.mp3"
+  },
+  {
+    "id": "l3-22",
+    "level": 3,
+    "tags": ["smart-working"],
+    "text": "Stai trattenendo il respiro mentre leggi l'ennesima mail sballata? Sblocca subito il diaframma: l'aria ferma alimenta la rabbia.",
+    "actionHint": "Fai tre espirazioni lente dalla bocca prima di decidere se rispondere oggi.",
+    "audioFile": "calm/l3-22.mp3"
+  },
+  {
+    "id": "l3-23",
+    "level": 3,
+    "tags": ["code-debate", "management"],
+    "text": "Un leader senior sa quando premere il freno a mano su una disputa sterile e spostare la discussione su dati verificabili.",
+    "actionHint": "Proponi di verificare i dati reali per quindici minuti e riaggiornarvi.",
+    "audioFile": "calm/l3-23.mp3"
+  },
+  {
+    "id": "l3-24",
+    "level": 3,
+    "tags": ["ai-hype"],
+    "text": "Se il dibattito sull'AI sta diventando ideologico — pro tutto o contro tutto — riportalo sui binari ingegneristici con calma olimpica.",
+    "actionHint": "Chiedi quale metrica misurerà se questo esperimento ha funzionato o no.",
+    "audioFile": "calm/l3-24.mp3"
+  },
+  {
+    "id": "l3-25",
+    "level": 3,
+    "tags": ["management", "smart-working"],
+    "text": "Il tempo che risparmi zittendo qualcuno oggi lo pagherai con gli interessi in sfiducia domani. Tieni aperta la porta dell'ascolto.",
+    "actionHint": "Resta in silenzio finché l'altro non ha finito e poi riassumi il suo punto.",
+    "audioFile": "calm/l3-25.mp3"
+  },
+  {
+    "id": "l3-26",
+    "level": 3,
+    "tags": ["code-debate"],
+    "text": "Attenzione al tono tagliente mascherato da ironia tecnica: sotto stress la battuta punge invece di far ridere.",
+    "actionHint": "Evita il sarcasmo in questo turno di parola e resta su frasi piane e chiare.",
+    "audioFile": "calm/l3-26.mp3"
+  },
+  {
+    "id": "l3-27",
+    "level": 3,
+    "tags": ["management"],
+    "text": "Non devi risolvere l'intera roadmap di BDsound in questi dieci minuti di attrito. Basta sbloccare il prossimo passo sicuro.",
+    "actionHint": "Chiedi: 'Su quale primo passo minimo siamo già d'accordo tutti?'.",
+    "audioFile": "calm/l3-27.mp3"
+  },
+  {
+    "id": "l3-28",
+    "level": 3,
+    "tags": ["smart-working", "code-debate"],
+    "text": "Se ti senti accerchiato dai ping continui, non scaricare la pressione sulla prima persona che capita in call. Fai scudo al tuo perimetro.",
+    "actionHint": "Metti in pausa le notifiche fino alla fine di questa conversazione.",
+    "audioFile": "calm/l3-28.mp3"
+  },
+  {
+    "id": "l3-29",
+    "level": 3,
+    "tags": ["ai-hype", "management"],
+    "text": "Un piccolo test controllato batte dieci ore di battaglia filosofica. Invita l'altra parte a costruire una prova minima insieme.",
+    "actionHint": "Proponi un esperimento rapido entro 48 ore invece di cercare l'accordo totale ora.",
+    "audioFile": "calm/l3-29.mp3"
+  },
+  {
+    "id": "l3-30",
+    "level": 3,
+    "tags": ["management", "code-debate"],
+    "text": "Soglia raggiunta, ma sei ancora in pieno controllo: rallenta il parlato, ammorbidisci la presa sulle spalle e torna alla tua calma migliore.",
+    "actionHint": "Bevi un sorso d'acqua e riduci deliberatamente la velocità con cui parli.",
+    "audioFile": "calm/l3-30.mp3"
+  },
+  {
+    "id": "l4-01",
+    "level": 4,
+    "tags": ["management"],
+    "text": "Soft clipping attivo. Ferma la replica adesso. Separa la persona davanti a te dal problema tecnico, abbassa il volume della voce e respira lungo.",
+    "actionHint": "Fai un'espirazione lenta di 6 secondi prima di pronunciare qualsiasi parola.",
+    "audioFile": "calm/l4-01.mp3"
+  },
+  {
+    "id": "l4-02",
+    "level": 4,
+    "tags": ["code-debate"],
+    "text": "La distorsione è udibile. Smetti di attaccare la soluzione altrui e rallenta il ritmo della conversazione: così non sta ascoltando più nessuno.",
+    "actionHint": "Di' semplicemente: 'Fermiamoci un attimo, voglio essere sicuro di non alzare i toni'.",
+    "audioFile": "calm/l4-02.mp3"
+  },
+  {
+    "id": "l4-03",
+    "level": 4,
+    "tags": ["smart-working", "management"],
+    "text": "Premi mute per dieci secondi. Lascia scendere l'adrenalina dalle spalle alle mani prima di riaprire il microfono.",
+    "actionHint": "Metti il microfono su mute, appoggia i piedi bene a terra e inspira dal naso.",
+    "audioFile": "calm/l4-03.mp3"
+  },
+  {
+    "id": "l4-04",
+    "level": 4,
+    "tags": ["ai-hype", "management"],
+    "text": "In questo momento il contenuto tecnico non passa più perché il livello emotivo sta saturando la stanza. Abbassa il gain fisico prima di tutto.",
+    "actionHint": "Parla al trenta percento del volume precedente e lascia due secondi dopo ogni frase.",
+    "audioFile": "calm/l4-04.mp3"
+  },
+  {
+    "id": "l4-05",
+    "level": 4,
+    "tags": ["code-debate"],
+    "text": "Stai confondendo l'errore in un modulo con la persona che lo ha scritto. Respira: il problema sta sul monitor, non nella dignità del collega.",
+    "actionHint": "Sostituisci 'tu hai' con 'in questo file succede' e abbassa il mento rilassando il collo.",
+    "audioFile": "calm/l4-05.mp3"
+  },
+  {
+    "id": "l4-06",
+    "level": 4,
+    "tags": ["smart-working"],
+    "text": "Non inviare nulla in chat adesso. Quando il cuore batte così forte, ogni parola scritta sembrerà un'aggressione tra dieci minuti.",
+    "actionHint": "Chiudi la finestra della chat, alzati in piedi e fai cinque respiri profondi.",
+    "audioFile": "calm/l4-06.mp3"
+  },
+  {
+    "id": "l4-07",
+    "level": 4,
+    "tags": ["management"],
+    "text": "Stai entrando in guerra per una scelta che tra un mese potrete cambiare comunque. Riporta il corpo a terra e molla la presa.",
+    "actionHint": "Apri i pugni o lascia la penna, rilassa le dita e fai scendere le spalle.",
+    "audioFile": "calm/l4-07.mp3"
+  },
+  {
+    "id": "l4-08",
+    "level": 4,
+    "tags": ["code-debate", "smart-working"],
+    "text": "Il ritmo del dialogo è troppo veloce e carico. Usa una frase ponte calma per spezzare l'escalation prima che diventi personale.",
+    "actionHint": "Pronuncia lentamente: 'Facciamo un passo indietro per riallineare i fatti'.",
+    "audioFile": "calm/l4-08.mp3"
+  },
+  {
+    "id": "l4-09",
+    "level": 4,
+    "tags": ["management", "ai-hype"],
+    "text": "Nessuna decisione presa in stato di clipping è mai stata la migliore decisione della tua carriera. Riduci la velocità e chiedi tempo.",
+    "actionHint": "Chiedi cinque minuti di pausa o di riprendere il punto a fine riunione.",
+    "audioFile": "calm/l4-09.mp3"
+  },
+  {
+    "id": "l4-10",
+    "level": 4,
+    "tags": ["code-debate"],
+    "text": "Se senti la mandibola serrata e la gola calda, il sistema nervoso sta reagendo a un pericolo che non esiste. Calma il respiro adesso.",
+    "actionHint": "Inspira in 4 secondi, trattieni 2 secondi ed espira molto piano in 6 secondi.",
+    "audioFile": "calm/l4-10.mp3"
+  },
+  {
+    "id": "l4-11",
+    "level": 4,
+    "tags": ["management"],
+    "text": "La tua forza come leader non è schiacciare l'obiezione, ma reggere la tensione senza farla esplodere addosso al team.",
+    "actionHint": "Riconosci ad alta voce che l'altra persona sta difendendo un aspetto importante.",
+    "audioFile": "calm/l4-11.mp3"
+  },
+  {
+    "id": "l4-12",
+    "level": 4,
+    "tags": ["smart-working"],
+    "text": "Lo schermo davanti a te amplifica l'isolamento e la frustrazione. Ricorda che dall'altra parte della webcam c'è un essere umano stanco quanto te.",
+    "actionHint": "Addolcisci lo sguardo e abbassa il tono di voce di due gradini.",
+    "audioFile": "calm/l4-12.mp3"
+  },
+  {
+    "id": "l4-13",
+    "level": 4,
+    "tags": ["ai-hype", "code-debate"],
+    "text": "Che si tratti di prompt, codice o budget, stai spingendo troppo forte in una sola direzione. Disattiva l'urgenza e torna ai fatti nudi.",
+    "actionHint": "Scrivi su un foglio solo i due fatti verificati finora, senza aggettivi.",
+    "audioFile": "calm/l4-13.mp3"
+  },
+  {
+    "id": "l4-14",
+    "level": 4,
+    "tags": ["management"],
+    "text": "De-escalation subito: smetti di difenderti e smetti di attaccare. Una domanda calma spegne il fuoco molto prima di dieci controargomentazioni.",
+    "actionHint": "Chiedi con voce bassa: 'Qual è la tua preoccupazione principale su questo punto?'.",
+    "audioFile": "calm/l4-14.mp3"
+  },
+  {
+    "id": "l4-15",
+    "level": 4,
+    "tags": ["code-debate"],
+    "text": "Non puoi fare fine-tuning di un problema complesso mentre la stanza è in overload. Rallenta fino a sentire di nuovo il tuo respiro.",
+    "actionHint": "Appoggia entrambe le mani sulla scrivania e conta tre espirazioni lente.",
+    "audioFile": "calm/l4-15.mp3"
+  },
+  {
+    "id": "l4-16",
+    "level": 4,
+    "tags": ["smart-working", "management"],
+    "text": "Se la riunione sta degenerando in uno scontro di ego, prendi tu l'iniziativa di raffreddare la temperatura con umiltà.",
+    "actionHint": "Di': 'Mi accorgo che mi sto scaldando troppo su questo tema, riprendiamo con calma'.",
+    "audioFile": "calm/l4-16.mp3"
+  },
+  {
+    "id": "l4-17",
+    "level": 4,
+    "tags": ["ai-hype"],
+    "text": "Quando la pressione sale, la voglia di chiudere tutto con una frase tagliente sembra intelligente ma distrugge la collaborazione per giorni.",
+    "actionHint": "Morditi la lingua sulla battuta pungente e usa invece una frase neutra e chiara.",
+    "audioFile": "calm/l4-17.mp3"
+  },
+  {
+    "id": "l4-18",
+    "level": 4,
+    "tags": ["management", "code-debate"],
+    "text": "Separa oggi l'intenzione dal risultato: quasi nessuno vuole sabotare il progetto, state solo gestendo male lo stress del momento.",
+    "actionHint": "Concedi esplicitamente buona fede all'altra persona nella prossima frase.",
+    "audioFile": "calm/l4-18.mp3"
+  },
+  {
+    "id": "l4-19",
+    "level": 4,
+    "tags": ["smart-working"],
+    "text": "Alza la temperatura della calma e abbassa quella del corpo: un sorso d'acqua fredda interrompe subito la risposta automatica di attacco.",
+    "actionHint": "Prendi il bicchiere o la borraccia e bevi due sorsi lenti adesso.",
+    "audioFile": "calm/l4-19.mp3"
+  },
+  {
+    "id": "l4-20",
+    "level": 4,
+    "tags": ["management"],
+    "text": "Non serve chiudere ogni disaccordo in questa sessione. Proteggi la relazione oggi e il problema tecnico si risolverà domani con testa fresca.",
+    "actionHint": "Proponi di parcheggiare il punto aperto fino a domani mattina.",
+    "audioFile": "calm/l4-20.mp3"
+  },
+  {
+    "id": "l4-21",
+    "level": 4,
+    "tags": ["code-debate"],
+    "text": "Stai parlando sopra l'altra persona o rispondendo prima che finisca. Questo crea solo rumore bianco in tutta la stanza.",
+    "actionHint": "Resta in silenzio assoluto per cinque secondi dopo che l'altro ha finito di parlare.",
+    "audioFile": "calm/l4-21.mp3"
+  },
+  {
+    "id": "l4-22",
+    "level": 4,
+    "tags": ["ai-hype", "smart-working"],
+    "text": "Rallenta i movimenti, rallenta gli occhi sullo schermo, rallenta la voce. Il tuo sistema nervoso segue esattamente il ritmo che gli imponi.",
+    "actionHint": "Spostati indietro sulla sedia di dieci centimetri e sciogli le spalle.",
+    "audioFile": "calm/l4-22.mp3"
+  },
+  {
+    "id": "l4-23",
+    "level": 4,
+    "tags": ["management"],
+    "text": "Nessun titolo di Director giustifica ferire un collega per la fretta di avere ragione. Ritorna al rispetto, poi al merito tecnico.",
+    "actionHint": "Riformula la tua critica come una richiesta di aiuto o di verifica comune.",
+    "audioFile": "calm/l4-23.mp3"
+  },
+  {
+    "id": "l4-24",
+    "level": 4,
+    "tags": ["code-debate", "management"],
+    "text": "Il tuo superpotere incrementale funziona anche sulle emozioni: non devi passare da rabbia a beatitudine, basta scendere di un solo gradino adesso.",
+    "actionHint": "Riduci il volume della tua voce del venti percento rispetto a due minuti fa.",
+    "audioFile": "calm/l4-24.mp3"
+  },
+  {
+    "id": "l4-25",
+    "level": 4,
+    "tags": ["smart-working"],
+    "text": "Spegni un attimo la telecamera o chiedi una micro-pausa di sessanta secondi se senti che stai per perdere la lucidità in diretta.",
+    "actionHint": "Chiedi un minuto di pausa per prendere appunti o bere un bicchiere d'acqua.",
+    "audioFile": "calm/l4-25.mp3"
+  },
+  {
+    "id": "l4-26",
+    "level": 4,
+    "tags": ["ai-hype"],
+    "text": "La complessità di AI e DSP richiede sangue freddo. Se l'emotività sta guidando il volante, accosta sul margine prima di fare danni.",
+    "actionHint": "Fai due respiri profondi e riformula il prossimo punto in massimo dieci parole calme.",
+    "audioFile": "calm/l4-26.mp3"
+  },
+  {
+    "id": "l4-27",
+    "level": 4,
+    "tags": ["code-debate"],
+    "text": "Dichiara tregua su questo dettaglio adesso. Una ritirata elegante da una lite inutile è intelligenza operativa pura.",
+    "actionHint": "Di': 'Va bene, proviamo così per questo piccolo test e poi vediamo i dati'.",
+    "audioFile": "calm/l4-27.mp3"
+  },
+  {
+    "id": "l4-28",
+    "level": 4,
+    "tags": ["management", "smart-working"],
+    "text": "Ascolta il tuo stesso tono di voce come se fossi un osservatore esterno. Se suona teso o duro, cambia subito marcia.",
+    "actionHint": "Parla più lentamente, scandendo le parole con calma e senza enfasi.",
+    "audioFile": "calm/l4-28.mp3"
+  },
+  {
+    "id": "l4-29",
+    "level": 4,
+    "tags": ["management"],
+    "text": "In questo momento hai bisogno di calma più che di soluzioni brillanti. Prima stabilizza te stesso, poi tutto il resto torna leggibile.",
+    "actionHint": "Chiudi gli occhi per tre secondi, espira lungo e poi guarda di nuovo lo schermo.",
+    "audioFile": "calm/l4-29.mp3"
+  },
+  {
+    "id": "l4-30",
+    "level": 4,
+    "tags": ["code-debate", "ai-hype"],
+    "text": "De-escalation in corso: meno parole, voce bassa, respiro lungo. Stai già proteggendo te stesso e il tuo team da una ferita evitabile.",
+    "actionHint": "Fai ancora un'espirazione di 6 secondi prima di riaprire la bocca.",
+    "audioFile": "calm/l4-30.mp3"
+  },
+  {
+    "id": "l5-01",
+    "level": 5,
+    "tags": ["management"],
+    "text": "Hard limiter attivo. Fermati adesso. Non prendere decisioni e non inviare messaggi per i prossimi due minuti: è il momento di mettere in sicurezza la stanza e te stesso.",
+    "actionHint": "Chiedi subito una pausa di due minuti, alzati dalla sedia e bevi un bicchiere d'acqua.",
+    "audioFile": "calm/l5-01.mp3"
+  },
+  {
+    "id": "l5-02",
+    "level": 5,
+    "tags": ["smart-working", "management"],
+    "text": "Sovraccarico critico rilevato. Chiudi il microfono o chiedi di sospendere la chiamata per qualche minuto. Nessun tema lavorativo merita uno scontro distruttivo.",
+    "actionHint": "Di' con calma: 'Facciamo una pausa di cinque minuti e ci ricolleghiamo a mente fredda'.",
+    "audioFile": "calm/l5-02.mp3"
+  },
+  {
+    "id": "l5-03",
+    "level": 5,
+    "tags": ["code-debate"],
+    "text": "Stop completo. In questo momento la discussione ha perso ogni utilità tecnica. Rimanda il confronto di un'ora o a domani e proteggi i rapporti.",
+    "actionHint": "Proponi di chiudere qui la discussione e riprenderla domani mattina con un passo per volta.",
+    "audioFile": "calm/l5-03.mp3"
+  },
+  {
+    "id": "l5-04",
+    "level": 5,
+    "tags": ["management", "code-debate"],
+    "text": "Respira con calma. Non devi rispondere a questa provocazione o a questo blocco proprio ora. Il silenzio di due minuti è la scelta più matura che hai.",
+    "actionHint": "Allontanati fisicamente dalla scrivania per due minuti e lava il viso con acqua fresca.",
+    "audioFile": "calm/l5-04.mp3"
+  },
+  {
+    "id": "l5-05",
+    "level": 5,
+    "tags": ["smart-working"],
+    "text": "Esci dalla stanza della scrivania almeno per centoventi secondi. Guarda fuori, senti i piedi sul pavimento e lascia scendere la tempesta.",
+    "actionHint": "Fai venti passi in casa lontano dal computer senza portare con te il telefono.",
+    "audioFile": "calm/l5-05.mp3"
+  },
+  {
+    "id": "l5-06",
+    "level": 5,
+    "tags": ["ai-hype", "management"],
+    "text": "Limite di sicurezza superato. Riconosci con onestà che sei al massimo della carica e rinvia ogni decisione importante a domani.",
+    "actionHint": "Comunica chiaramente: 'Ne riparliamo domani a mente fredda con una proposta piccola'.",
+    "audioFile": "calm/l5-06.mp3"
+  },
+  {
+    "id": "l5-07",
+    "level": 5,
+    "tags": ["management"],
+    "text": "Adesso conta solo una cosa: non dire o scrivere parole che domani dovresti riparare. Fermati, respira e bevi dell'acqua.",
+    "actionHint": "Bevi lentamente un bicchiere pieno d'acqua prima di toccare ancora tastiera o mouse.",
+    "audioFile": "calm/l5-07.mp3"
+  },
+  {
+    "id": "l5-08",
+    "level": 5,
+    "tags": ["code-debate", "smart-working"],
+    "text": "Taglia la corrente allo scontro. Qualunque pull request, bug o architettura può aspettare trenta minuti mentre tu torni lucido.",
+    "actionHint": "Chiudi il laptop o blocca lo schermo e fai cinque respiri lenti in piedi.",
+    "audioFile": "calm/l5-08.mp3"
+  },
+  {
+    "id": "l5-09",
+    "level": 5,
+    "tags": ["management"],
+    "text": "Anche i sistemi più robusti entrano in protezione quando il carico supera la soglia termica. Concediti questa pausa senza senso di colpa.",
+    "actionHint": "Avvisa che ti prendi cinque minuti di stop e stacca gli occhi da ogni schermo.",
+    "audioFile": "calm/l5-09.mp3"
+  },
+  {
+    "id": "l5-10",
+    "level": 5,
+    "tags": ["smart-working", "ai-hype"],
+    "text": "Torna al respiro: quattro secondi dentro, sei secondi fuori. Non risolvere nulla in questo minuto. Esisti soltanto, con calma.",
+    "actionHint": "Esegui almeno sei cicli completi di respirazione lenta lontano dalla chat.",
+    "audioFile": "calm/l5-10.mp3"
+  },
+  {
+    "id": "l5-11",
+    "level": 5,
+    "tags": ["code-debate"],
+    "text": "Hai già dato abbastanza energia a questo conflitto oggi. Salva i rapporti, rinvia la scelta tecnica e ricomincia domani un piccolo passo alla volta.",
+    "actionHint": "Scrivi solo: 'Fermiamoci qui per oggi, domani troviamo insieme un piccolo passo'.",
+    "audioFile": "calm/l5-11.mp3"
+  },
+  {
+    "id": "l5-12",
+    "level": 5,
+    "tags": ["management"],
+    "text": "Se senti che stai per esplodere, dirlo con semplicità e chiudere la chiamata è un atto di grande responsabilità verso il tuo team.",
+    "actionHint": "Di': 'Preferisco fermarmi qui per qualche minuto per evitare di parlare con poca lucidità'.",
+    "audioFile": "calm/l5-12.mp3"
+  },
+  {
+    "id": "l5-13",
+    "level": 5,
+    "tags": ["smart-working", "management"],
+    "text": "Questo picco passerà nel giro di pochi minuti se smetti di alimentarlo con altri pensieri o repliche. Proteggi il silenzio adesso.",
+    "actionHint": "Siediti comodo, appoggia le mani sulle ginocchia e non leggere nessuna notifica per 3 minuti.",
+    "audioFile": "calm/l5-13.mp3"
+  },
+  {
+    "id": "l5-14",
+    "level": 5,
+    "tags": ["ai-hype", "code-debate"],
+    "text": "Nessun codice, nessun progetto e nessuna scadenza valgono la tua salute o la fiducia delle persone con cui lavori.",
+    "actionHint": "Sospendi il lavoro su questo argomento per almeno un'ora e dedica cinque minuti a te.",
+    "audioFile": "calm/l5-14.mp3"
+  },
+  {
+    "id": "l5-15",
+    "level": 5,
+    "tags": ["management"],
+    "text": "Abbassa le spalle, lascia andare la mascella, svuota i polmoni fino in fondo. Sei al sicuro: puoi rimandare tutto ciò che scotta.",
+    "actionHint": "Fai un respiro profondo seguito da un lungo sospiro silenzioso fuori dallo schermo.",
+    "audioFile": "calm/l5-15.mp3"
+  },
+  {
+    "id": "l5-16",
+    "level": 5,
+    "tags": ["smart-working"],
+    "text": "Se sei solo in stanza e la rabbia rimbomba, cambia ambiente fisico subito: cucina, balcone, corridoio. Spezza la scena.",
+    "actionHint": "Esci dalla stanza in cui lavori e resta altrove per almeno due minuti.",
+    "audioFile": "calm/l5-16.mp3"
+  },
+  {
+    "id": "l5-17",
+    "level": 5,
+    "tags": ["code-debate", "management"],
+    "text": "Metti in stallo ogni giudizio su te stesso e sugli altri. Quando l'acqua si intorbida, bisogna aspettare che si depositi prima di vedere il fondo.",
+    "actionHint": "Rimanda la risposta scritta o vocale almeno fino a dopo una pausa vera.",
+    "audioFile": "calm/l5-17.mp3"
+  },
+  {
+    "id": "l5-18",
+    "level": 5,
+    "tags": ["management"],
+    "text": "Non provare a recuperare subito l'autorevolezza con un'ultima parola forte. La vera forza ora è sapere quando fermarsi.",
+    "actionHint": "Chiudi con una frase breve e neutra e disconnettiti dalla discussione per dieci minuti.",
+    "audioFile": "calm/l5-18.mp3"
+  },
+  {
+    "id": "l5-19",
+    "level": 5,
+    "tags": ["ai-hype", "smart-working"],
+    "text": "Lascia perdere le urgenze finte. In questo istante hai un solo compito reale: far tornare il tuo respiro regolare e tranquillo.",
+    "actionHint": "Appoggia una mano sul petto o sull'addome e segui cinque respiri lenti.",
+    "audioFile": "calm/l5-19.mp3"
+  },
+  {
+    "id": "l5-20",
+    "level": 5,
+    "tags": ["code-debate"],
+    "text": "Un rinvio sereno oggi salva settimane di collaborazione domani. Chiedi tempo, bevi acqua e torna al passo piccolo quando sei freddo.",
+    "actionHint": "Scrivi sul calendario uno slot domani mattina per riaffrontare il tema con calma.",
+    "audioFile": "calm/l5-20.mp3"
+  },
+  {
+    "id": "l5-21",
+    "level": 5,
+    "tags": ["management", "smart-working"],
+    "text": "Se hai già detto qualcosa di troppo duro, fermarti adesso impedisce di peggiorare. Avrai modo tra un'ora di riallineare con eleganza.",
+    "actionHint": "Interrompi lo scambio ora e attendi che il battito torni regolare prima di riparare.",
+    "audioFile": "calm/l5-21.mp3"
+  },
+  {
+    "id": "l5-22",
+    "level": 5,
+    "tags": ["management"],
+    "text": "Niente decisioni irreversibili, niente email di sfogo, niente ultimatum. Limiter al massimo fino a quando non torna la serenità.",
+    "actionHint": "Sposta eventuali bozze di risposta negli appunti personali e chiudi il client di posta.",
+    "audioFile": "calm/l5-22.mp3"
+  },
+  {
+    "id": "l5-23",
+    "level": 5,
+    "tags": ["code-debate", "ai-hype"],
+    "text": "Il tuo corpo ti sta dicendo che il limite di oggi è raggiunto. Ascoltalo con lo stesso rispetto che hai per i limiti di un hardware reale.",
+    "actionHint": "Prenditi due minuti di pausa completa al buio o vicino a una finestra aperta.",
+    "audioFile": "calm/l5-23.mp3"
+  },
+  {
+    "id": "l5-24",
+    "level": 5,
+    "tags": ["smart-working"],
+    "text": "Senti il peso dei piedi a terra e la solidità della stanza intorno a te. Fuori da quello schermo il mondo è calmo e puoi prenderti un momento.",
+    "actionHint": "Stira braccia e schiena lentamente per trenta secondi lontano dalla scrivania.",
+    "audioFile": "calm/l5-24.mp3"
+  },
+  {
+    "id": "l5-25",
+    "level": 5,
+    "tags": ["management", "code-debate"],
+    "text": "Quando riprenderai questo discorso, lo farai con un solo piccolo esperimento pratico sul tavolo. Ora non serve altro che fermarsi.",
+    "actionHint": "Fai una pausa di almeno cinque minuti prima di tornare su qualsiasi task.",
+    "audioFile": "calm/l5-25.mp3"
+  },
+  {
+    "id": "l5-26",
+    "level": 5,
+    "tags": ["management"],
+    "text": "Respira piano. Sei una persona capace e generosa anche nelle giornate storte: proteggi te stesso dalla foga di questo minuto.",
+    "actionHint": "Bevi dell'acqua fresca e fai tre respiri profondi con espirazione molto lunga.",
+    "audioFile": "calm/l5-26.mp3"
+  },
+  {
+    "id": "l5-27",
+    "level": 5,
+    "tags": ["smart-working", "code-debate"],
+    "text": "Chiudi per dieci minuti ogni chat aziendale. Il silenzio digitale immediato è la misura più efficace di raffreddamento rapido.",
+    "actionHint": "Metti Slack o Teams in Non disturbare per 15 minuti adesso.",
+    "audioFile": "calm/l5-27.mp3"
+  },
+  {
+    "id": "l5-28",
+    "level": 5,
+    "tags": ["ai-hype", "management"],
+    "text": "Non c'è alcuna fretta che non possa attendere centoventi secondi di calma vera. Ritrova la tua voce bassa e gentile prima di rientrare.",
+    "actionHint": "Avvia la sessione zen Emergency Cooling da 2 minuti se puoi farlo adesso.",
+    "audioFile": "calm/l5-28.mp3"
+  },
+  {
+    "id": "l5-29",
+    "level": 5,
+    "tags": ["management"],
+    "text": "Riconosci il limite raggiunto, ringrazia te stesso per esserti fermato in tempo e riparti tra poco con un micro-passo semplice.",
+    "actionHint": "Scrivi su un foglio il singolo micro-passo da fare solo dopo la pausa.",
+    "audioFile": "calm/l5-29.mp3"
+  },
+  {
+    "id": "l5-30",
+    "level": 5,
+    "tags": ["management", "smart-working", "code-debate"],
+    "text": "Sistema protetto. Pausa presa, acqua bevuta, fiato lungo. Quando il battito sarà sceso, potrai riprendere con calma e misura.",
+    "actionHint": "Concediti ancora un minuto di silenzio prima di decidere il prossimo gesto.",
+    "audioFile": "calm/l5-30.mp3"
+  }
+]
