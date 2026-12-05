@@ -1,31 +1,19 @@
 export type EscalationLevel = 1 | 2 | 3 | 4 | 5;
 
-export type ViewId =
-  | 'agc'
-  | 'calm'
-  | 'zen'
-  | 'diplomatic'
-  | 'reset'
-  | 'prep'
-  | 'assisted'
-  | 'cards'
-  | 'log';
+export type VuBand = 'warn' | 'clip' | 'red';
+
+export type ViewId = 'vu' | 'zen' | 'reset';
 
 export type AppRoute = {
   view: ViewId;
-  level?: EscalationLevel;
   session?: string;
-  card?: string;
+  game?: string;
 };
 
-export type CalmContextTag = 'management' | 'smart-working' | 'code-debate' | 'ai-hype';
-
-export type CalmPhrase = {
+export type VuPhrase = {
   id: string;
-  level: EscalationLevel;
-  tags: CalmContextTag[];
+  band: VuBand;
   text: string;
-  actionHint: string;
   audioFile: string;
 };
 
@@ -36,9 +24,10 @@ export type BreathPattern = {
   restSec: number;
 };
 
-export type ZenCueStep = {
-  atSec: number;
+export type ZenSlotCue = {
+  id: string;
   text: string;
+  audioFile: string;
 };
 
 export type ZenSession = {
@@ -47,84 +36,44 @@ export type ZenSession = {
   subtitle: string;
   durationSec: number;
   breath: BreathPattern;
-  audioFile: string;
-  steps: ZenCueStep[];
+  slots: {
+    open: {
+      atSec: number;
+      variants: ZenSlotCue[];
+    };
+    mid: {
+      atSec: number;
+      variants: ZenSlotCue[];
+    };
+    end: {
+      atSec: number;
+      variants: ZenSlotCue[];
+    };
+  };
 };
 
-export type CardCategory =
-  | 'Prevention'
-  | 'Self-Care'
-  | 'Intervention'
-  | 'Assisted'
-  | 'Recovery'
-  | 'Legendary';
-
-export type DeckCard = {
-  id: string;
-  number: number;
-  title: string;
-  category: CardCategory;
-  tagline: string;
-  instruction: string;
-  dspNote: string;
-  qrSlug: string;
-};
-
-export type DiplomaticTone = 'diplomatic' | 'executive' | 'maximum-zen';
-
-export type DiplomaticReplacement = {
-  pattern: string;
-  flags?: string;
-  replacement: string;
-  label: string;
-  dbSaved: number;
-};
-
-export type DiplomaticRulesData = {
-  replacements: DiplomaticReplacement[];
-  absolutisms: DiplomaticReplacement[];
-  toneOpeners: Record<DiplomaticTone, string[]>;
-  toneClosers: Record<DiplomaticTone, string[]>;
-  toneInstructions: Record<DiplomaticTone, string>;
-};
-
-export type DiplomaticResult = {
-  rewritten: string;
-  notes: string[];
-  noiseReductionDb: number;
-  promptForExternalAi: string;
-};
-
-export type MeetingPrepItem = {
+export type MusicTrack = {
   id: string;
   title: string;
-  detail: string;
-  dspMetaphor: string;
+  file: string;
 };
 
-export type AssistedQuickAction = {
-  id: string;
-  label: string;
-  description: string;
-  level: EscalationLevel;
-  text: string;
-  audioFile: string;
-};
+export type GameCategory = 'scifi' | 'dsp' | 'hw' | 'code';
 
-export type MeetingPrepData = {
-  checklist: MeetingPrepItem[];
-  assistedActions: AssistedQuickAction[];
-};
-
-export type RecoveryLogEntry = {
-  id: string;
-  timestampIso: string;
-  level: EscalationLevel;
-  triggers: string[];
-  whatWorked: string;
-  incrementalStep: string;
-  note: string;
-};
+export type GameId =
+  | 'gargantua'
+  | 'phase-lock'
+  | 'asrc-drift'
+  | 'notch-hunter'
+  | 'pole-zero'
+  | 'beamformer'
+  | 'hex-calm'
+  | 'rtos-scheduler'
+  | 'fpga-timing'
+  | 'signal-integrity'
+  | 'deadlock-unwind'
+  | 'context-denoiser'
+  | 'llm-tuner';
 
 export type AgcConfig = {
   thresholdDb: number;

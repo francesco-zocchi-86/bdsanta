@@ -54,12 +54,12 @@ export default defineConfig(({ mode }) => {
           globPatterns: ['**/*.{js,css,html,svg,png,json,woff2}'],
           runtimeCaching: [
             {
-              urlPattern: /\/audio\/.*\.(mp3|wav|ogg)$/i,
+              urlPattern: /\/audio\/.*\.(mp3|wav|ogg|m4a)$/i,
               handler: 'CacheFirst',
               options: {
                 cacheName: 'andreacalm-audio-v1',
                 expiration: {
-                  maxEntries: 200,
+                  maxEntries: 150,
                   maxAgeSeconds: 60 * 60 * 24 * 60,
                 },
               },

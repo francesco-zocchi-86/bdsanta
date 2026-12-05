@@ -1,5 +1,6 @@
 import type { PlaybackRequest, PlaybackSource } from '../types';
 import { logger } from './logger';
+import { setMusicDucked } from './musicPlayer';
 
 type AudioState = {
   playing: boolean;
@@ -21,6 +22,7 @@ function setAudioState(next: AudioState): void {
     return;
   }
   currentState = next;
+  setMusicDucked(next.playing);
   listeners.forEach((listener) => {
     try {
       listener(currentState);
@@ -31,9 +33,8 @@ function setAudioState(next: AudioState): void {
 }
 
 function resolveAudioUrl(audioPath: string): string {
-  const base = import.meta.env.BASE_URL.endsWith('/')
-    ? import.meta.env.BASE_URL
-    : `${import.meta.env.BASE_URL}/`;
+  const rawBase = import.meta.env?.BASE_URL ?? '/';
+  const base = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
   let cleaned = audioPath.trim().replace(/^\/+/, '');
   if (cleaned.startsWith('audio/')) {
     cleaned = cleaned.slice('audio/'.length);
@@ -243,6 +244,7 @@ export function stopCue(): void {
   playbackGeneration += 1;
   stopActiveElements();
   setAudioState({ playing: false, source: null });
+  setMusicDucked(false);
 }
 
 export function isAudioPlaying(): boolean {

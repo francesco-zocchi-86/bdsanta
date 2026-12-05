@@ -1,18 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import {
-  Activity,
-  BookOpen,
-  ClipboardList,
-  Compass,
-  Headphones,
-  Layers,
-  LayoutGrid,
-  MessageSquareHeart,
-  ShieldAlert,
-  Sparkles,
-  Wind,
-  X,
-} from 'lucide-react';
+import { Activity, Gamepad2, Wind } from 'lucide-react';
 import type { AppRoute, ViewId } from '../types';
 
 export interface NavShellProps {
@@ -21,29 +8,24 @@ export interface NavShellProps {
   children: ReactNode;
 }
 
-const SECONDARY_VIEWS: ReadonlyArray<{
+const TOP_TABS: ReadonlyArray<{
   view: ViewId;
   label: string;
-  icon: typeof Sparkles;
+  icon: typeof Activity;
 }> = [
-  { view: 'reset', label: 'Brain Reset', icon: Sparkles },
-  { view: 'prep', label: 'Meeting Prep', icon: ClipboardList },
-  { view: 'assisted', label: 'Assisted Mode', icon: Headphones },
-  { view: 'cards', label: '32 Carte', icon: Layers },
-  { view: 'log', label: 'Recovery Log', icon: BookOpen },
+  { view: 'vu', label: 'VU Meter', icon: Activity },
+  { view: 'zen', label: 'Zen', icon: Wind },
+  { view: 'reset', label: 'Reset', icon: Gamepad2 },
 ];
 
-const SECONDARY_VIEW_SET = new Set<ViewId>(SECONDARY_VIEWS.map((item) => item.view));
-
 export function NavShell({ activeView, onNavigate, children }: NavShellProps) {
-  const [moreOpen, setMoreOpen] = useState<boolean>(false);
   const [isOnline, setIsOnline] = useState<boolean>(() =>
     typeof navigator !== 'undefined' ? navigator.onLine : true,
   );
 
   useEffect(() => {
     if (typeof window === 'undefined') {
-      return;
+      return undefined;
     }
     const handleOnline = () => setIsOnline(true);
     const handleOffline = () => setIsOnline(false);
@@ -56,140 +38,53 @@ export function NavShell({ activeView, onNavigate, children }: NavShellProps) {
     };
   }, []);
 
-  const navigateAndClose = (route: AppRoute) => {
-    setMoreOpen(false);
-    onNavigate(route);
-  };
-
-  const isSecondaryActive = SECONDARY_VIEW_SET.has(activeView);
-
   return (
     <div className="app-shell">
-      <header className="console-header">
-        <div className="console-header-inner">
-          <div className="brand-block">
-            <h1 className="brand-title">
-              <span className="brand-dot" aria-hidden="true" />
-              <span>ANDREACALM™ AI</span>
-            </h1>
-            <p className="brand-subtitle">Vocal Headroom &amp; Patience Console</p>
+      <header className="top-header">
+        <div className="top-header-inner">
+          <div className="top-brand-row">
+            <div className="top-brand-left">
+              <h1 className="top-brand-title">
+                <span className="brand-dot" aria-hidden="true" />
+                <span>ANDREACALM™</span>
+              </h1>
+              <span className="top-brand-sub">BDSanta 2026</span>
+            </div>
+
+            <div
+              className="top-status-pill"
+              title="Elaborazione audio 100% locale sul dispositivo"
+            >
+              <span
+                className={isOnline ? 'status-pill-dot' : 'status-pill-dot offline'}
+                aria-hidden="true"
+              />
+              <span>{isOnline ? 'Locale' : 'Offline'}</span>
+            </div>
           </div>
 
-          <div
-            className="status-pill"
-            title="Elaborazione audio 100% locale sul dispositivo"
-          >
-            <span
-              className={isOnline ? 'status-pill-dot' : 'status-pill-dot offline'}
-              aria-hidden="true"
-            />
-            <span>{isOnline ? '100% Locale' : 'Offline · Locale'}</span>
-          </div>
+          <nav className="top-tabs" aria-label="Navigazione principale">
+            {TOP_TABS.map((tab) => {
+              const Icon = tab.icon;
+              const isActive = activeView === tab.view;
+              return (
+                <button
+                  key={tab.view}
+                  type="button"
+                  className={isActive ? 'top-tab active' : 'top-tab'}
+                  aria-current={isActive ? 'page' : undefined}
+                  onClick={() => onNavigate({ view: tab.view })}
+                >
+                  <Icon size={16} aria-hidden="true" />
+                  <span>{tab.label}</span>
+                </button>
+              );
+            })}
+          </nav>
         </div>
       </header>
 
       <main className="app-main">{children}</main>
-
-      {moreOpen && (
-        <>
-          <div
-            className="more-drawer-backdrop"
-            onClick={() => setMoreOpen(false)}
-            aria-hidden="true"
-          />
-          <div className="more-drawer" role="dialog" aria-label="Strumenti aggiuntivi">
-            <div className="more-drawer-card">
-              <div className="row-between" style={{ marginBottom: 10 }}>
-                <span className="mono muted" style={{ fontSize: '0.78rem', fontWeight: 700 }}>
-                  MODULI SECONDARI &amp; TOOLKIT
-                </span>
-                <button
-                  type="button"
-                  className="btn btn-ghost"
-                  style={{ minHeight: 36, padding: '4px 10px' }}
-                  onClick={() => setMoreOpen(false)}
-                  aria-label="Chiudi menu rapido"
-                >
-                  <X size={16} />
-                  <span>Chiudi</span>
-                </button>
-              </div>
-
-              <div className="more-drawer-grid">
-                {SECONDARY_VIEWS.map((item) => {
-                  const Icon = item.icon;
-                  const isActive = activeView === item.view;
-                  return (
-                    <button
-                      key={item.view}
-                      type="button"
-                      className={isActive ? 'more-drawer-btn active' : 'more-drawer-btn'}
-                      onClick={() => navigateAndClose({ view: item.view })}
-                    >
-                      <Icon size={18} />
-                      <span>{item.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-        </>
-      )}
-
-      <nav className="bottom-nav" aria-label="Navigazione principale">
-        <div className="bottom-nav-inner">
-          <button
-            type="button"
-            className={activeView === 'agc' ? 'bottom-nav-item active' : 'bottom-nav-item'}
-            onClick={() => navigateAndClose({ view: 'agc' })}
-          >
-            <Activity size={18} />
-            <span>AGC</span>
-          </button>
-
-          <button
-            type="button"
-            className={activeView === 'calm' ? 'bottom-nav-item active' : 'bottom-nav-item'}
-            onClick={() => navigateAndClose({ view: 'calm' })}
-          >
-            <ShieldAlert size={18} />
-            <span>Calm</span>
-          </button>
-
-          <button
-            type="button"
-            className={activeView === 'zen' ? 'bottom-nav-item active' : 'bottom-nav-item'}
-            onClick={() => navigateAndClose({ view: 'zen' })}
-          >
-            <Wind size={18} />
-            <span>Zen</span>
-          </button>
-
-          <button
-            type="button"
-            className={
-              activeView === 'diplomatic' ? 'bottom-nav-item active' : 'bottom-nav-item'
-            }
-            onClick={() => navigateAndClose({ view: 'diplomatic' })}
-          >
-            <MessageSquareHeart size={18} />
-            <span>Diplomatic</span>
-          </button>
-
-          <button
-            type="button"
-            className={
-              isSecondaryActive || moreOpen ? 'bottom-nav-item active' : 'bottom-nav-item'
-            }
-            onClick={() => setMoreOpen((prev) => !prev)}
-            aria-expanded={moreOpen}
-          >
-            {isSecondaryActive ? <Compass size={18} /> : <LayoutGrid size={18} />}
-            <span>Altro</span>
-          </button>
-        </div>
-      </nav>
     </div>
   );
 }

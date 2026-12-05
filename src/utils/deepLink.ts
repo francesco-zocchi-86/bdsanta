@@ -1,56 +1,38 @@
-import type { AppRoute, EscalationLevel, ViewId } from '../types';
+import type { AppRoute, ViewId } from '../types';
 
-export const VALID_VIEWS: readonly ViewId[] = [
-  'agc',
-  'calm',
-  'zen',
-  'diplomatic',
-  'reset',
-  'prep',
-  'assisted',
-  'cards',
-  'log',
-] as const;
+export const VALID_VIEWS: readonly ViewId[] = ['vu', 'zen', 'reset'] as const;
 
 const VALID_VIEW_SET = new Set<string>(VALID_VIEWS);
 
-function isValidView(value: string | null): value is ViewId {
-  return value !== null && VALID_VIEW_SET.has(value);
-}
-
-function parseEscalationLevel(value: string | null): EscalationLevel | undefined {
-  if (!value) {
-    return undefined;
+function resolveView(rawValue: string | null): ViewId {
+  if (!rawValue) {
+    return 'vu';
   }
-  const parsed = Number.parseInt(value, 10);
-  if (parsed === 1 || parsed === 2 || parsed === 3 || parsed === 4 || parsed === 5) {
-    return parsed;
+  const normalized = rawValue.trim().toLowerCase();
+  if (normalized === 'agc') {
+    return 'vu';
   }
-  return undefined;
+  if (VALID_VIEW_SET.has(normalized)) {
+    return normalized as ViewId;
+  }
+  return 'vu';
 }
 
 export function parseRoute(search: string): AppRoute {
   const normalizedSearch = search.startsWith('?') ? search.slice(1) : search;
   const params = new URLSearchParams(normalizedSearch);
 
-  const rawView = params.get('view');
-  const view: ViewId = isValidView(rawView) ? rawView : 'agc';
-
+  const view = resolveView(params.get('view'));
   const route: AppRoute = { view };
-
-  const level = parseEscalationLevel(params.get('level'));
-  if (level !== undefined) {
-    route.level = level;
-  }
 
   const session = params.get('session')?.trim();
   if (session) {
     route.session = session;
   }
 
-  const card = params.get('card')?.trim();
-  if (card) {
-    route.card = card;
+  const game = params.get('game')?.trim();
+  if (game) {
+    route.game = game;
   }
 
   return route;
@@ -60,14 +42,11 @@ export function buildRouteUrl(route: AppRoute): string {
   const params = new URLSearchParams();
   params.set('view', route.view);
 
-  if (route.level !== undefined) {
-    params.set('level', String(route.level));
-  }
   if (route.session && route.session.trim().length > 0) {
     params.set('session', route.session.trim());
   }
-  if (route.card && route.card.trim().length > 0) {
-    params.set('card', route.card.trim());
+  if (route.game && route.game.trim().length > 0) {
+    params.set('game', route.game.trim());
   }
 
   const query = params.toString();

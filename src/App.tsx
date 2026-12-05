@@ -1,18 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { NavShell } from './components/NavShell';
-import type { AppRoute, EscalationLevel } from './types';
+import type { AppRoute } from './types';
 import { parseRoute, syncRouteToHistory } from './utils/deepLink';
-import { AgcView } from './views/AgcView';
 import { BrainResetView } from './views/BrainResetView';
-import { DailyZenView } from './views/DailyZenView';
-import { DeckLogView } from './views/DeckLogView';
-import { DiplomaticAiView } from './views/DiplomaticAiView';
-import { EmergencyCalmView } from './views/EmergencyCalmView';
-import { MeetingAssistedView } from './views/MeetingAssistedView';
+import { VuMeterView } from './views/VuMeterView';
+import { ZenView } from './views/ZenView';
 
 function readInitialRoute(): AppRoute {
   if (typeof window === 'undefined') {
-    return { view: 'agc' };
+    return { view: 'vu' };
   }
   return parseRoute(window.location.search);
 }
@@ -41,82 +37,32 @@ export function App() {
     setRoute(nextRoute);
   }, []);
 
-  const handleLevelChange = useCallback((level: EscalationLevel) => {
-    setRoute({
-      view: 'calm',
-      level,
-    });
+  const handleSessionChange = useCallback((sessionId?: string) => {
+    setRoute(sessionId ? { view: 'zen', session: sessionId } : { view: 'zen' });
   }, []);
 
-  const handleSessionChange = useCallback((session: string) => {
-    setRoute({
-      view: 'zen',
-      session,
-    });
-  }, []);
-
-  const handleMeetingModeChange = useCallback((mode: 'prep' | 'assisted') => {
-    setRoute({ view: mode });
-  }, []);
-
-  const handleDeckModeChange = useCallback((mode: 'cards' | 'log') => {
-    setRoute((prev) =>
-      mode === 'cards'
-        ? { view: 'cards', ...(prev.card ? { card: prev.card } : {}) }
-        : { view: 'log' },
-    );
-  }, []);
-
-  const handleCardSelect = useCallback((slug?: string) => {
-    setRoute((prev) => ({
-      view: prev.view === 'log' ? 'log' : 'cards',
-      ...(slug ? { card: slug } : {}),
-    }));
+  const handleGameChange = useCallback((gameId?: string) => {
+    setRoute(gameId ? { view: 'reset', game: gameId } : { view: 'reset' });
   }, []);
 
   const renderActiveView = () => {
-    switch (route.view) {
-      case 'agc':
-        return <AgcView onNavigate={handleNavigate} />;
-      case 'calm':
-        return (
-          <EmergencyCalmView
-            initialLevel={route.level}
-            onLevelChange={handleLevelChange}
-            onNavigate={handleNavigate}
-          />
-        );
-      case 'zen':
-        return (
-          <DailyZenView
-            initialSessionId={route.session}
-            onSessionChange={handleSessionChange}
-          />
-        );
-      case 'diplomatic':
-        return <DiplomaticAiView />;
-      case 'reset':
-        return <BrainResetView onNavigate={handleNavigate} />;
-      case 'prep':
-      case 'assisted':
-        return (
-          <MeetingAssistedView
-            mode={route.view === 'assisted' ? 'assisted' : 'prep'}
-            onModeChange={handleMeetingModeChange}
-            onNavigate={handleNavigate}
-          />
-        );
-      case 'cards':
-      case 'log':
-        return (
-          <DeckLogView
-            mode={route.view === 'log' ? 'log' : 'cards'}
-            initialCardSlug={route.card}
-            onModeChange={handleDeckModeChange}
-            onCardSelect={handleCardSelect}
-          />
-        );
+    if (route.view === 'zen') {
+      return (
+        <ZenView
+          initialSessionId={route.session}
+          onSessionChange={handleSessionChange}
+        />
+      );
     }
+    if (route.view === 'reset') {
+      return (
+        <BrainResetView
+          initialGameId={route.game}
+          onGameChange={handleGameChange}
+        />
+      );
+    }
+    return <VuMeterView onNavigate={handleNavigate} />;
   };
 
   return (
