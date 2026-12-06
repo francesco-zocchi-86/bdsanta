@@ -2,18 +2,15 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { ArrowLeft, ChevronRight, Cpu, Orbit, Radio, Sparkles, Terminal } from 'lucide-react';
 import { GargantuaLabGame } from '../games/GargantuaLabGame';
-import { ContextDenoiserGame } from '../games/code/ContextDenoiserGame';
-import { DeadlockUnwindGame } from '../games/code/DeadlockUnwindGame';
-import { LlmTunerGame } from '../games/code/LlmTunerGame';
-import { AsrcDriftGame } from '../games/dsp/AsrcDriftGame';
-import { BeamformerGame } from '../games/dsp/BeamformerGame';
+import { BugInvadersGame } from '../games/code/BugInvadersGame';
+import { PromptArkanoidGame } from '../games/code/PromptArkanoidGame';
+import { AsrcSurferGame } from '../games/dsp/AsrcSurferGame';
+import { BeamformerDefenderGame } from '../games/dsp/BeamformerDefenderGame';
 import { NotchHunterGame } from '../games/dsp/NotchHunterGame';
 import { PhaseLockGame } from '../games/dsp/PhaseLockGame';
-import { PoleZeroGame } from '../games/dsp/PoleZeroGame';
-import { FpgaTimingGame } from '../games/hw/FpgaTimingGame';
+import { DmaRouterGame } from '../games/hw/DmaRouterGame';
 import { HexCalmGame } from '../games/hw/HexCalmGame';
-import { RtosSchedulerGame } from '../games/hw/RtosSchedulerGame';
-import { SignalIntegrityGame } from '../games/hw/SignalIntegrityGame';
+import { PcbDashGame } from '../games/hw/PcbDashGame';
 
 export interface BrainResetViewProps {
   initialGameId?: string;
@@ -26,40 +23,30 @@ type GameCategory = 'dsp' | 'hw' | 'code' | 'flagship';
 type GameId =
   | 'gargantua'
   | 'phase-lock'
-  | 'asrc-drift'
   | 'notch-hunter'
-  | 'pole-zero'
-  | 'beamformer'
+  | 'asrc-surfer'
+  | 'beamformer-defender'
   | 'hex-calm'
-  | 'rtos-scheduler'
-  | 'fpga-timing'
-  | 'signal-integrity'
-  | 'deadlock-unwind'
-  | 'context-denoiser'
-  | 'llm-tuner';
+  | 'pcb-dash'
+  | 'dma-router'
+  | 'bug-invaders'
+  | 'prompt-arkanoid';
 
 interface GameCatalogItem {
-  id: GameId;
+  id: Exclude<GameId, 'gargantua'>;
   title: string;
   category: Exclude<GameCategory, 'flagship'>;
   categoryLabel: string;
   description: string;
 }
 
-const TECHNICAL_GAMES: readonly GameCatalogItem[] = [
+const ARCADE_GAMES: readonly GameCatalogItem[] = [
   {
     id: 'phase-lock',
     title: 'Phase Lock',
     category: 'dsp',
     categoryLabel: 'DSP/Audio',
     description: 'Riallinea fase, guadagno e bias su oscilloscopio',
-  },
-  {
-    id: 'asrc-drift',
-    title: 'ASRC Drift',
-    category: 'dsp',
-    categoryLabel: 'DSP/Audio',
-    description: 'Compensa clock ppm per evitare underrun FIFO',
   },
   {
     id: 'notch-hunter',
@@ -69,18 +56,18 @@ const TECHNICAL_GAMES: readonly GameCatalogItem[] = [
     description: 'Trova ed elimina il ronzio su spettro FFT',
   },
   {
-    id: 'pole-zero',
-    title: 'Pole-Zero Garden',
+    id: 'asrc-surfer',
+    title: 'ASRC Buffer Surfer',
     category: 'dsp',
     categoryLabel: 'DSP/Audio',
-    description: 'Posiziona poli e zeri nel cerchio unitario',
+    description: 'Surfa il FIFO con Stimatore Drift e LOCK col joypad',
   },
   {
-    id: 'beamformer',
-    title: 'Beamformer',
+    id: 'beamformer-defender',
+    title: 'Beamformer Defender',
     category: 'dsp',
     categoryLabel: 'DSP/Audio',
-    description: 'Orienta il lobo polare sull’interlocutore',
+    description: 'Ruota il lobo polare a 360°: cattura VOX e annulla EMI',
   },
   {
     id: 'hex-calm',
@@ -90,50 +77,36 @@ const TECHNICAL_GAMES: readonly GameCatalogItem[] = [
     description: 'Raggiungi 0xBD, 0xCA, 0xA1, 0x42 via bitwise',
   },
   {
-    id: 'rtos-scheduler',
-    title: 'RTOS Scheduler',
+    id: 'pcb-dash',
+    title: 'PCB Trace Dash',
     category: 'hw',
     categoryLabel: 'HW/FPGA',
-    description: 'Bilancia buffer DMA e priorità su frame 10ms',
+    description: 'Guida l’impulso clock su PCB tra R_s, C_dec ed EMI',
   },
   {
-    id: 'fpga-timing',
-    title: 'FPGA Timing',
+    id: 'dma-router',
+    title: 'DMA Packet Router',
     category: 'hw',
     categoryLabel: 'HW/FPGA',
-    description: 'Chiudi WNS Setup & Hold con pipeline RTL',
+    description: 'Commuta SW 1 e SW 2 verso AUDIO, DSP e CAN buffer',
   },
   {
-    id: 'signal-integrity',
-    title: 'Signal Integrity',
-    category: 'hw',
-    categoryLabel: 'HW/FPGA',
-    description: 'Smorza ringing RLC PCB con terminazione R_s',
-  },
-  {
-    id: 'deadlock-unwind',
-    title: 'Deadlock Unwind',
+    id: 'bug-invaders',
+    title: 'Bug Invaders',
     category: 'code',
     categoryLabel: 'Code/AI',
-    description: 'Sblocca AB-BA, priority inversion e data race',
+    description: 'Spara laser PATCH contro NullPtr, Race e Monolith 8-bit',
   },
   {
-    id: 'context-denoiser',
-    title: 'Context Denoiser',
+    id: 'prompt-arkanoid',
+    title: 'Prompt Arkanoid',
     category: 'code',
     categoryLabel: 'Code/AI',
-    description: 'Dissolvi token di rumore dal context window',
-  },
-  {
-    id: 'llm-tuner',
-    title: 'LLM Tuner',
-    category: 'code',
-    categoryLabel: 'Code/AI',
-    description: 'Calibra Temperature & Top-P su softmax live',
+    description: 'Rimbalza TRUTH e distruggi Allucinazioni e Bias con RAG',
   },
 ];
 
-const VALID_GAME_IDS = new Set<string>(['gargantua', ...TECHNICAL_GAMES.map((g) => g.id)]);
+const VALID_GAME_IDS = new Set<string>(['gargantua', ...ARCADE_GAMES.map((g) => g.id)]);
 
 function resolveGameId(raw?: string): GameId | null {
   if (!raw) {
@@ -178,28 +151,22 @@ function renderGameComponent(gameId: GameId): ReactNode {
       return <GargantuaLabGame />;
     case 'phase-lock':
       return <PhaseLockGame />;
-    case 'asrc-drift':
-      return <AsrcDriftGame />;
     case 'notch-hunter':
       return <NotchHunterGame />;
-    case 'pole-zero':
-      return <PoleZeroGame />;
-    case 'beamformer':
-      return <BeamformerGame />;
+    case 'asrc-surfer':
+      return <AsrcSurferGame />;
+    case 'beamformer-defender':
+      return <BeamformerDefenderGame />;
     case 'hex-calm':
       return <HexCalmGame />;
-    case 'rtos-scheduler':
-      return <RtosSchedulerGame />;
-    case 'fpga-timing':
-      return <FpgaTimingGame />;
-    case 'signal-integrity':
-      return <SignalIntegrityGame />;
-    case 'deadlock-unwind':
-      return <DeadlockUnwindGame />;
-    case 'context-denoiser':
-      return <ContextDenoiserGame />;
-    case 'llm-tuner':
-      return <LlmTunerGame />;
+    case 'pcb-dash':
+      return <PcbDashGame />;
+    case 'dma-router':
+      return <DmaRouterGame />;
+    case 'bug-invaders':
+      return <BugInvadersGame />;
+    case 'prompt-arkanoid':
+      return <PromptArkanoidGame />;
   }
 }
 
@@ -224,9 +191,9 @@ export function BrainResetView({ initialGameId, onGameChange }: BrainResetViewPr
 
   const filteredGames = useMemo(() => {
     if (filter === 'all') {
-      return TECHNICAL_GAMES;
+      return ARCADE_GAMES;
     }
-    return TECHNICAL_GAMES.filter((g) => g.category === filter);
+    return ARCADE_GAMES.filter((g) => g.category === filter);
   }, [filter]);
 
   const activeMeta = useMemo(() => {
@@ -235,12 +202,12 @@ export function BrainResetView({ initialGameId, onGameChange }: BrainResetViewPr
     }
     if (activeGame === 'gargantua') {
       return {
-        title: 'Gargantua Physics Lab',
+        title: 'GARGANTUA: No Time for Hollywood',
         category: 'flagship' as GameCategory,
-        categoryLabel: 'FLAGSHIP · HARD SCI-FI',
+        categoryLabel: 'FLAGSHIP · WEBGL + JOYPAD',
       };
     }
-    const found = TECHNICAL_GAMES.find((g) => g.id === activeGame);
+    const found = ARCADE_GAMES.find((g) => g.id === activeGame);
     if (!found) {
       return null;
     }
@@ -296,14 +263,14 @@ export function BrainResetView({ initialGameId, onGameChange }: BrainResetViewPr
       <section className="panel stack">
         <div className="panel-header" style={{ marginBottom: 0 }}>
           <div>
-            <h2 className="panel-title">Brain Reset · 13 Technical Labs</h2>
+            <h2 className="panel-title">Brain Reset · 10 Giochi Arcade & Lab</h2>
             <p className="panel-subtitle">
-              Micro-simulazioni calme su fisica, DSP audio, HW/FPGA e software concurrency
+              Sfide interattive con Joypad touch su fisica, DSP audio, HW/FPGA e software
             </p>
           </div>
           <span className="badge badge-cyan">
             <Sparkles size={14} />
-            <span>Zero timer punitivi</span>
+            <span>Touch + Joypad</span>
           </span>
         </div>
 
@@ -316,16 +283,16 @@ export function BrainResetView({ initialGameId, onGameChange }: BrainResetViewPr
           <div className="row-between">
             <span className="badge badge-amber">
               <Orbit size={14} />
-              <span>FLAGSHIP · HARD SCI-FI</span>
+              <span>FLAGSHIP · WEBGL + JOYPAD</span>
             </span>
             <ChevronRight size={18} style={{ color: 'var(--accent)' }} />
           </div>
           <div>
             <div style={{ fontSize: '1.12rem', fontWeight: 800, color: 'var(--text)' }}>
-              Gargantua Physics Lab
+              GARGANTUA: No Time for Hollywood
             </div>
             <div className="muted" style={{ fontSize: '0.84rem', marginTop: 2 }}>
-              5 casi Interstellar + 3 Sci-Fi + Orbital Sandbox
+              4 missioni Interstellar con Joypad virtuale
             </div>
           </div>
         </button>
@@ -334,10 +301,10 @@ export function BrainResetView({ initialGameId, onGameChange }: BrainResetViewPr
         <div className="row" role="tablist" aria-label="Filtra giochi per categoria">
           {(
             [
-              { id: 'all', label: 'Tutti (12)' },
-              { id: 'dsp', label: 'DSP/Audio (5)' },
-              { id: 'hw', label: 'HW/FPGA (4)' },
-              { id: 'code', label: 'Code/AI (3)' },
+              { id: 'all', label: 'Tutti (9)' },
+              { id: 'dsp', label: 'DSP (4)' },
+              { id: 'hw', label: 'HW/FPGA (3)' },
+              { id: 'code', label: 'Code/AI (2)' },
             ] as const
           ).map((tab) => (
             <button
@@ -354,7 +321,7 @@ export function BrainResetView({ initialGameId, onGameChange }: BrainResetViewPr
           ))}
         </div>
 
-        {/* 2-Column Technical Grid */}
+        {/* 2-Column Arcade Grid */}
         <div className="game-grid-2">
           {filteredGames.map((game) => (
             <button

@@ -63,17 +63,14 @@ export type GameCategory = 'scifi' | 'dsp' | 'hw' | 'code';
 export type GameId =
   | 'gargantua'
   | 'phase-lock'
-  | 'asrc-drift'
   | 'notch-hunter'
-  | 'pole-zero'
-  | 'beamformer'
   | 'hex-calm'
-  | 'rtos-scheduler'
-  | 'fpga-timing'
-  | 'signal-integrity'
-  | 'deadlock-unwind'
-  | 'context-denoiser'
-  | 'llm-tuner';
+  | 'asrc-surfer'
+  | 'pcb-dash'
+  | 'bug-invaders'
+  | 'beamformer-defender'
+  | 'dma-router'
+  | 'prompt-arkanoid';
 
 export type AgcConfig = {
   thresholdDb: number;
