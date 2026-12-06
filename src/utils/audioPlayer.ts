@@ -67,7 +67,12 @@ async function checkAudioFileExists(url: string): Promise<boolean> {
   try {
     const res = await fetch(url, { method: 'HEAD' });
     const contentType = (res.headers.get('content-type') ?? '').toLowerCase();
-    const isAudio = res.ok && contentType.startsWith('audio/');
+    const isAudio =
+      res.ok &&
+      !contentType.includes('text/html') &&
+      (contentType.startsWith('audio/') ||
+        contentType.startsWith('video/mp4') ||
+        contentType.includes('octet-stream'));
     if (isAudio) {
       fileExistsCache.set(url, true);
       return true;

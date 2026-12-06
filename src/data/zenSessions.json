@@ -17,17 +17,17 @@
           {
             "id": "zen-boot-open-1",
             "text": "Sistema in avvio. Appoggia le spalle e segui il cerchio.",
-            "audioFile": "zen/zen-boot-open-1.mp3"
+            "audioFile": "zen/zen-boot-open-1.m4a"
           },
           {
             "id": "zen-boot-open-2",
             "text": "Buongiorno. Due minuti di inizializzazione pulita prima della prima call.",
-            "audioFile": "zen/zen-boot-open-2.mp3"
+            "audioFile": "zen/zen-boot-open-2.m4a"
           },
           {
             "id": "zen-boot-open-3",
             "text": "Boot calmo avviato. Inspira con calma e lascia caricare la giornata.",
-            "audioFile": "zen/zen-boot-open-3.mp3"
+            "audioFile": "zen/zen-boot-open-3.m4a"
           }
         ]
       },
@@ -37,17 +37,17 @@
           {
             "id": "zen-boot-mid-1",
             "text": "Un respiro alla volta. Oggi si procede in modo incrementale.",
-            "audioFile": "zen/zen-boot-mid-1.mp3"
+            "audioFile": "zen/zen-boot-mid-1.m4a"
           },
           {
             "id": "zen-boot-mid-2",
             "text": "Ritmo regolare, rumore di fondo basso. Zero fretta.",
-            "audioFile": "zen/zen-boot-mid-2.mp3"
+            "audioFile": "zen/zen-boot-mid-2.m4a"
           },
           {
             "id": "zen-boot-mid-3",
             "text": "Lascia spazio tra un pensiero e il prossimo. Stai costruendo margine.",
-            "audioFile": "zen/zen-boot-mid-3.mp3"
+            "audioFile": "zen/zen-boot-mid-3.m4a"
           }
         ]
       },
@@ -57,17 +57,17 @@
           {
             "id": "zen-boot-end-1",
             "text": "Inizializzazione completata. Buon lavoro, Andrea.",
-            "audioFile": "zen/zen-boot-end-1.mp3"
+            "audioFile": "zen/zen-boot-end-1.m4a"
           },
           {
             "id": "zen-boot-end-2",
             "text": "Sistema pronto e calibrato. Headroom al massimo.",
-            "audioFile": "zen/zen-boot-end-2.mp3"
+            "audioFile": "zen/zen-boot-end-2.m4a"
           },
           {
             "id": "zen-boot-end-3",
             "text": "Avvio terminato con successo. Un passo alla volta.",
-            "audioFile": "zen/zen-boot-end-3.mp3"
+            "audioFile": "zen/zen-boot-end-3.m4a"
           }
         ]
       }
@@ -91,17 +91,17 @@
           {
             "id": "zen-meet-open-1",
             "text": "Ricarica il buffer prima del meeting. Inspira con calma.",
-            "audioFile": "zen/zen-meet-open-1.mp3"
+            "audioFile": "zen/zen-meet-open-1.m4a"
           },
           {
             "id": "zen-meet-open-2",
             "text": "Due minuti di pre-riscaldamento silenzioso prima di entrare in sala.",
-            "audioFile": "zen/zen-meet-open-2.mp3"
+            "audioFile": "zen/zen-meet-open-2.m4a"
           },
           {
             "id": "zen-meet-open-3",
             "text": "Prepara il margine dinamico. Segui il cerchio senza pensare alla riunione.",
-            "audioFile": "zen/zen-meet-open-3.mp3"
+            "audioFile": "zen/zen-meet-open-3.m4a"
           }
         ]
       },
@@ -111,17 +111,17 @@
           {
             "id": "zen-meet-mid-1",
             "text": "Lascia spazio tra una frase e la risposta. Tutto il headroom è tuo.",
-            "audioFile": "zen/zen-meet-mid-1.mp3"
+            "audioFile": "zen/zen-meet-mid-1.m4a"
           },
           {
             "id": "zen-meet-mid-2",
             "text": "Ascoltare prima di replicare riduce la latenza di tutto il team.",
-            "audioFile": "zen/zen-meet-mid-2.mp3"
+            "audioFile": "zen/zen-meet-mid-2.m4a"
           },
           {
             "id": "zen-meet-mid-3",
             "text": "Espira lungo. Anche una riunione intensa si gestisce a volume calmo.",
-            "audioFile": "zen/zen-meet-mid-3.mp3"
+            "audioFile": "zen/zen-meet-mid-3.m4a"
           }
         ]
       },
@@ -131,17 +131,17 @@
           {
             "id": "zen-meet-end-1",
             "text": "Buffer pronto. Puoi entrare in riunione.",
-            "audioFile": "zen/zen-meet-end-1.mp3"
+            "audioFile": "zen/zen-meet-end-1.m4a"
           },
           {
             "id": "zen-meet-end-2",
             "text": "Carica completata. Voce stabile e mente lucida.",
-            "audioFile": "zen/zen-meet-end-2.mp3"
+            "audioFile": "zen/zen-meet-end-2.m4a"
           },
           {
             "id": "zen-meet-end-3",
             "text": "Pronto al sync. Un punto alla volta.",
-            "audioFile": "zen/zen-meet-end-3.mp3"
+            "audioFile": "zen/zen-meet-end-3.m4a"
           }
         ]
       }
@@ -165,17 +165,17 @@
           {
             "id": "zen-cool-open-1",
             "text": "Raffreddamento rapido attivo. Espira più a lungo di quanto inspiri.",
-            "audioFile": "zen/zen-cool-open-1.mp3"
+            "audioFile": "zen/zen-cool-open-1.m4a"
           },
           {
             "id": "zen-cool-open-2",
             "text": "Novanta secondi solo per far scendere la temperatura. Segui il ritmo.",
-            "audioFile": "zen/zen-cool-open-2.mp3"
+            "audioFile": "zen/zen-cool-open-2.m4a"
           },
           {
             "id": "zen-cool-open-3",
             "text": "Pausa tecnica avviata. Lascia cadere le spalle e svuota bene l'aria.",
-            "audioFile": "zen/zen-cool-open-3.mp3"
+            "audioFile": "zen/zen-cool-open-3.m4a"
           }
         ]
       },
@@ -185,17 +185,17 @@
           {
             "id": "zen-cool-mid-1",
             "text": "Senti scendere la pressione. Nessuna decisione serve in questo secondo.",
-            "audioFile": "zen/zen-cool-mid-1.mp3"
+            "audioFile": "zen/zen-cool-mid-1.m4a"
           },
           {
             "id": "zen-cool-mid-2",
             "text": "Il picco è già passato. Ora il sistema sta tornando lineare.",
-            "audioFile": "zen/zen-cool-mid-2.mp3"
+            "audioFile": "zen/zen-cool-mid-2.m4a"
           },
           {
             "id": "zen-cool-mid-3",
             "text": "Un'altra espirazione lenta. Stai recuperando il controllo della dinamica.",
-            "audioFile": "zen/zen-cool-mid-3.mp3"
+            "audioFile": "zen/zen-cool-mid-3.m4a"
           }
         ]
       },
@@ -205,17 +205,17 @@
           {
             "id": "zen-cool-end-1",
             "text": "Temperatura tornata nominale. Quando vuoi, riparti con calma.",
-            "audioFile": "zen/zen-cool-end-1.mp3"
+            "audioFile": "zen/zen-cool-end-1.m4a"
           },
           {
             "id": "zen-cool-end-2",
             "text": "Raffreddamento completato. Adesso sei di nuovo in zona verde.",
-            "audioFile": "zen/zen-cool-end-2.mp3"
+            "audioFile": "zen/zen-cool-end-2.m4a"
           },
           {
             "id": "zen-cool-end-3",
             "text": "Ciclo concluso. Più leggero e più lucido di novanta secondi fa.",
-            "audioFile": "zen/zen-cool-end-3.mp3"
+            "audioFile": "zen/zen-cool-end-3.m4a"
           }
         ]
       }
@@ -239,17 +239,17 @@
           {
             "id": "zen-inc-open-1",
             "text": "Nessun big bang. Solo un piccolo respiro migliore del precedente.",
-            "audioFile": "zen/zen-inc-open-1.mp3"
+            "audioFile": "zen/zen-inc-open-1.m4a"
           },
           {
             "id": "zen-inc-open-2",
             "text": "Tre minuti di calma incrementale. Nessuna forzatura, solo continuità.",
-            "audioFile": "zen/zen-inc-open-2.mp3"
+            "audioFile": "zen/zen-inc-open-2.m4a"
           },
           {
             "id": "zen-inc-open-3",
             "text": "Inizia dal punto in cui sei. Un ciclo respiratorio alla volta.",
-            "audioFile": "zen/zen-inc-open-3.mp3"
+            "audioFile": "zen/zen-inc-open-3.m4a"
           }
         ]
       },
@@ -259,17 +259,17 @@
           {
             "id": "zen-inc-mid-1",
             "text": "Rilassa la mandibola e lascia andare le tensioni accumulate.",
-            "audioFile": "zen/zen-inc-mid-1.mp3"
+            "audioFile": "zen/zen-inc-mid-1.m4a"
           },
           {
             "id": "zen-inc-mid-2",
             "text": "Piccoli aggiustamenti costanti funzionano meglio di qualunque scossone.",
-            "audioFile": "zen/zen-inc-mid-2.mp3"
+            "audioFile": "zen/zen-inc-mid-2.m4a"
           },
           {
             "id": "zen-inc-mid-3",
             "text": "Ritmo costante, rumore di fondo basso. Continua così.",
-            "audioFile": "zen/zen-inc-mid-3.mp3"
+            "audioFile": "zen/zen-inc-mid-3.m4a"
           }
         ]
       },
@@ -279,17 +279,17 @@
           {
             "id": "zen-inc-end-1",
             "text": "Ottimo ciclo. Un piccolo passo verso la calma è già un risultato.",
-            "audioFile": "zen/zen-inc-end-1.mp3"
+            "audioFile": "zen/zen-inc-end-1.m4a"
           },
           {
             "id": "zen-inc-end-2",
             "text": "Rilascio pulito completato. Porta questa leggerezza nel resto della giornata.",
-            "audioFile": "zen/zen-inc-end-2.mp3"
+            "audioFile": "zen/zen-inc-end-2.m4a"
           },
           {
             "id": "zen-inc-end-3",
             "text": "Tre minuti ben investiti. Versione più stabile caricata.",
-            "audioFile": "zen/zen-inc-end-3.mp3"
+            "audioFile": "zen/zen-inc-end-3.m4a"
           }
         ]
       }
@@ -313,17 +313,17 @@
           {
             "id": "zen-sw-open-1",
             "text": "Stacca gli occhi dal monitor per qualche minuto e segui solo il ritmo.",
-            "audioFile": "zen/zen-sw-open-1.mp3"
+            "audioFile": "zen/zen-sw-open-1.m4a"
           },
           {
             "id": "zen-sw-open-2",
             "text": "Pausa tra due blocchi di lavoro. Qui non ci sono notifiche né scadenze.",
-            "audioFile": "zen/zen-sw-open-2.mp3"
+            "audioFile": "zen/zen-sw-open-2.m4a"
           },
           {
             "id": "zen-sw-open-3",
             "text": "Siediti comodo, rilassa le mani e lascia che il respiro rallenti da solo.",
-            "audioFile": "zen/zen-sw-open-3.mp3"
+            "audioFile": "zen/zen-sw-open-3.m4a"
           }
         ]
       },
@@ -333,17 +333,17 @@
           {
             "id": "zen-sw-mid-1",
             "text": "Chiudi mentalmente la call precedente. Qui c'è solo spazio libero.",
-            "audioFile": "zen/zen-sw-mid-1.mp3"
+            "audioFile": "zen/zen-sw-mid-1.m4a"
           },
           {
             "id": "zen-sw-mid-2",
             "text": "Inspira lento, espira ancora più lento. Energia pulita.",
-            "audioFile": "zen/zen-sw-mid-2.mp3"
+            "audioFile": "zen/zen-sw-mid-2.m4a"
           },
           {
             "id": "zen-sw-mid-3",
             "text": "Svuota la cache del mattino. Tutto il resto può aspettare due minuti.",
-            "audioFile": "zen/zen-sw-mid-3.mp3"
+            "audioFile": "zen/zen-sw-mid-3.m4a"
           }
         ]
       },
@@ -353,17 +353,17 @@
           {
             "id": "zen-sw-end-1",
             "text": "Reset completato. Sei pronto per il prossimo blocco di lavoro.",
-            "audioFile": "zen/zen-sw-end-1.mp3"
+            "audioFile": "zen/zen-sw-end-1.m4a"
           },
           {
             "id": "zen-sw-end-2",
             "text": "Stacco concluso. Riprendi con il tuo ritmo naturale.",
-            "audioFile": "zen/zen-sw-end-2.mp3"
+            "audioFile": "zen/zen-sw-end-2.m4a"
           },
           {
             "id": "zen-sw-end-3",
             "text": "Sistema rigenerato. Buon proseguimento da casa.",
-            "audioFile": "zen/zen-sw-end-3.mp3"
+            "audioFile": "zen/zen-sw-end-3.m4a"
           }
         ]
       }

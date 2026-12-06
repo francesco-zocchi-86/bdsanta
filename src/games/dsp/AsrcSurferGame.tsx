@@ -1,15 +1,29 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { RotateCcw, Waves } from 'lucide-react';
-import { VirtualJoypad } from '../../components/VirtualJoypad';
-import type { JoypadState } from '../../components/VirtualJoypad';
+import {
+  ChevronRight,
+  RotateCcw,
+  Shield,
+  Sparkles,
+  Trophy,
+  Volume2,
+  VolumeX,
+  Waves,
+  Zap,
+} from 'lucide-react';
+import { VirtualJoypad, type JoypadState } from '../../components/VirtualJoypad';
+import { ChiptuneSynth } from '../../utils/chiptune';
+import { isGlobalAudioMuted, subscribeGlobalAudioMuted } from '../../utils/audioSettings';
 
-interface SyncStar {
+type StreamItemKind = 'sync' | 'turbo' | 'magnet' | 'shield' | 'spike';
+
+interface StreamItem {
   id: number;
-  fifoX: number; // 0..100 (% along FIFO width)
+  kind: StreamItemKind;
+  fifoX: number; // 0..100
   y: number;
   speed: number;
   phase: number;
-  collected: boolean;
+  resolved: boolean;
 }
 
 interface SplashParticle {
@@ -18,36 +32,88 @@ interface SplashParticle {
   vx: number;
   vy: number;
   life: number;
+  maxLife: number;
   color: string;
+  size: number;
 }
 
-interface WaveDef {
+interface WakePoint {
+  x: number;
+  y: number;
+  life: number;
+}
+
+interface SampleRateLevel {
+  level: number;
   name: string;
+  rateLabel: string;
+  targetSyncs: number;
   basePpm: number;
   thermalAmp: number;
   thermalFreq: number;
+  flowSpeed: number;
 }
 
-const WAVES: readonly WaveDef[] = [
-  { name: 'Onda 1 · +45 ppm', basePpm: 45, thermalAmp: 0, thermalFreq: 0 },
-  { name: 'Onda 2 · -60 ppm', basePpm: -60, thermalAmp: 4, thermalFreq: 0.4 },
-  { name: 'Onda 3 · Deriva Termica', basePpm: 35, thermalAmp: 36, thermalFreq: 0.55 },
-  { name: 'Onda 4 · Quarzo Caldo', basePpm: -48, thermalAmp: 42, thermalFreq: 0.72 },
+const LEVELS: readonly SampleRateLevel[] = [
+  {
+    level: 1,
+    name: '44.1 kHz',
+    rateLabel: '44.1 kHz · +45 ppm',
+    targetSyncs: 5,
+    basePpm: 45,
+    thermalAmp: 0,
+    thermalFreq: 0,
+    flowSpeed: 74,
+  },
+  {
+    level: 2,
+    name: '48 kHz',
+    rateLabel: '48 kHz · -58 ppm',
+    targetSyncs: 6,
+    basePpm: -58,
+    thermalAmp: 8,
+    thermalFreq: 0.45,
+    flowSpeed: 84,
+  },
+  {
+    level: 3,
+    name: '96 kHz',
+    rateLabel: '96 kHz · Drift Osc.',
+    targetSyncs: 7,
+    basePpm: 36,
+    thermalAmp: 34,
+    thermalFreq: 0.6,
+    flowSpeed: 96,
+  },
+  {
+    level: 4,
+    name: '192 kHz Thermal Drift',
+    rateLabel: '192 kHz · Thermal Drift',
+    targetSyncs: 8,
+    basePpm: -48,
+    thermalAmp: 46,
+    thermalFreq: 0.8,
+    flowSpeed: 108,
+  },
 ];
 
 const CANVAS_W = 380;
-const CANVAS_H = 256;
+const CANVAS_H = 264;
 const DPR = 2;
 const BOAT_Y = 204;
-const TRACK_LEFT = 24;
-const TRACK_RIGHT = CANVAS_W - 24;
+const TRACK_LEFT = 22;
+const TRACK_RIGHT = CANVAS_W - 22;
 const TRACK_W = TRACK_RIGHT - TRACK_LEFT;
 
-function fifoToCanvasX(fifoPct: number): number {
-  return TRACK_LEFT + (Math.max(0, Math.min(100, fifoPct)) / 100) * TRACK_W;
+function clamp(v: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, v));
 }
 
-function drawStar(
+function fifoToCanvasX(fifoPct: number): number {
+  return TRACK_LEFT + (clamp(fifoPct, 0, 100) / 100) * TRACK_W;
+}
+
+function drawStarPath(
   ctx: CanvasRenderingContext2D,
   cx: number,
   cy: number,
@@ -69,6 +135,7 @@ function drawStar(
 
 export function AsrcSurferGame() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const synthRef = useRef<ChiptuneSynth | null>(null);
   const joypadRef = useRef<JoypadState>({
     up: false,
     down: false,
@@ -80,98 +147,168 @@ export function AsrcSurferGame() {
     actionB: false,
   });
 
+  const [localAudioOn, setLocalAudioOn] = useState<boolean>(true);
+  const [globalMuted, setGlobalMuted] = useState<boolean>(() => isGlobalAudioMuted());
+  const audioActive = localAudioOn && !globalMuted;
+
   const simRef = useRef({
     score: 0,
-    starsCollected: 0,
-    waveIdx: 0,
-    waveTime: 0,
+    levelIdx: 0,
+    levelSyncs: 0,
     totalTime: 0,
+    gridOffset: 0,
     fifoPct: 50,
     trimPpm: 0,
     estimPpm: 0,
-    trueDriftPpm: 45,
+    trueDriftPpm: LEVELS[0].basePpm,
     estimPulse: 0,
     lockTimer: 0,
-    feedbackMsg: 'Usa ← → per regolare il trim ASRC e resta nel verde!',
-    feedbackTone: 'cyan' as 'cyan' | 'green' | 'amber',
-    feedbackTimer: 3.0,
-    nextStarId: 1,
-    spawnTimer: 0.7,
-    stars: [] as SyncStar[],
+    turboTimer: 0,
+    magnetTimer: 0,
+    shields: 0,
+    hitFlash: 0,
+    edgeCooldown: 0,
+    pausedForLevelModal: false,
+    feedbackMsg: 'Raccogli stelle SYNC, Power-up e schiva i Jitter Spike!',
+    feedbackTone: 'cyan' as 'cyan' | 'green' | 'amber' | 'danger',
+    nextItemId: 1,
+    spawnTimer: 0.65,
+    items: [] as StreamItem[],
     particles: [] as SplashParticle[],
+    wake: [] as WakePoint[],
   });
 
   const [hud, setHud] = useState({
     score: 0,
-    waveIdx: 0,
+    levelIdx: 0,
+    levelSyncs: 0,
     fifoPct: 50,
     trimPpm: 0,
     estimPpm: 0,
-    errPpm: 45,
+    errPpm: LEVELS[0].basePpm,
     locked: false,
     lockTimer: 0,
-    feedbackMsg: 'Usa ← → per regolare il trim ASRC e resta nel verde!',
-    feedbackTone: 'cyan' as 'cyan' | 'green' | 'amber',
+    turboTimer: 0,
+    magnetTimer: 0,
+    shields: 0,
+    feedbackMsg: 'Raccogli stelle SYNC, Power-up e schiva i Jitter Spike!',
+    feedbackTone: 'cyan' as 'cyan' | 'green' | 'amber' | 'danger',
   });
 
-  const handleReset = useCallback(() => {
+  const [levelModal, setLevelModal] = useState<{
+    completedLevel: number;
+    isVictory: boolean;
+  } | null>(null);
+
+  // ChiptuneSynth music ('dsp-chill') + SFX ON by default, respecting global mute
+  useEffect(() => {
+    const synth = new ChiptuneSynth();
+    synthRef.current = synth;
+    synth.startMusic('dsp-chill');
+    const unsub = subscribeGlobalAudioMuted((muted) => {
+      setGlobalMuted(muted);
+    });
+    return () => {
+      unsub();
+      synth.dispose();
+      synthRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    synthRef.current?.setLocalMuted(!localAudioOn);
+  }, [localAudioOn]);
+
+  const spawnBurst = useCallback((x: number, y: number, color: string, count = 12) => {
     const s = simRef.current;
-    s.score = 0;
-    s.starsCollected = 0;
-    s.waveIdx = 0;
-    s.waveTime = 0;
+    for (let i = 0; i < count; i += 1) {
+      const ang = (i / count) * Math.PI * 2 + Math.random() * 0.3;
+      const spd = 45 + Math.random() * 75;
+      s.particles.push({
+        x,
+        y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        life: 0,
+        maxLife: 0.48,
+        color,
+        size: 2.2 + Math.random() * 1.8,
+      });
+    }
+  }, []);
+
+  const setupLevel = useCallback((lvlIdx: number, resetScore: boolean) => {
+    const s = simRef.current;
+    const lvl = LEVELS[lvlIdx];
+    if (resetScore) {
+      s.score = 0;
+      s.shields = 0;
+      s.turboTimer = 0;
+      s.magnetTimer = 0;
+    }
+    s.levelIdx = lvlIdx;
+    s.levelSyncs = 0;
     s.fifoPct = 50;
     s.trimPpm = 0;
     s.estimPpm = 0;
-    s.trueDriftPpm = WAVES[0].basePpm;
+    s.trueDriftPpm = lvl.basePpm;
     s.estimPulse = 0;
     s.lockTimer = 0;
-    s.spawnTimer = 0.6;
-    s.stars = [];
+    s.hitFlash = 0;
+    s.edgeCooldown = 0;
+    s.spawnTimer = 0.55;
+    s.items = [];
     s.particles = [];
-    s.feedbackMsg = 'Nuova sessione: segui lo stimatore con ESTIM!';
+    s.wake = [];
+    s.pausedForLevelModal = false;
+    s.feedbackMsg = `LV ${lvl.level}/4 ${lvl.name} · Raccogli ${lvl.targetSyncs} stelle SYNC!`;
     s.feedbackTone = 'cyan';
-    s.feedbackTimer = 2.6;
+    setLevelModal(null);
   }, []);
+
+  const handleReset = useCallback(() => {
+    setupLevel(0, true);
+    synthRef.current?.playBlip(false);
+  }, [setupLevel]);
+
+  const handleNextLevel = useCallback(() => {
+    if (!levelModal) return;
+    if (levelModal.isVictory) {
+      setupLevel(0, true);
+    } else {
+      setupLevel(levelModal.completedLevel, false);
+    }
+    synthRef.current?.playBlip(true);
+  }, [levelModal, setupLevel]);
 
   const handlePressEstim = useCallback(() => {
     const s = simRef.current;
-    // Converge Drift Estimator strongly toward real hidden drift + gentle assist on trim
-    s.estimPpm += (s.trueDriftPpm - s.estimPpm) * 0.78;
-    s.trimPpm += (s.trueDriftPpm - s.trimPpm) * 0.35;
+    if (s.pausedForLevelModal) return;
+    s.estimPpm += (s.trueDriftPpm - s.estimPpm) * 0.8;
+    s.trimPpm += (s.trueDriftPpm - s.trimPpm) * 0.36;
     s.estimPulse = 1.0;
-    s.feedbackMsg = `Stimatore convergente: ~${s.estimPpm >= 0 ? '+' : ''}${s.estimPpm.toFixed(1)} ppm`;
+    s.feedbackMsg = `Stimatore: ~${s.estimPpm >= 0 ? '+' : ''}${s.estimPpm.toFixed(1)} ppm`;
     s.feedbackTone = 'cyan';
-    s.feedbackTimer = 2.2;
+    synthRef.current?.playBlip(true);
   }, []);
 
   const handlePressLock = useCallback(() => {
     const s = simRef.current;
+    if (s.pausedForLevelModal) return;
     const err = Math.abs(s.trueDriftPpm - s.trimPpm);
-    if (err < 4) {
+    if (err < 4.5) {
       s.lockTimer = 6.0;
-      s.score += 250;
-      s.feedbackMsg = 'ASRC LOCKED! +250 pt · Boost 2x attivo';
+      s.score += 200;
+      s.feedbackMsg = 'ASRC LOCKED! +200 pt · Trim agganciato!';
       s.feedbackTone = 'green';
-      s.feedbackTimer = 2.8;
-      const bx = fifoToCanvasX(s.fifoPct);
-      for (let i = 0; i < 16; i += 1) {
-        const ang = (i / 16) * Math.PI * 2;
-        s.particles.push({
-          x: bx,
-          y: BOAT_Y,
-          vx: Math.cos(ang) * (50 + Math.random() * 55),
-          vy: Math.sin(ang) * (50 + Math.random() * 55),
-          life: 0.7,
-          color: '#22c55e',
-        });
-      }
+      spawnBurst(fifoToCanvasX(s.fifoPct), BOAT_Y, '#22c55e', 18);
+      synthRef.current?.playPowerup();
     } else {
-      s.feedbackMsg = `Errore ${err.toFixed(1)} ppm (serve < 4 ppm per LOCK)`;
+      s.feedbackMsg = `Errore ${err.toFixed(1)} ppm (serve < 4.5 ppm per LOCK)`;
       s.feedbackTone = 'amber';
-      s.feedbackTimer = 2.0;
+      synthRef.current?.playBlip(false);
     }
-  }, []);
+  }, [spawnBurst]);
 
   const handleJoypadChange = useCallback((state: JoypadState) => {
     joypadRef.current = state;
@@ -188,127 +325,249 @@ export function AsrcSurferGame() {
 
       const s = simRef.current;
       const joy = joypadRef.current;
+      const lvl = LEVELS[s.levelIdx];
+
       s.totalTime += dt;
-      s.waveTime += dt;
-      if (s.estimPulse > 0) s.estimPulse = Math.max(0, s.estimPulse - dt * 1.4);
-      if (s.feedbackTimer > 0) s.feedbackTimer = Math.max(0, s.feedbackTimer - dt);
+      if (s.estimPulse > 0) s.estimPulse = Math.max(0, s.estimPulse - dt * 1.5);
+      if (s.hitFlash > 0) s.hitFlash = Math.max(0, s.hitFlash - dt * 2.1);
+      if (s.edgeCooldown > 0) s.edgeCooldown = Math.max(0, s.edgeCooldown - dt);
 
-      // Wave progression every 16s
-      if (s.waveTime >= 16) {
-        s.waveTime = 0;
-        s.waveIdx = (s.waveIdx + 1) % WAVES.length;
-        s.feedbackMsg = `${WAVES[s.waveIdx].name} in arrivo!`;
-        s.feedbackTone = 'amber';
-        s.feedbackTimer = 2.5;
-      }
+      if (!s.pausedForLevelModal) {
+        if (s.lockTimer > 0) s.lockTimer = Math.max(0, s.lockTimer - dt);
+        if (s.turboTimer > 0) s.turboTimer = Math.max(0, s.turboTimer - dt);
+        if (s.magnetTimer > 0) s.magnetTimer = Math.max(0, s.magnetTimer - dt);
 
-      const wave = WAVES[s.waveIdx];
-      s.trueDriftPpm =
-        wave.basePpm +
-        (wave.thermalAmp > 0
-          ? wave.thermalAmp * Math.sin(s.totalTime * wave.thermalFreq)
-          : 0);
+        const isTurbo = s.turboTimer > 0;
+        const speedMult = isTurbo ? 1.58 : 1;
+        s.gridOffset = (s.gridOffset + dt * (isTurbo ? 3.2 : 1.7)) % 1;
 
-      // Player trim control via joypad X
-      if (Math.abs(joy.x) > 0.05) {
-        s.trimPpm = Math.max(-120, Math.min(120, s.trimPpm + joy.x * 86 * dt));
-      }
+        s.trueDriftPpm =
+          lvl.basePpm +
+          (lvl.thermalAmp > 0 ? lvl.thermalAmp * Math.sin(s.totalTime * lvl.thermalFreq) : 0);
 
-      // Locked mode gently tracks drift and stabilizes FIFO
-      if (s.lockTimer > 0) {
-        s.lockTimer = Math.max(0, s.lockTimer - dt);
-        s.trimPpm += (s.trueDriftPpm - s.trimPpm) * Math.min(1, dt * 4.5);
-        s.fifoPct += (50 - s.fifoPct) * Math.min(1, dt * 2.4);
-      }
+        if (Math.abs(joy.x) > 0.05) {
+          s.trimPpm = clamp(s.trimPpm + joy.x * 88 * dt, -120, 120);
+        }
 
-      const errPpm = s.trueDriftPpm - s.trimPpm;
-      // Drift pushes FIFO level; joypad movement also gives direct responsive steering
-      s.fifoPct += errPpm * 0.14 * dt + joy.x * 26 * dt;
-      if (s.fifoPct < 6) {
-        s.fifoPct = 6;
-      } else if (s.fifoPct > 94) {
-        s.fifoPct = 94;
-      }
+        if (s.lockTimer > 0) {
+          s.trimPpm += (s.trueDriftPpm - s.trimPpm) * Math.min(1, dt * 4.5);
+          s.fifoPct += (50 - s.fifoPct) * Math.min(1, dt * 2.2);
+        }
 
-      // Spawn Sync stars
-      s.spawnTimer -= dt;
-      if (s.spawnTimer <= 0) {
-        s.spawnTimer = 1.15 + Math.random() * 0.55;
-        s.stars.push({
-          id: s.nextStarId,
-          fifoX: 28 + Math.random() * 44,
-          y: 26,
-          speed: 68 + s.waveIdx * 8,
-          phase: Math.random() * Math.PI * 2,
-          collected: false,
-        });
-        s.nextStarId += 1;
-      }
+        const errPpm = s.trueDriftPpm - s.trimPpm;
+        s.fifoPct += errPpm * 0.135 * dt + joy.x * 32 * dt;
 
-      const boatX = fifoToCanvasX(s.fifoPct);
-      const inGreenZone = s.fifoPct >= 35 && s.fifoPct <= 65;
+        // Edge Underrun / Overrun check with Shield protection
+        if ((s.fifoPct <= 6 || s.fifoPct >= 94) && s.edgeCooldown <= 0) {
+          s.edgeCooldown = 1.1;
+          if (s.shields > 0) {
+            s.shields -= 1;
+            s.fifoPct = 50;
+            s.feedbackMsg = '🛡️ BUFFER SHIELD ha assorbito un Underrun/Overrun!';
+            s.feedbackTone = 'cyan';
+            spawnBurst(fifoToCanvasX(s.fifoPct), BOAT_Y, '#22d3ee', 16);
+            synthRef.current?.playPowerup();
+          } else {
+            s.hitFlash = 0.8;
+            s.fifoPct = clamp(s.fifoPct, 12, 88);
+            s.score = Math.max(0, s.score - 50);
+            s.feedbackMsg =
+              s.fifoPct <= 14 ? 'UNDERRUN! -50 pt · Centra il FIFO' : 'OVERRUN! -50 pt · Centra il FIFO';
+            s.feedbackTone = 'danger';
+            synthRef.current?.playHit();
+          }
+        } else {
+          s.fifoPct = clamp(s.fifoPct, 6, 94);
+        }
 
-      // Update stars & collisions
-      for (const star of s.stars) {
-        star.y += star.speed * dt;
-        star.phase += dt * 3.2;
-        if (!star.collected) {
-          const sx = fifoToCanvasX(star.fifoX);
-          const dist = Math.hypot(sx - boatX, star.y - BOAT_Y);
-          if (dist < 24) {
-            star.collected = true;
-            s.starsCollected += 1;
-            const mult = s.lockTimer > 0 ? 2 : 1;
-            const pts = (inGreenZone ? 100 : 50) * mult;
-            s.score += pts;
-            for (let i = 0; i < 8; i += 1) {
-              const a = (i / 8) * Math.PI * 2;
-              s.particles.push({
-                x: sx,
-                y: star.y,
-                vx: Math.cos(a) * 48,
-                vy: Math.sin(a) * 48,
-                life: 0.45,
-                color: '#22d3ee',
-              });
+        // Spawn SYNC stars, Power-ups (Turbo, Magnet, Shield), and Jitter Spikes
+        s.spawnTimer -= dt * speedMult;
+        if (s.spawnTimer <= 0) {
+          s.spawnTimer = 0.78 + Math.random() * 0.48;
+          const r = Math.random();
+          let kind: StreamItemKind = 'sync';
+          if (r < 0.54) kind = 'sync';
+          else if (r < 0.74) kind = 'spike';
+          else if (r < 0.84) kind = 'turbo';
+          else if (r < 0.93) kind = 'magnet';
+          else kind = 'shield';
+
+          s.items.push({
+            id: s.nextItemId,
+            kind,
+            fifoX: 16 + Math.random() * 68,
+            y: 26,
+            speed: lvl.flowSpeed * (kind === 'spike' ? 1.1 : 1.0),
+            phase: Math.random() * Math.PI * 2,
+            resolved: false,
+          });
+          s.nextItemId += 1;
+        }
+
+        const boatX = fifoToCanvasX(s.fifoPct);
+        const inGreenZone = s.fifoPct >= 35 && s.fifoPct <= 65;
+
+        // Add wake point behind shuttle
+        s.wake.unshift({ x: boatX, y: BOAT_Y + 11, life: isTurbo ? 0.55 : 0.28 });
+        if (s.wake.length > 26) s.wake.length = 26;
+
+        // Update items & collisions
+        for (const item of s.items) {
+          item.y += item.speed * speedMult * dt;
+          item.phase += dt * 3.4;
+
+          // Phase Magnet attracts SYNC stars toward shuttle cursor
+          if (s.magnetTimer > 0 && item.kind === 'sync' && item.y > 40 && item.y < BOAT_Y + 10) {
+            const diffFifo = s.fifoPct - item.fifoX;
+            item.fifoX += diffFifo * Math.min(1, dt * 4.8);
+          }
+
+          if (!item.resolved) {
+            const ix = fifoToCanvasX(item.fifoX);
+            const dist = Math.hypot(ix - boatX, item.y - BOAT_Y);
+            if (dist < 23) {
+              item.resolved = true;
+
+              if (item.kind === 'sync') {
+                const mult = (isTurbo ? 2 : 1) * (s.lockTimer > 0 ? 2 : 1);
+                const pts = (inGreenZone ? 100 : 60) * mult;
+                s.score += pts;
+                s.levelSyncs += 1;
+                s.feedbackMsg = `SYNC +${pts} pt${mult > 1 ? ` (${mult}×!)` : ''}`;
+                s.feedbackTone = 'green';
+                spawnBurst(ix, item.y, isTurbo ? '#fbbf24' : '#22d3ee', 10);
+                synthRef.current?.playPoint();
+
+                if (s.levelSyncs >= lvl.targetSyncs) {
+                  s.pausedForLevelModal = true;
+                  s.score += 180 + lvl.level * 70;
+                  synthRef.current?.playLevelUp();
+                  setLevelModal({
+                    completedLevel: lvl.level,
+                    isVictory: lvl.level >= LEVELS.length,
+                  });
+                }
+              } else if (item.kind === 'turbo') {
+                s.turboTimer = 6.0;
+                s.score += 120;
+                s.feedbackMsg = '⚡ TURBO CLOCK! Punti 2× e scia dorata per 6s!';
+                s.feedbackTone = 'amber';
+                spawnBurst(ix, item.y, '#fbbf24', 16);
+                synthRef.current?.playPowerup();
+              } else if (item.kind === 'magnet') {
+                s.magnetTimer = 6.0;
+                s.score += 100;
+                s.feedbackMsg = '🧲 PHASE MAGNET! I pacchetti Sync puntano su di te!';
+                s.feedbackTone = 'cyan';
+                spawnBurst(ix, item.y, '#c084fc', 16);
+                synthRef.current?.playPowerup();
+              } else if (item.kind === 'shield') {
+                s.shields = Math.min(2, s.shields + 1);
+                s.score += 100;
+                s.feedbackMsg = '🛡️ BUFFER SHIELD pronto! Assorbe 1 colpo o underrun.';
+                s.feedbackTone = 'green';
+                spawnBurst(ix, item.y, '#4ade80', 14);
+                synthRef.current?.playPowerup();
+              } else if (item.kind === 'spike') {
+                if (s.shields > 0) {
+                  s.shields -= 1;
+                  s.feedbackMsg = '🛡️ BUFFER SHIELD ha bloccato il Jitter Spike!';
+                  s.feedbackTone = 'cyan';
+                  spawnBurst(ix, item.y, '#22d3ee', 16);
+                  synthRef.current?.playPowerup();
+                } else {
+                  s.hitFlash = 1.0;
+                  s.score = Math.max(0, s.score - 80);
+                  s.turboTimer = 0;
+                  s.feedbackMsg = '🔥 JITTER SPIKE! -80 pt!';
+                  s.feedbackTone = 'danger';
+                  spawnBurst(ix, item.y, '#ef4444', 18);
+                  synthRef.current?.playHit();
+                }
+              }
             }
           }
         }
+        s.items = s.items.filter((it) => !it.resolved && it.y < CANVAS_H - 24);
       }
-      s.stars = s.stars.filter((st) => !st.collected && st.y < CANVAS_H - 22);
 
-      // Update particles
+      // Update wake & particles
+      for (const w of s.wake) {
+        w.y += (s.turboTimer > 0 ? 150 : 95) * dt;
+        w.life -= dt;
+      }
+      s.wake = s.wake.filter((w) => w.life > 0);
+
       for (const p of s.particles) {
         p.x += p.vx * dt;
         p.y += p.vy * dt;
-        p.life -= dt;
+        p.life += dt;
       }
-      s.particles = s.particles.filter((p) => p.life > 0);
+      s.particles = s.particles.filter((p) => p.life < p.maxLife);
 
-      // Render Canvas
+      // Render Enhanced Perspective Multi-Wave DSP River Canvas
       const canvas = canvasRef.current;
       const ctx = canvas?.getContext('2d');
       if (ctx) {
         ctx.save();
         ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
 
-        // Deep river background
+        const boatX = fifoToCanvasX(s.fifoPct);
+        const inGreenZone = s.fifoPct >= 35 && s.fifoPct <= 65;
+        const isTurbo = s.turboTimer > 0;
+        const errPpm = s.trueDriftPpm - s.trimPpm;
+
+        // Deep synthwave river backdrop
         const bgGrad = ctx.createLinearGradient(0, 0, 0, CANVAS_H);
-        bgGrad.addColorStop(0, '#07111b');
-        bgGrad.addColorStop(1, '#091926');
+        bgGrad.addColorStop(0, '#040914');
+        bgGrad.addColorStop(0.55, '#071426');
+        bgGrad.addColorStop(1, '#091f33');
         ctx.fillStyle = bgGrad;
         ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
-        // Flowing audio sine river streamlines
-        for (let r = 0; r < 5; r += 1) {
+        if (s.hitFlash > 0) {
+          ctx.fillStyle = `rgba(239, 68, 68, ${s.hitFlash * 0.25})`;
+          ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+        }
+
+        // Perspective receding grid lines
+        const vpX = CANVAS_W * 0.5;
+        ctx.save();
+        ctx.strokeStyle = isTurbo ? 'rgba(251, 191, 36, 0.2)' : 'rgba(34, 211, 238, 0.14)';
+        ctx.lineWidth = 1;
+        for (let g = -5; g <= 5; g += 1) {
+          const bottomX = vpX + g * 44;
           ctx.beginPath();
-          const xBase = TRACK_LEFT + ((r + 0.5) / 5) * TRACK_W;
-          for (let y = 0; y <= CANVAS_H; y += 12) {
-            const waveOffset = Math.sin(y * 0.045 - s.totalTime * 4.2 + r * 1.3) * 8;
-            if (y === 0) ctx.moveTo(xBase + waveOffset, y);
+          ctx.moveTo(vpX + g * 12, 24);
+          ctx.lineTo(bottomX, CANVAS_H - 34);
+          ctx.stroke();
+        }
+        for (let row = 0; row < 8; row += 1) {
+          const t = ((row / 8) + s.gridOffset * 0.125) % 1;
+          const y = 26 + Math.pow(t, 1.55) * (CANVAS_H - 62);
+          ctx.beginPath();
+          ctx.moveTo(TRACK_LEFT, y);
+          ctx.lineTo(TRACK_RIGHT, y);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // Multi-wave DSP river sine ribbons
+        for (let r = 0; r < 6; r += 1) {
+          ctx.beginPath();
+          const xBase = TRACK_LEFT + ((r + 0.5) / 6) * TRACK_W;
+          for (let y = 24; y <= CANVAS_H - 34; y += 10) {
+            const waveOffset =
+              Math.sin(y * 0.045 - s.totalTime * (isTurbo ? 7.5 : 4.2) + r * 1.2) * 9;
+            if (y === 24) ctx.moveTo(xBase + waveOffset, y);
             else ctx.lineTo(xBase + waveOffset, y);
           }
-          ctx.strokeStyle = 'rgba(34, 211, 238, 0.11)';
+          ctx.strokeStyle =
+            r % 2 === 0
+              ? isTurbo
+                ? 'rgba(251, 191, 36, 0.22)'
+                : 'rgba(34, 211, 238, 0.18)'
+              : 'rgba(56, 189, 248, 0.11)';
           ctx.lineWidth = 1.5;
           ctx.stroke();
         }
@@ -316,107 +575,235 @@ export function AsrcSurferGame() {
         // Green Safe Zone river channel (35%..65%)
         const gx1 = fifoToCanvasX(35);
         const gx2 = fifoToCanvasX(65);
-        ctx.fillStyle = 'rgba(34, 197, 94, 0.09)';
-        ctx.fillRect(gx1, 14, gx2 - gx1, CANVAS_H - 50);
-        ctx.strokeStyle = 'rgba(34, 197, 94, 0.32)';
+        ctx.fillStyle = 'rgba(34, 197, 94, 0.08)';
+        ctx.fillRect(gx1, 24, gx2 - gx1, CANVAS_H - 58);
+        ctx.strokeStyle = 'rgba(34, 197, 94, 0.38)';
         ctx.setLineDash([5, 5]);
         ctx.beginPath();
-        ctx.moveTo(gx1, 14);
-        ctx.lineTo(gx1, CANVAS_H - 36);
-        ctx.moveTo(gx2, 14);
-        ctx.lineTo(gx2, CANVAS_H - 36);
+        ctx.moveTo(gx1, 24);
+        ctx.lineTo(gx1, CANVAS_H - 34);
+        ctx.moveTo(gx2, 24);
+        ctx.lineTo(gx2, CANVAS_H - 34);
         ctx.stroke();
         ctx.setLineDash([]);
 
         // Drift Estimator radar pulse
         if (s.estimPulse > 0) {
           ctx.beginPath();
-          ctx.arc(boatX, BOAT_Y, (1 - s.estimPulse) * 65 + 14, 0, Math.PI * 2);
-          ctx.strokeStyle = `rgba(34, 211, 238, ${s.estimPulse * 0.7})`;
-          ctx.lineWidth = 2;
+          ctx.arc(boatX, BOAT_Y, (1 - s.estimPulse) * 68 + 14, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(34, 211, 238, ${s.estimPulse * 0.75})`;
+          ctx.lineWidth = 2.2;
           ctx.stroke();
         }
 
-        // Sync Stars
-        for (const star of s.stars) {
-          const sx = fifoToCanvasX(star.fifoX);
+        // Magnet field aura
+        if (s.magnetTimer > 0) {
+          const pulseR = 26 + Math.sin(s.totalTime * 10) * 5;
           ctx.save();
-          drawStar(ctx, sx, star.y, 9, 4.2, star.phase);
-          ctx.fillStyle = '#22d3ee';
-          ctx.shadowColor = '#22d3ee';
-          ctx.shadowBlur = 10;
-          ctx.fill();
+          ctx.strokeStyle = 'rgba(192, 132, 252, 0.65)';
+          ctx.setLineDash([4, 4]);
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.arc(boatX, BOAT_Y, pulseR, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Neon wake trail behind shuttle (elongated & golden during Turbo!)
+        if (s.wake.length > 1) {
+          ctx.save();
+          for (let i = 0; i < s.wake.length - 1; i += 1) {
+            const p0 = s.wake[i];
+            const p1 = s.wake[i + 1];
+            const frac = 1 - i / s.wake.length;
+            ctx.strokeStyle = isTurbo
+              ? `rgba(251, 191, 36, ${frac * 0.85})`
+              : `rgba(34, 211, 238, ${frac * 0.65})`;
+            ctx.lineWidth = (isTurbo ? 8 : 5) * frac;
+            ctx.beginPath();
+            ctx.moveTo(p0.x, p0.y);
+            ctx.lineTo(p1.x, p1.y);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        // Draw Stream Items
+        for (const item of s.items) {
+          const ix = fifoToCanvasX(item.fifoX);
+          ctx.save();
+          if (item.kind === 'sync') {
+            drawStarPath(ctx, ix, item.y, 9.5, 4.4, item.phase);
+            ctx.fillStyle = isTurbo ? '#fbbf24' : '#22d3ee';
+            ctx.shadowColor = isTurbo ? '#f59e0b' : '#22d3ee';
+            ctx.shadowBlur = 12;
+            ctx.fill();
+          } else if (item.kind === 'turbo') {
+            ctx.translate(ix, item.y);
+            ctx.beginPath();
+            ctx.arc(0, 0, 11, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(245, 158, 11, 0.28)';
+            ctx.strokeStyle = '#fbbf24';
+            ctx.lineWidth = 2;
+            ctx.shadowColor = '#fbbf24';
+            ctx.shadowBlur = 12;
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = '#fef3c7';
+            ctx.font = '800 9px JetBrains Mono, monospace';
+            ctx.textAlign = 'center';
+            ctx.fillText('2X', 0, 3);
+          } else if (item.kind === 'magnet') {
+            ctx.translate(ix, item.y);
+            ctx.beginPath();
+            ctx.arc(0, 0, 11, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(168, 85, 247, 0.28)';
+            ctx.strokeStyle = '#c084fc';
+            ctx.lineWidth = 2;
+            ctx.shadowColor = '#c084fc';
+            ctx.shadowBlur = 12;
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = '#f3e8ff';
+            ctx.font = '800 8px JetBrains Mono, monospace';
+            ctx.textAlign = 'center';
+            ctx.fillText('MAG', 0, 3);
+          } else if (item.kind === 'shield') {
+            ctx.translate(ix, item.y);
+            ctx.beginPath();
+            ctx.moveTo(0, -11);
+            ctx.lineTo(10, -5);
+            ctx.lineTo(8, 7);
+            ctx.lineTo(0, 12);
+            ctx.lineTo(-8, 7);
+            ctx.lineTo(-10, -5);
+            ctx.closePath();
+            ctx.fillStyle = 'rgba(34, 197, 94, 0.28)';
+            ctx.strokeStyle = '#4ade80';
+            ctx.lineWidth = 2;
+            ctx.shadowColor = '#22c55e';
+            ctx.shadowBlur = 12;
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = '#dcfce7';
+            ctx.font = '800 8px JetBrains Mono, monospace';
+            ctx.textAlign = 'center';
+            ctx.fillText('SHD', 0, 3);
+          } else if (item.kind === 'spike') {
+            ctx.translate(ix, item.y);
+            ctx.rotate(item.phase * 0.6);
+            ctx.beginPath();
+            for (let k = 0; k < 8; k += 1) {
+              const r = k % 2 === 0 ? 12 : 6;
+              const a = (k / 8) * Math.PI * 2;
+              const px = Math.cos(a) * r;
+              const py = Math.sin(a) * r;
+              if (k === 0) ctx.moveTo(px, py);
+              else ctx.lineTo(px, py);
+            }
+            ctx.closePath();
+            ctx.fillStyle = '#dc2626';
+            ctx.strokeStyle = '#fda4af';
+            ctx.lineWidth = 1.6;
+            ctx.shadowColor = '#ef4444';
+            ctx.shadowBlur = 14;
+            ctx.fill();
+            ctx.stroke();
+          }
           ctx.restore();
         }
 
         // Particles
         for (const p of s.particles) {
-          ctx.globalAlpha = Math.max(0, p.life * 1.6);
+          const alpha = Math.max(0, 1 - p.life / p.maxLife);
+          ctx.save();
+          ctx.globalAlpha = alpha;
           ctx.fillStyle = p.color;
+          ctx.shadowColor = p.color;
+          ctx.shadowBlur = 8;
           ctx.beginPath();
-          ctx.arc(p.x, p.y, 2.5, 0, Math.PI * 2);
+          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
           ctx.fill();
+          ctx.restore();
         }
-        ctx.globalAlpha = 1;
 
-        // Boat / ASRC Cursor
+        // Glowing Shuttle / ASRC Surfer
         ctx.save();
         ctx.translate(boatX, BOAT_Y);
-        ctx.rotate(Math.max(-0.26, Math.min(0.26, joy.x * 0.22)));
-        if (s.lockTimer > 0) {
+        ctx.rotate(clamp(joy.x * 0.25, -0.28, 0.28));
+
+        if (s.shields > 0) {
           ctx.beginPath();
           ctx.arc(0, 0, 22, 0, Math.PI * 2);
-          ctx.fillStyle = 'rgba(34, 197, 94, 0.2)';
-          ctx.strokeStyle = '#22c55e';
-          ctx.lineWidth = 1.6;
+          ctx.fillStyle = 'rgba(34, 197, 94, 0.16)';
+          ctx.strokeStyle = '#4ade80';
+          ctx.lineWidth = 1.8;
           ctx.fill();
           ctx.stroke();
         }
+
         ctx.beginPath();
-        ctx.moveTo(0, -16);
+        ctx.moveTo(0, -17);
         ctx.lineTo(14, 12);
         ctx.lineTo(0, 6);
         ctx.lineTo(-14, 12);
         ctx.closePath();
-        ctx.fillStyle = s.lockTimer > 0 ? '#4ade80' : inGreenZone ? '#22d3ee' : '#f59e0b';
-        ctx.shadowColor = s.lockTimer > 0 ? '#22c55e' : '#22d3ee';
-        ctx.shadowBlur = 12;
+        ctx.fillStyle = isTurbo
+          ? '#fbbf24'
+          : s.lockTimer > 0
+            ? '#4ade80'
+            : inGreenZone
+              ? '#22d3ee'
+              : '#f59e0b';
+        ctx.shadowColor = isTurbo ? '#f59e0b' : '#22d3ee';
+        ctx.shadowBlur = isTurbo ? 18 : 12;
         ctx.fill();
+
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
         ctx.restore();
 
-        // Bottom FIFO Buffer Bar (0%..100%)
-        const barY = CANVAS_H - 26;
-        const barH = 14;
-        ctx.fillStyle = '#0d1722';
+        // Ultra-Readable Bottom FIFO Buffer Bar (0%..100%)
+        const barY = CANVAS_H - 28;
+        const barH = 18;
+        ctx.fillStyle = '#09111b';
         ctx.fillRect(TRACK_LEFT, barY, TRACK_W, barH);
-        ctx.fillStyle = 'rgba(239, 68, 68, 0.28)';
-        ctx.fillRect(TRACK_LEFT, barY, TRACK_W * 0.2, barH);
-        ctx.fillRect(TRACK_LEFT + TRACK_W * 0.8, barY, TRACK_W * 0.2, barH);
-        ctx.fillStyle = 'rgba(34, 197, 94, 0.34)';
+        ctx.fillStyle = 'rgba(239, 68, 68, 0.34)';
+        ctx.fillRect(TRACK_LEFT, barY, TRACK_W * 0.18, barH);
+        ctx.fillRect(TRACK_LEFT + TRACK_W * 0.82, barY, TRACK_W * 0.18, barH);
+        ctx.fillStyle = 'rgba(34, 197, 94, 0.36)';
         ctx.fillRect(gx1, barY, gx2 - gx1, barH);
-        ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
+
+        ctx.strokeStyle = inGreenZone ? 'rgba(74, 222, 128, 0.7)' : 'rgba(248, 113, 113, 0.7)';
+        ctx.lineWidth = 1.5;
         ctx.strokeRect(TRACK_LEFT, barY, TRACK_W, barH);
 
-        // FIFO Cursor tick
-        ctx.fillStyle = '#e8f0f8';
-        ctx.fillRect(boatX - 2, barY - 3, 4, barH + 6);
+        // Glowing FIFO Cursor Needle
+        ctx.save();
+        ctx.fillStyle = '#ffffff';
+        ctx.shadowColor = inGreenZone ? '#22c55e' : '#ef4444';
+        ctx.shadowBlur = 8;
+        ctx.fillRect(boatX - 2.5, barY - 3, 5, barH + 6);
+        ctx.restore();
 
-        ctx.font = '600 9px JetBrains Mono, monospace';
-        ctx.fillStyle = '#94a3b8';
-        ctx.fillText('UNDERRUN', TRACK_LEFT + 4, barY + 10);
-        ctx.fillText('FIFO 35..65%', gx1 + 14, barY + 10);
-        ctx.fillText('OVERRUN', TRACK_RIGHT - 48, barY + 10);
+        ctx.font = '700 9px JetBrains Mono, monospace';
+        ctx.fillStyle = '#fca5a5';
+        ctx.fillText('UNDER', TRACK_LEFT + 4, barY + 12);
+        ctx.fillText('OVER', TRACK_RIGHT - 30, barY + 12);
+        ctx.fillStyle = '#dcfce7';
+        ctx.fillText(`FIFO ${Math.round(s.fifoPct)}%`, gx1 + 18, barY + 12);
 
         // Top canvas telemetry strip
-        ctx.fillStyle = 'rgba(11, 16, 22, 0.72)';
-        ctx.fillRect(8, 6, CANVAS_W - 16, 22);
+        ctx.fillStyle = 'rgba(6, 12, 20, 0.8)';
+        ctx.fillRect(8, 6, CANVAS_W - 16, 20);
         ctx.font = '700 10px JetBrains Mono, monospace';
         ctx.fillStyle = '#22d3ee';
-        ctx.fillText(`TRIM ${s.trimPpm >= 0 ? '+' : ''}${s.trimPpm.toFixed(1)} ppm`, 14, 20);
+        ctx.fillText(`TRIM ${s.trimPpm >= 0 ? '+' : ''}${s.trimPpm.toFixed(1)}`, 14, 19);
         ctx.fillStyle = '#a5f3fc';
-        ctx.fillText(`ESTIM ${s.estimPpm >= 0 ? '+' : ''}${s.estimPpm.toFixed(1)}`, 156, 20);
-        ctx.fillStyle = Math.abs(errPpm) < 4 ? '#4ade80' : '#fbbf24';
-        ctx.fillText(`ERR ${errPpm >= 0 ? '+' : ''}${errPpm.toFixed(1)}`, 284, 20);
+        ctx.fillText(`EST ${s.estimPpm >= 0 ? '+' : ''}${s.estimPpm.toFixed(1)}`, 146, 19);
+        ctx.fillStyle = Math.abs(errPpm) < 4.5 ? '#4ade80' : '#fbbf24';
+        ctx.fillText(`ERR ${errPpm >= 0 ? '+' : ''}${errPpm.toFixed(1)} ppm`, 258, 19);
 
         ctx.restore();
       }
@@ -424,15 +811,20 @@ export function AsrcSurferGame() {
       hudAccum += dt;
       if (hudAccum >= 0.08) {
         hudAccum = 0;
+        const errPpm = s.trueDriftPpm - s.trimPpm;
         setHud({
           score: s.score,
-          waveIdx: s.waveIdx,
+          levelIdx: s.levelIdx,
+          levelSyncs: s.levelSyncs,
           fifoPct: Math.round(s.fifoPct),
           trimPpm: Math.round(s.trimPpm * 10) / 10,
           estimPpm: Math.round(s.estimPpm * 10) / 10,
           errPpm: Math.round(errPpm * 10) / 10,
           locked: s.lockTimer > 0,
           lockTimer: Math.ceil(s.lockTimer),
+          turboTimer: Math.ceil(s.turboTimer),
+          magnetTimer: Math.ceil(s.magnetTimer),
+          shields: s.shields,
           feedbackMsg: s.feedbackMsg,
           feedbackTone: s.feedbackTone,
         });
@@ -445,33 +837,95 @@ export function AsrcSurferGame() {
     return () => {
       window.cancelAnimationFrame(rafId);
     };
-  }, []);
+  }, [spawnBurst]);
 
+  const currentLvl = LEVELS[hud.levelIdx];
   const fifoInZone = hud.fifoPct >= 35 && hud.fifoPct <= 65;
+  const levelProgressPct = clamp((hud.levelSyncs / currentLvl.targetSyncs) * 100, 0, 100);
 
   return (
     <div className="stack">
       <div className="panel stack" style={{ gap: 10 }}>
-        <div className="row-between">
+        <div className="panel-header" style={{ marginBottom: 0 }}>
+          <div>
+            <h3 className="panel-title">ASRC Surfer Arcade</h3>
+            <p className="panel-subtitle">Naviga il fiume DSP tra Turbo Clock, Magnet, Shield e Jitter Spike.</p>
+          </div>
           <div className="row">
-            <span className="badge badge-cyan">
-              <Waves size={14} />
-              <span>{WAVES[hud.waveIdx].name}</span>
+            <button
+              type="button"
+              className={`btn ${audioActive ? 'btn-primary' : 'btn-ghost'}`}
+              onClick={() => setLocalAudioOn((prev) => !prev)}
+              aria-pressed={audioActive}
+              aria-label="Attiva o disattiva audio"
+              style={{ minHeight: 40, padding: '4px 10px' }}
+            >
+              {audioActive ? <Volume2 size={17} /> : <VolumeX size={17} />}
+              <span style={{ fontSize: '0.76rem' }}>{globalMuted ? 'MUTO' : 'AUDIO'}</span>
+            </button>
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={handleReset}
+              aria-label="Reset"
+              style={{ minHeight: 40 }}
+            >
+              <RotateCcw size={17} />
+            </button>
+          </div>
+        </div>
+
+        {/* Sample-Rate Level Badge + Progress */}
+        <div className="stack" style={{ gap: 5 }}>
+          <div className="row-between">
+            <span className="badge badge-cyan mono" style={{ fontSize: '0.74rem' }}>
+              <Waves size={13} />
+              <span>
+                LV {currentLvl.level}/{LEVELS.length} · {currentLvl.rateLabel}
+              </span>
             </span>
+            <span className="mono muted" style={{ fontSize: '0.72rem' }}>
+              {hud.levelSyncs}/{currentLvl.targetSyncs} SYNC
+            </span>
+          </div>
+          <div className="progress-bar" style={{ height: 6 }}>
+            <div
+              className="progress-bar-fill"
+              style={{
+                width: `${levelProgressPct}%`,
+                background: 'linear-gradient(90deg, #22d3ee, #4ade80)',
+              }}
+            />
+          </div>
+        </div>
+
+        {/* Active Power-Up Pills */}
+        {(hud.turboTimer > 0 || hud.magnetTimer > 0 || hud.shields > 0 || hud.locked) && (
+          <div className="row" style={{ flexWrap: 'wrap', gap: 6 }}>
+            {hud.turboTimer > 0 && (
+              <span className="badge badge-amber mono" style={{ fontSize: '0.72rem' }}>
+                <Zap size={12} />
+                <span>TURBO 2× ({hud.turboTimer}s)</span>
+              </span>
+            )}
+            {hud.magnetTimer > 0 && (
+              <span className="badge badge-cyan mono" style={{ fontSize: '0.72rem' }}>
+                <span>🧲 MAGNET ({hud.magnetTimer}s)</span>
+              </span>
+            )}
+            {hud.shields > 0 && (
+              <span className="badge badge-success mono" style={{ fontSize: '0.72rem' }}>
+                <Shield size={12} />
+                <span>SHIELD ×{hud.shields}</span>
+              </span>
+            )}
             {hud.locked && (
-              <span className="badge badge-success">ASRC LOCKED ({hud.lockTimer}s)</span>
+              <span className="badge badge-success mono" style={{ fontSize: '0.72rem' }}>
+                LOCK ({hud.lockTimer}s)
+              </span>
             )}
           </div>
-          <button
-            type="button"
-            className="btn btn-secondary"
-            style={{ minHeight: 38, padding: '4px 10px', fontSize: '0.78rem' }}
-            onClick={handleReset}
-          >
-            <RotateCcw size={14} />
-            <span>Reset</span>
-          </button>
-        </div>
+        )}
 
         <div className="game-metric-row mono">
           <span>
@@ -479,7 +933,7 @@ export function AsrcSurferGame() {
           </span>
           <span>
             FIFO{' '}
-            <strong style={{ color: fifoInZone ? 'var(--success)' : 'var(--amber-bright)' }}>
+            <strong style={{ color: fifoInZone ? 'var(--success)' : 'var(--danger)' }}>
               {hud.fifoPct}%
             </strong>
           </span>
@@ -487,7 +941,7 @@ export function AsrcSurferGame() {
             |ERR|{' '}
             <strong
               style={{
-                color: Math.abs(hud.errPpm) < 4 ? 'var(--success)' : 'var(--amber-bright)',
+                color: Math.abs(hud.errPpm) < 4.5 ? 'var(--success)' : 'var(--amber-bright)',
               }}
             >
               {Math.abs(hud.errPpm).toFixed(1)} ppm
@@ -495,13 +949,58 @@ export function AsrcSurferGame() {
           </span>
         </div>
 
-        <div className="game-canvas-box">
+        <div className="game-canvas-box" style={{ position: 'relative' }}>
           <canvas
             ref={canvasRef}
             width={CANVAS_W * DPR}
             height={CANVAS_H * DPR}
             style={{ aspectRatio: `${CANVAS_W} / ${CANVAS_H}` }}
           />
+
+          {levelModal && (
+            <div
+              style={{
+                position: 'absolute',
+                inset: 8,
+                borderRadius: 10,
+                background: 'rgba(4, 9, 20, 0.9)',
+                border: '1.5px solid rgba(34, 211, 238, 0.72)',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 8,
+                padding: 14,
+                textAlign: 'center',
+                backdropFilter: 'blur(4px)',
+              }}
+            >
+              <div className="row" style={{ color: '#4ade80', fontWeight: 800, fontSize: '1.02rem' }}>
+                {levelModal.isVictory ? <Trophy size={20} /> : <Sparkles size={20} />}
+                <span>
+                  {levelModal.isVictory
+                    ? '192 kHz MASTERED!'
+                    : `LV ${levelModal.completedLevel}/4 (${LEVELS[levelModal.completedLevel - 1].name}) COMPLETATO!`}
+                </span>
+              </div>
+              <div className="mono" style={{ fontSize: '0.8rem', color: '#cbd5e1' }}>
+                SCORE {hud.score} PT · PROSSIMO SAMPLE RATE PRONTO
+              </div>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={handleNextLevel}
+                style={{ minHeight: 44, padding: '8px 18px', fontWeight: 700 }}
+              >
+                <span>
+                  {levelModal.isVictory
+                    ? 'NUOVA CORSA 44.1→192 kHz'
+                    : `PASSA A ${LEVELS[levelModal.completedLevel].name}`}
+                </span>
+                <ChevronRight size={17} />
+              </button>
+            </div>
+          )}
         </div>
 
         <div
@@ -510,9 +1009,11 @@ export function AsrcSurferGame() {
             borderColor:
               hud.feedbackTone === 'green'
                 ? 'rgba(34, 197, 94, 0.45)'
-                : hud.feedbackTone === 'amber'
-                  ? 'rgba(245, 158, 11, 0.45)'
-                  : 'rgba(34, 211, 238, 0.3)',
+                : hud.feedbackTone === 'danger'
+                  ? 'rgba(239, 68, 68, 0.55)'
+                  : hud.feedbackTone === 'amber'
+                    ? 'rgba(245, 158, 11, 0.45)'
+                    : 'rgba(34, 211, 238, 0.3)',
           }}
         >
           {hud.feedbackMsg}

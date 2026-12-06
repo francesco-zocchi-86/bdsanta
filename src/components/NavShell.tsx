@@ -1,6 +1,12 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Activity, Gamepad2, Wind } from 'lucide-react';
+import { Activity, Gamepad2, Volume2, VolumeX, Wind } from 'lucide-react';
 import type { AppRoute, ViewId } from '../types';
+import {
+  isGlobalAudioMuted,
+  subscribeGlobalAudioMuted,
+  toggleGlobalAudioMuted,
+} from '../utils/audioSettings';
+import { setMusicMuted } from '../utils/musicPlayer';
 
 export interface NavShellProps {
   activeView: ViewId;
@@ -22,6 +28,16 @@ export function NavShell({ activeView, onNavigate, children }: NavShellProps) {
   const [isOnline, setIsOnline] = useState<boolean>(() =>
     typeof navigator !== 'undefined' ? navigator.onLine : true,
   );
+  const [globalMuted, setGlobalMuted] = useState<boolean>(() => isGlobalAudioMuted());
+
+  useEffect(() => subscribeGlobalAudioMuted(setGlobalMuted), []);
+
+  const handleToggleGlobalMute = () => {
+    const nextMuted = toggleGlobalAudioMuted();
+    if (nextMuted) {
+      setMusicMuted(true);
+    }
+  };
 
   useEffect(() => {
     if (typeof window === 'undefined') {
@@ -51,15 +67,46 @@ export function NavShell({ activeView, onNavigate, children }: NavShellProps) {
               <span className="top-brand-sub">BDSanta 2026</span>
             </div>
 
-            <div
-              className="top-status-pill"
-              title="Elaborazione audio 100% locale sul dispositivo"
-            >
-              <span
-                className={isOnline ? 'status-pill-dot' : 'status-pill-dot offline'}
-                aria-hidden="true"
-              />
-              <span>{isOnline ? 'Locale' : 'Offline'}</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <button
+                type="button"
+                onClick={handleToggleGlobalMute}
+                aria-label={globalMuted ? 'Attiva audio giochi' : 'Silenzia audio giochi'}
+                title={globalMuted ? 'Audio giochi silenziato (tocca per attivare)' : 'Audio giochi attivo (tocca per mutare)'}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 4,
+                  height: 30,
+                  padding: '0 9px',
+                  borderRadius: 999,
+                  border: globalMuted
+                    ? '1px solid rgba(239, 68, 68, 0.45)'
+                    : '1px solid rgba(34, 211, 238, 0.35)',
+                  background: globalMuted
+                    ? 'rgba(239, 68, 68, 0.14)'
+                    : 'rgba(34, 211, 238, 0.12)',
+                  color: globalMuted ? '#fca5a5' : '#cffafe',
+                  fontSize: '0.72rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                {globalMuted ? <VolumeX size={14} aria-hidden="true" /> : <Volume2 size={14} aria-hidden="true" />}
+                <span>{globalMuted ? 'Muto' : 'Audio'}</span>
+              </button>
+
+              <div
+                className="top-status-pill"
+                title="Elaborazione audio 100% locale sul dispositivo"
+              >
+                <span
+                  className={isOnline ? 'status-pill-dot' : 'status-pill-dot offline'}
+                  aria-hidden="true"
+                />
+                <span>{isOnline ? 'Locale' : 'Offline'}</span>
+              </div>
             </div>
           </div>
 

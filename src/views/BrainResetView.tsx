@@ -8,8 +8,9 @@ import { AsrcSurferGame } from '../games/dsp/AsrcSurferGame';
 import { BeamformerDefenderGame } from '../games/dsp/BeamformerDefenderGame';
 import { NotchHunterGame } from '../games/dsp/NotchHunterGame';
 import { PhaseLockGame } from '../games/dsp/PhaseLockGame';
-import { DmaRouterGame } from '../games/hw/DmaRouterGame';
 import { HexCalmGame } from '../games/hw/HexCalmGame';
+import { MemoryStackGame } from '../games/hw/MemoryStackGame';
+import { OscilloscopeFlappyGame } from '../games/hw/OscilloscopeFlappyGame';
 import { PcbDashGame } from '../games/hw/PcbDashGame';
 
 export interface BrainResetViewProps {
@@ -28,7 +29,8 @@ type GameId =
   | 'beamformer-defender'
   | 'hex-calm'
   | 'pcb-dash'
-  | 'dma-router'
+  | 'memory-stack'
+  | 'osc-flappy'
   | 'bug-invaders'
   | 'prompt-arkanoid';
 
@@ -84,25 +86,32 @@ const ARCADE_GAMES: readonly GameCatalogItem[] = [
     description: 'Guida l’impulso clock su PCB tra R_s, C_dec ed EMI',
   },
   {
-    id: 'dma-router',
-    title: 'DMA Packet Router',
+    id: 'memory-stack',
+    title: 'Memory Stack',
     category: 'hw',
     categoryLabel: 'HW/FPGA',
-    description: 'Commuta SW 1 e SW 2 verso AUDIO, DSP e CAN buffer',
+    description: 'Allinea blocchi SRAM/DMA su bus 8-bit senza overflow',
+  },
+  {
+    id: 'osc-flappy',
+    title: 'Oscilloscope Flappy',
+    category: 'hw',
+    categoryLabel: 'HW/FPGA',
+    description: 'Pilota il trigger CRT tra spike EMI e soglie di tensione',
   },
   {
     id: 'bug-invaders',
     title: 'Bug Invaders',
     category: 'code',
     categoryLabel: 'Code/AI',
-    description: 'Spara laser PATCH contro NullPtr, Race e Monolith 8-bit',
+    description: '5 livelli: NullPtr, RaceCond, MemLeak, Heisenbug & Monolith',
   },
   {
     id: 'prompt-arkanoid',
     title: 'Prompt Arkanoid',
     category: 'code',
     categoryLabel: 'Code/AI',
-    description: 'Rimbalza TRUTH e distruggi Allucinazioni e Bias con RAG',
+    description: '5 schemi neon con RAG, Multi-Agent, Laser & Fine-Tune',
   },
 ];
 
@@ -161,8 +170,10 @@ function renderGameComponent(gameId: GameId): ReactNode {
       return <HexCalmGame />;
     case 'pcb-dash':
       return <PcbDashGame />;
-    case 'dma-router':
-      return <DmaRouterGame />;
+    case 'memory-stack':
+      return <MemoryStackGame />;
+    case 'osc-flappy':
+      return <OscilloscopeFlappyGame />;
     case 'bug-invaders':
       return <BugInvadersGame />;
     case 'prompt-arkanoid':
@@ -204,7 +215,7 @@ export function BrainResetView({ initialGameId, onGameChange }: BrainResetViewPr
       return {
         title: 'GARGANTUA: No Time for Hollywood',
         category: 'flagship' as GameCategory,
-        categoryLabel: 'FLAGSHIP · WEBGL + JOYPAD',
+        categoryLabel: 'FLAGSHIP · 4 GIOCHI INTERSTELLAR',
       };
     }
     const found = ARCADE_GAMES.find((g) => g.id === activeGame);
@@ -263,9 +274,9 @@ export function BrainResetView({ initialGameId, onGameChange }: BrainResetViewPr
       <section className="panel stack">
         <div className="panel-header" style={{ marginBottom: 0 }}>
           <div>
-            <h2 className="panel-title">Brain Reset · 10 Giochi Arcade & Lab</h2>
+            <h2 className="panel-title">Brain Reset · 11 Giochi Arcade & Lab</h2>
             <p className="panel-subtitle">
-              Sfide interattive con Joypad touch su fisica, DSP audio, HW/FPGA e software
+              1 Flagship Interstellar + 10 Arcade su DSP audio, HW/FPGA e Code/AI
             </p>
           </div>
           <span className="badge badge-cyan">
@@ -283,7 +294,7 @@ export function BrainResetView({ initialGameId, onGameChange }: BrainResetViewPr
           <div className="row-between">
             <span className="badge badge-amber">
               <Orbit size={14} />
-              <span>FLAGSHIP · WEBGL + JOYPAD</span>
+              <span>FLAGSHIP · 4 GIOCHI INTERSTELLAR</span>
             </span>
             <ChevronRight size={18} style={{ color: 'var(--accent)' }} />
           </div>
@@ -292,7 +303,7 @@ export function BrainResetView({ initialGameId, onGameChange }: BrainResetViewPr
               GARGANTUA: No Time for Hollywood
             </div>
             <div className="muted" style={{ fontSize: '0.84rem', marginTop: 2 }}>
-              4 missioni Interstellar con Joypad virtuale
+              Cockpit Docking, Miller Escape, Mann Turret &amp; Black Hole Slingshot
             </div>
           </div>
         </button>
@@ -301,9 +312,9 @@ export function BrainResetView({ initialGameId, onGameChange }: BrainResetViewPr
         <div className="row" role="tablist" aria-label="Filtra giochi per categoria">
           {(
             [
-              { id: 'all', label: 'Tutti (9)' },
+              { id: 'all', label: 'Tutti (10)' },
               { id: 'dsp', label: 'DSP (4)' },
-              { id: 'hw', label: 'HW/FPGA (3)' },
+              { id: 'hw', label: 'HW/FPGA (4)' },
               { id: 'code', label: 'Code/AI (2)' },
             ] as const
           ).map((tab) => (
@@ -321,7 +332,7 @@ export function BrainResetView({ initialGameId, onGameChange }: BrainResetViewPr
           ))}
         </div>
 
-        {/* 2-Column Arcade Grid */}
+        {/* 2-Column Symmetric Arcade Grid (2x5) */}
         <div className="game-grid-2">
           {filteredGames.map((game) => (
             <button

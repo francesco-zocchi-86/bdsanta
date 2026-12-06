@@ -69,7 +69,8 @@ export type GameId =
   | 'pcb-dash'
   | 'bug-invaders'
   | 'beamformer-defender'
-  | 'dma-router'
+  | 'memory-stack'
+  | 'osc-flappy'
   | 'prompt-arkanoid';
 
 export type AgcConfig = {

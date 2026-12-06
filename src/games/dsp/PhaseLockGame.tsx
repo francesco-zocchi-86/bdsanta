@@ -1,16 +1,44 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { RotateCcw, Sparkles, Volume2, VolumeX, Zap } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  ChevronRight,
+  Minus,
+  Plus,
+  RotateCcw,
+  Sparkles,
+  Trophy,
+  Volume2,
+  VolumeX,
+  Zap,
+} from 'lucide-react';
 import { VirtualJoypad, type JoypadState } from '../../components/VirtualJoypad';
+import { ChiptuneSynth } from '../../utils/chiptune';
+import { isGlobalAudioMuted, subscribeGlobalAudioMuted } from '../../utils/audioSettings';
 
-interface PhaseWaveConfig {
-  wave: number;
-  label: string;
-  description: string;
+interface LevelDef {
+  level: number;
+  title: string;
+  subtitle: string;
+  varyFreq: boolean;
+  hasHarmonic2: boolean;
+  hasHarmonic3: boolean;
+  drifting: boolean;
+}
+
+interface TargetConfig {
+  level: number;
   baseFreq: number;
   basePhaseDeg: number;
   baseAmp: number;
-  secondHarmonic: number;
+  harmonic: number;
+  harmonic3Scale: number;
   drifting: boolean;
+}
+
+interface UserWaveParams {
+  freq: number;
+  phaseDeg: number;
+  amp: number;
+  harmonic: number;
 }
 
 interface BurstParticle {
@@ -24,24 +52,76 @@ interface BurstParticle {
   color: string;
 }
 
-type TuneAxisMode = 'phase-amp' | 'freq-harm';
+interface HarmonicAudioNodes {
+  ctx: AudioContext;
+  masterGain: GainNode;
+  targetFund: OscillatorNode;
+  targetH2: OscillatorNode;
+  targetH3: OscillatorNode;
+  targetH2Gain: GainNode;
+  targetH3Gain: GainNode;
+  userFund: OscillatorNode;
+  userH2: OscillatorNode;
+  userH3: OscillatorNode;
+  userH2Gain: GainNode;
+  userH3Gain: GainNode;
+}
+
+const LEVELS: readonly LevelDef[] = [
+  {
+    level: 1,
+    title: 'Sinusoide Pura',
+    subtitle: 'Allinea Fase (← →) e Ampiezza (↑ ↓), poi premi LOCK.',
+    varyFreq: false,
+    hasHarmonic2: false,
+    hasHarmonic3: false,
+    drifting: false,
+  },
+  {
+    level: 2,
+    title: 'Cambio Frequenza',
+    subtitle: 'Regola FREQ (- / +) insieme a Fase e Ampiezza.',
+    varyFreq: true,
+    hasHarmonic2: false,
+    hasHarmonic3: false,
+    drifting: false,
+  },
+  {
+    level: 3,
+    title: 'Doppia Armonica',
+    subtitle: 'Combina HARM (- / +) per domare la 2ª armonica.',
+    varyFreq: true,
+    hasHarmonic2: true,
+    hasHarmonic3: false,
+    drifting: false,
+  },
+  {
+    level: 4,
+    title: 'Deriva Termica',
+    subtitle: 'Target in lenta deriva: insegui e blocca ≥ 94%!',
+    varyFreq: true,
+    hasHarmonic2: true,
+    hasHarmonic3: false,
+    drifting: true,
+  },
+  {
+    level: 5,
+    title: 'Master Harmonic Lock',
+    subtitle: 'Alta precisione multi-armonica (H1 + H2 + H3) con deriva.',
+    varyFreq: true,
+    hasHarmonic2: true,
+    hasHarmonic3: true,
+    drifting: true,
+  },
+];
 
 const SAMPLE_COUNT = 220;
 const LOCK_THRESHOLD_PCT = 94;
 const TARGET_AUDIO_HZ = 220;
 
-interface AudioNodes {
-  ctx: AudioContext;
-  masterGain: GainNode;
-  targetOsc: OscillatorNode;
-  userOsc: OscillatorNode;
-}
-
 function wrapDeg(deg: number): number {
   let d = (((deg + 180) % 360) + 360) % 360 - 180;
-  if (d === -180) {
-    d = 180;
-  }
+  if (d === -180) d = 180;
   return d;
 }
 
@@ -49,86 +129,58 @@ function clamp(val: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, val));
 }
 
-function seededUnit(seed: number): number {
-  const x = Math.sin(seed * 12.9898 + 78.233) * 43758.5453;
-  return x - Math.floor(x);
+function randRange(min: number, max: number): number {
+  return min + Math.random() * (max - min);
 }
 
-function buildWaveConfig(wave: number): PhaseWaveConfig {
-  if (wave === 1) {
-    return {
-      wave: 1,
-      label: 'Wave 1 · Sinusoide Pura',
-      description: 'Allinea Fase (← →) e Ampiezza (↑ ↓), poi premi LOCK.',
-      baseFreq: 1.85,
-      basePhaseDeg: 68,
-      baseAmp: 0.74,
-      secondHarmonic: 0,
-      drifting: false,
-    };
-  }
-  if (wave === 2) {
-    return {
-      wave: 2,
-      label: 'Wave 2 · Armonica Calda',
-      description: 'Usa anche FREQ/HARM per domare la 2ª armonica.',
-      baseFreq: 2.15,
-      basePhaseDeg: -84,
-      baseAmp: 0.68,
-      secondHarmonic: 0.28,
-      drifting: false,
-    };
-  }
-  if (wave === 3) {
-    return {
-      wave: 3,
-      label: 'Wave 3 · Risonanza Rapida',
-      description: 'Frequenza più alta e fase stretta: sintonizza con precisione.',
-      baseFreq: 2.55,
-      basePhaseDeg: 118,
-      baseAmp: 0.82,
-      secondHarmonic: 0.2,
-      drifting: false,
-    };
-  }
-
-  const f = 1.25 + seededUnit(wave * 3 + 1) * 1.55;
-  const p = Math.round(-155 + seededUnit(wave * 5 + 2) * 310);
-  const a = 0.45 + seededUnit(wave * 7 + 3) * 0.45;
-  const h = wave >= 5 ? Number((0.1 + seededUnit(wave * 11 + 4) * 0.34).toFixed(2)) : 0.16;
-
-  return {
-    wave,
-    label: `Wave ${wave} · Deriva Termica`,
-    description: 'Target infinito con leggera deriva: insegui e blocca ≥ 94%!',
-    baseFreq: Number(f.toFixed(2)),
-    basePhaseDeg: p,
-    baseAmp: Number(a.toFixed(2)),
-    secondHarmonic: h,
-    drifting: true,
-  };
-}
-
-function initialUserForWave(cfg: PhaseWaveConfig): {
-  freq: number;
-  phaseDeg: number;
-  amp: number;
-  harmonic: number;
+function generateRandomStage(levelNum: number): {
+  target: TargetConfig;
+  initialUser: UserWaveParams;
 } {
-  if (cfg.wave === 1) {
-    return {
-      freq: cfg.baseFreq,
-      phaseDeg: -38,
-      amp: 0.46,
-      harmonic: 0,
-    };
+  const def = LEVELS[clamp(levelNum - 1, 0, LEVELS.length - 1)];
+
+  const baseFreq = Number(randRange(1.15, 2.75).toFixed(2));
+  const basePhaseDeg = Math.round(randRange(-165, 165));
+  const baseAmp = Number(randRange(0.48, 0.92).toFixed(2));
+  const harmonic = def.hasHarmonic2
+    ? Number(randRange(def.hasHarmonic3 ? 0.2 : 0.14, 0.44).toFixed(2))
+    : 0;
+  const harmonic3Scale = def.hasHarmonic3 ? 0.55 : 0;
+
+  const phaseSign = Math.random() < 0.5 ? -1 : 1;
+  const startPhaseDeg = Math.round(wrapDeg(basePhaseDeg + phaseSign * randRange(80, 145)));
+
+  const ampSign = baseAmp > 0.7 ? -1 : 1;
+  const startAmp = Number(clamp(baseAmp + ampSign * randRange(0.2, 0.3), 0.28, 1.0).toFixed(2));
+
+  let startFreq = baseFreq;
+  if (def.varyFreq) {
+    const fSign = baseFreq > 2.0 ? -1 : 1;
+    startFreq = Number(clamp(baseFreq + fSign * randRange(0.35, 0.72), 0.85, 3.1).toFixed(2));
   }
-  const freqOffset = cfg.wave % 2 === 0 ? -0.35 : 0.32;
+
+  let startHarmonic = 0;
+  if (def.hasHarmonic2) {
+    const hSign = harmonic > 0.28 ? -1 : 1;
+    startHarmonic = Number(clamp(harmonic + hSign * randRange(0.14, 0.26), 0, 0.5).toFixed(2));
+  }
+
   return {
-    freq: Number(clamp(cfg.baseFreq + freqOffset, 0.9, 3.1).toFixed(2)),
-    phaseDeg: wrapDeg(cfg.basePhaseDeg + (cfg.wave % 2 === 0 ? 96 : -104)),
-    amp: Number(clamp(cfg.baseAmp + (cfg.wave % 2 === 0 ? -0.22 : 0.2), 0.3, 1.0).toFixed(2)),
-    harmonic: Number(clamp(cfg.secondHarmonic + (cfg.wave >= 4 ? -0.14 : -0.18), 0, 0.48).toFixed(2)),
+    target: {
+      level: def.level,
+      baseFreq,
+      basePhaseDeg,
+      baseAmp,
+      harmonic,
+      harmonic3Scale,
+      drifting: def.drifting,
+    },
+    initialUser: {
+      freq: startFreq,
+      phaseDeg: startPhaseDeg,
+      amp: startAmp,
+      harmonic: startHarmonic,
+    },
   };
 }
 
@@ -137,18 +189,20 @@ function evalWave(
   freq: number,
   phaseRad: number,
   amp: number,
-  secondHarmonic: number,
+  harmonic: number,
+  harmonic3Scale: number,
   scrollRad: number,
 ): number {
   const arg = normX * Math.PI * 2 * freq + phaseRad + scrollRad;
-  const fundamental = Math.sin(arg);
-  const harmonic = secondHarmonic > 0 ? secondHarmonic * Math.sin(2 * arg) : 0;
-  const normFactor = 1 / (1 + secondHarmonic);
-  return amp * normFactor * (fundamental + harmonic);
+  const h1 = Math.sin(arg);
+  const h2 = harmonic > 0 ? harmonic * Math.sin(2 * arg) : 0;
+  const h3 = harmonic > 0 && harmonic3Scale > 0 ? harmonic * harmonic3Scale * Math.sin(3 * arg) : 0;
+  const normFactor = 1 / (1 + harmonic + harmonic * harmonic3Scale);
+  return amp * normFactor * (h1 + h2 + h3);
 }
 
 function computeTargetAtTime(
-  cfg: PhaseWaveConfig,
+  cfg: TargetConfig,
   elapsedSec: number,
 ): { freq: number; phaseDeg: number; amp: number } {
   if (!cfg.drifting) {
@@ -158,10 +212,10 @@ function computeTargetAtTime(
       amp: cfg.baseAmp,
     };
   }
-  const driftScale = Math.min(1.35, 0.75 + (cfg.wave - 3) * 0.08);
-  const freqDrift = 0.08 * driftScale * Math.sin(elapsedSec * 0.32);
-  const phaseDrift = 18 * driftScale * Math.sin(elapsedSec * 0.24 + 0.6);
-  const ampDrift = 0.045 * driftScale * Math.cos(elapsedSec * 0.27);
+  const driftScale = cfg.level >= 5 ? 1.05 : 0.82;
+  const freqDrift = 0.065 * driftScale * Math.sin(elapsedSec * 0.34);
+  const phaseDrift = 14 * driftScale * Math.sin(elapsedSec * 0.26 + 0.7);
+  const ampDrift = 0.04 * driftScale * Math.cos(elapsedSec * 0.29);
   return {
     freq: cfg.baseFreq + freqDrift,
     phaseDeg: wrapDeg(cfg.basePhaseDeg + phaseDrift),
@@ -170,8 +224,14 @@ function computeTargetAtTime(
 }
 
 function computeCorrelationPct(
-  target: { freq: number; phaseDeg: number; amp: number; harmonic: number },
-  user: { freq: number; phaseDeg: number; amp: number; harmonic: number },
+  target: {
+    freq: number;
+    phaseDeg: number;
+    amp: number;
+    harmonic: number;
+    harmonic3Scale: number;
+  },
+  user: UserWaveParams,
 ): number {
   const tPhase = (target.phaseDeg * Math.PI) / 180;
   const uPhase = (user.phaseDeg * Math.PI) / 180;
@@ -182,8 +242,24 @@ function computeCorrelationPct(
 
   for (let i = 0; i < SAMPLE_COUNT; i += 1) {
     const x = i / (SAMPLE_COUNT - 1);
-    const tv = evalWave(x, target.freq, tPhase, target.amp, target.harmonic, 0);
-    const uv = evalWave(x, user.freq, uPhase, user.amp, user.harmonic, 0);
+    const tv = evalWave(
+      x,
+      target.freq,
+      tPhase,
+      target.amp,
+      target.harmonic,
+      target.harmonic3Scale,
+      0,
+    );
+    const uv = evalWave(
+      x,
+      user.freq,
+      uPhase,
+      user.amp,
+      user.harmonic,
+      target.harmonic3Scale,
+      0,
+    );
     const diff = tv - uv;
     sumSqDiff += diff * diff;
     sumSqT += tv * tv;
@@ -196,26 +272,38 @@ function computeCorrelationPct(
 }
 
 export function PhaseLockGame() {
-  const [wave, setWave] = useState<number>(1);
-  const waveCfg = useMemo(() => buildWaveConfig(wave), [wave]);
-  const initialUser = useMemo(() => initialUserForWave(waveCfg), [waveCfg]);
-
-  const [tuneMode, setTuneMode] = useState<TuneAxisMode>('phase-amp');
-  const [userFreq, setUserFreq] = useState<number>(initialUser.freq);
-  const [userPhaseDeg, setUserPhaseDeg] = useState<number>(initialUser.phaseDeg);
-  const [userAmp, setUserAmp] = useState<number>(initialUser.amp);
-  const [userHarmonic, setUserHarmonic] = useState<number>(initialUser.harmonic);
+  const [stage, setStage] = useState(() => generateRandomStage(1));
+  const [userFreq, setUserFreq] = useState<number>(stage.initialUser.freq);
+  const [userPhaseDeg, setUserPhaseDeg] = useState<number>(stage.initialUser.phaseDeg);
+  const [userAmp, setUserAmp] = useState<number>(stage.initialUser.amp);
+  const [userHarmonic, setUserHarmonic] = useState<number>(stage.initialUser.harmonic);
 
   const [score, setScore] = useState<number>(0);
   const [combo, setCombo] = useState<number>(1);
-  const [soundEnabled, setSoundEnabled] = useState<boolean>(false);
+  const [localAudioOn, setLocalAudioOn] = useState<boolean>(true);
+  const [globalMuted, setGlobalMuted] = useState<boolean>(() => isGlobalAudioMuted());
   const [correlationPct, setCorrelationPct] = useState<number>(0);
-  const [bannerState, setBannerState] = useState<'idle' | 'locked' | 'miss'>('idle');
+  const [bannerState, setBannerState] = useState<'idle' | 'locked' | 'miss' | 'autofine'>('idle');
+  const [levelModal, setLevelModal] = useState<{
+    completedLevel: number;
+    gained: number;
+    accuracy: number;
+    isCampaignWin: boolean;
+  } | null>(null);
+
+  const levelDef = LEVELS[stage.target.level - 1];
+  const audioActive = localAudioOn && !globalMuted;
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const audioRef = useRef<AudioNodes | null>(null);
-  const sizeRef = useRef<{ width: number; height: number }>({ width: 340, height: 196 });
+  const sizeRef = useRef<{ width: number; height: number }>({ width: 340, height: 210 });
+
+  const sfxRef = useRef<ChiptuneSynth | null>(null);
+  const harmonicAudioRef = useRef<HarmonicAudioNodes | null>(null);
+  const elapsedSecRef = useRef<number>(0);
+  const repeatTimerRef = useRef<number | null>(null);
+  const repeatDelayRef = useRef<number | null>(null);
+  const bannerTimerRef = useRef<number | null>(null);
 
   const joypadRef = useRef<JoypadState>({
     up: false,
@@ -229,164 +317,218 @@ export function PhaseLockGame() {
   });
 
   const particlesRef = useRef<BurstParticle[]>([]);
+  const trailHistoryRef = useRef<number[][]>([]);
   const dragPointerIdRef = useRef<number | null>(null);
   const dragStartRef = useRef<{
     x: number;
     y: number;
     phase: number;
     amp: number;
-    freq: number;
-    harmonic: number;
   } | null>(null);
-  const lockTransitionRef = useRef<boolean>(false);
-  const advanceTimerRef = useRef<number | null>(null);
-  const bannerTimerRef = useRef<number | null>(null);
+  const lockFrozenRef = useRef<boolean>(false);
 
-  const liveParamsRef = useRef({
-    waveCfg,
-    tuneMode,
+  const liveRef = useRef({
+    target: stage.target,
     userFreq,
     userPhaseDeg,
     userAmp,
     userHarmonic,
-    soundEnabled,
+    audioActive,
     correlationPct,
   });
 
-  liveParamsRef.current = {
-    waveCfg,
-    tuneMode,
+  liveRef.current = {
+    target: stage.target,
     userFreq,
     userPhaseDeg,
     userAmp,
     userHarmonic,
-    soundEnabled,
+    audioActive,
     correlationPct,
   };
 
-  const spawnBurst = useCallback(() => {
-    const { width, height } = sizeRef.current;
-    const colors = ['#22c55e', '#22d3ee', '#fbbf24', '#86efac'];
-    const cx = width * 0.5;
-    const cy = height * 0.5;
-    const next: BurstParticle[] = [];
-    for (let i = 0; i < 42; i += 1) {
-      const angle = (i / 42) * Math.PI * 2 + (Math.random() - 0.5) * 0.25;
-      const speed = 75 + Math.random() * 175;
-      next.push({
-        x: cx + (Math.random() - 0.5) * (width * 0.36),
-        y: cy + (Math.random() - 0.5) * 28,
-        vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed * 0.72,
-        life: 0,
-        maxLife: 0.55 + Math.random() * 0.45,
-        radius: 2 + Math.random() * 2.8,
-        color: colors[i % colors.length],
-      });
-    }
-    particlesRef.current = [...particlesRef.current, ...next];
-  }, []);
-
-  const stopAudio = useCallback(() => {
-    const nodes = audioRef.current;
-    if (!nodes) return;
-    audioRef.current = null;
-    try {
-      const now = nodes.ctx.currentTime;
-      nodes.masterGain.gain.cancelScheduledValues(now);
-      nodes.masterGain.gain.setTargetAtTime(0, now, 0.02);
-      window.setTimeout(() => {
-        try {
-          nodes.targetOsc.stop();
-          nodes.userOsc.stop();
-          nodes.targetOsc.disconnect();
-          nodes.userOsc.disconnect();
-          nodes.masterGain.disconnect();
-          void nodes.ctx.close();
-        } catch {
-          // Ignore teardown errors
-        }
-      }, 85);
-    } catch {
-      try {
-        void nodes.ctx.close();
-      } catch {
-        // Ignore
-      }
-    }
-  }, []);
-
+  // Subscribe to global mute in header + ChiptuneSynth SFX
   useEffect(() => {
-    if (!soundEnabled) {
-      stopAudio();
+    const synth = new ChiptuneSynth();
+    sfxRef.current = synth;
+    const unsub = subscribeGlobalAudioMuted((muted) => {
+      setGlobalMuted(muted);
+    });
+    return () => {
+      unsub();
+      synth.dispose();
+      sfxRef.current = null;
+    };
+  }, []);
+
+  // Sync local mute state into ChiptuneSynth
+  useEffect(() => {
+    sfxRef.current?.setLocalMuted(!localAudioOn);
+  }, [localAudioOn]);
+
+  // Continuous dual-oscillator harmonic audio engine (unlocked on first gesture, honors global mute)
+  useEffect(() => {
+    if (!audioActive) {
+      const nodes = harmonicAudioRef.current;
+      if (nodes) {
+        try {
+          nodes.masterGain.gain.setTargetAtTime(0.0001, nodes.ctx.currentTime, 0.025);
+        } catch {
+          // Ignore gain update errors
+        }
+      }
       return;
     }
 
     const win = window as Window & { webkitAudioContext?: typeof AudioContext };
     const AudioCtx = window.AudioContext ?? win.webkitAudioContext;
-    if (!AudioCtx) {
-      setSoundEnabled(false);
-      return;
-    }
+    if (!AudioCtx) return;
 
-    try {
-      const ctx = new AudioCtx();
-      if (ctx.state === 'suspended') {
-        void ctx.resume().catch(() => {});
+    let disposed = false;
+
+    const ensureNodes = () => {
+      if (disposed) return;
+      if (!harmonicAudioRef.current) {
+        try {
+          const ctx = new AudioCtx();
+          const masterGain = ctx.createGain();
+          masterGain.gain.value = 0.0001;
+          masterGain.connect(ctx.destination);
+
+          const targetFund = ctx.createOscillator();
+          const targetH2 = ctx.createOscillator();
+          const targetH3 = ctx.createOscillator();
+          const targetFundGain = ctx.createGain();
+          const targetH2Gain = ctx.createGain();
+          const targetH3Gain = ctx.createGain();
+
+          targetFund.type = 'sine';
+          targetH2.type = 'sine';
+          targetH3.type = 'sine';
+          targetFund.frequency.value = TARGET_AUDIO_HZ;
+          targetH2.frequency.value = TARGET_AUDIO_HZ * 2;
+          targetH3.frequency.value = TARGET_AUDIO_HZ * 3;
+          targetFundGain.gain.value = 0.52;
+          targetH2Gain.gain.value = 0;
+          targetH3Gain.gain.value = 0;
+
+          targetFund.connect(targetFundGain).connect(masterGain);
+          targetH2.connect(targetH2Gain).connect(masterGain);
+          targetH3.connect(targetH3Gain).connect(masterGain);
+
+          const userFund = ctx.createOscillator();
+          const userH2 = ctx.createOscillator();
+          const userH3 = ctx.createOscillator();
+          const userFundGain = ctx.createGain();
+          const userH2Gain = ctx.createGain();
+          const userH3Gain = ctx.createGain();
+
+          userFund.type = 'triangle';
+          userH2.type = 'sine';
+          userH3.type = 'sine';
+          userFund.frequency.value = TARGET_AUDIO_HZ;
+          userH2.frequency.value = TARGET_AUDIO_HZ * 2;
+          userH3.frequency.value = TARGET_AUDIO_HZ * 3;
+          userFundGain.gain.value = 0.48;
+          userH2Gain.gain.value = 0;
+          userH3Gain.gain.value = 0;
+
+          userFund.connect(userFundGain).connect(masterGain);
+          userH2.connect(userH2Gain).connect(masterGain);
+          userH3.connect(userH3Gain).connect(masterGain);
+
+          targetFund.start();
+          targetH2.start();
+          targetH3.start();
+          userFund.start();
+          userH2.start();
+          userH3.start();
+
+          harmonicAudioRef.current = {
+            ctx,
+            masterGain,
+            targetFund,
+            targetH2,
+            targetH3,
+            targetH2Gain,
+            targetH3Gain,
+            userFund,
+            userH2,
+            userH3,
+            userH2Gain,
+            userH3Gain,
+          };
+        } catch {
+          return;
+        }
       }
-      const masterGain = ctx.createGain();
-      masterGain.gain.value = 0.0001;
-      masterGain.connect(ctx.destination);
 
-      const targetOsc = ctx.createOscillator();
-      targetOsc.type = 'sine';
-      targetOsc.frequency.value = TARGET_AUDIO_HZ;
+      const nodes = harmonicAudioRef.current;
+      if (!nodes) return;
+      if (nodes.ctx.state === 'suspended') {
+        void nodes.ctx.resume().catch(() => {});
+      }
+      if (nodes.ctx.state === 'running') {
+        nodes.masterGain.gain.setTargetAtTime(0.042, nodes.ctx.currentTime, 0.04);
+      }
+    };
 
-      const userOsc = ctx.createOscillator();
-      userOsc.type = 'sine';
-      userOsc.frequency.value = TARGET_AUDIO_HZ;
+    ensureNodes();
 
-      targetOsc.connect(masterGain);
-      userOsc.connect(masterGain);
+    const unlockHandler = () => {
+      ensureNodes();
+      const nodes = harmonicAudioRef.current;
+      if (nodes && nodes.ctx.state === 'running') {
+        nodes.masterGain.gain.setTargetAtTime(0.042, nodes.ctx.currentTime, 0.04);
+        window.removeEventListener('pointerdown', unlockHandler);
+        window.removeEventListener('keydown', unlockHandler);
+      }
+    };
 
-      targetOsc.start();
-      userOsc.start();
-
-      masterGain.gain.setTargetAtTime(0.04, ctx.currentTime, 0.05);
-
-      audioRef.current = {
-        ctx,
-        masterGain,
-        targetOsc,
-        userOsc,
-      };
-    } catch {
-      setSoundEnabled(false);
-    }
+    window.addEventListener('pointerdown', unlockHandler, { passive: true });
+    window.addEventListener('keydown', unlockHandler, { passive: true });
 
     return () => {
-      stopAudio();
+      disposed = true;
+      window.removeEventListener('pointerdown', unlockHandler);
+      window.removeEventListener('keydown', unlockHandler);
     };
-  }, [soundEnabled, stopAudio]);
+  }, [audioActive]);
 
+  // Teardown all audio & timers on unmount
   useEffect(() => {
     return () => {
-      if (advanceTimerRef.current !== null) {
-        window.clearTimeout(advanceTimerRef.current);
-      }
-      if (bannerTimerRef.current !== null) {
-        window.clearTimeout(bannerTimerRef.current);
+      if (bannerTimerRef.current !== null) window.clearTimeout(bannerTimerRef.current);
+      if (repeatDelayRef.current !== null) window.clearTimeout(repeatDelayRef.current);
+      if (repeatTimerRef.current !== null) window.clearInterval(repeatTimerRef.current);
+
+      const nodes = harmonicAudioRef.current;
+      if (nodes) {
+        harmonicAudioRef.current = null;
+        try {
+          nodes.targetFund.stop();
+          nodes.targetH2.stop();
+          nodes.targetH3.stop();
+          nodes.userFund.stop();
+          nodes.userH2.stop();
+          nodes.userH3.stop();
+          nodes.masterGain.disconnect();
+          void nodes.ctx.close();
+        } catch {
+          // Ignore teardown errors
+        }
       }
     };
   }, []);
 
+  // Responsive canvas sizing
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
     const updateSize = () => {
       const rect = el.getBoundingClientRect();
       const width = Math.max(250, Math.floor(rect.width - 16));
-      sizeRef.current = { width, height: 196 };
+      sizeRef.current = { width, height: 210 };
     };
     updateSize();
     if (typeof ResizeObserver === 'undefined') {
@@ -398,6 +540,30 @@ export function PhaseLockGame() {
     return () => observer.disconnect();
   }, []);
 
+  const spawnBurst = useCallback(() => {
+    const { width, height } = sizeRef.current;
+    const colors = ['#22c55e', '#22d3ee', '#fbbf24', '#a855f7', '#86efac'];
+    const cx = width * 0.5;
+    const cy = height * 0.5;
+    const next: BurstParticle[] = [];
+    for (let i = 0; i < 56; i += 1) {
+      const angle = (i / 56) * Math.PI * 2 + (Math.random() - 0.5) * 0.25;
+      const speed = 75 + Math.random() * 195;
+      next.push({
+        x: cx + (Math.random() - 0.5) * (width * 0.42),
+        y: cy + (Math.random() - 0.5) * 32,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed * 0.78,
+        life: 0,
+        maxLife: 0.6 + Math.random() * 0.5,
+        radius: 2 + Math.random() * 3,
+        color: colors[i % colors.length],
+      });
+    }
+    particlesRef.current = [...particlesRef.current, ...next];
+  }, []);
+
+  // Main 60fps simulation & enhanced CRT oscilloscope render loop
   useEffect(() => {
     let rafId = 0;
     const startMs = performance.now();
@@ -408,39 +574,32 @@ export function PhaseLockGame() {
       const dtSec = Math.min(0.05, Math.max(0.001, (nowMs - prevMs) / 1000));
       prevMs = nowMs;
       const elapsedSec = (nowMs - startMs) / 1000;
+      elapsedSecRef.current = elapsedSec;
 
-      const cur = liveParamsRef.current;
+      const cur = liveRef.current;
       const joy = joypadRef.current;
 
-      // Smooth 60fps VirtualJoypad tuning
-      if ((joy.x !== 0 || joy.y !== 0) && !lockTransitionRef.current) {
-        if (cur.tuneMode === 'phase-amp') {
-          const nextPhase = wrapDeg(cur.userPhaseDeg + joy.x * 165 * dtSec);
-          const nextAmp = clamp(cur.userAmp - joy.y * 0.55 * dtSec, 0.25, 1.05);
-          cur.userPhaseDeg = nextPhase;
-          cur.userAmp = nextAmp;
-        } else {
-          const nextFreq = clamp(cur.userFreq + joy.x * 0.95 * dtSec, 0.8, 3.2);
-          const nextHarm = clamp(cur.userHarmonic - joy.y * 0.38 * dtSec, 0, 0.5);
-          cur.userFreq = nextFreq;
-          cur.userHarmonic = nextHarm;
-        }
+      // 4-way joypad ALWAYS modifies Phase (left/right) and Amplitude (up/down)
+      if ((joy.x !== 0 || joy.y !== 0) && !lockFrozenRef.current) {
+        const nextPhase = wrapDeg(cur.userPhaseDeg + joy.x * 165 * dtSec);
+        const nextAmp = clamp(cur.userAmp - joy.y * 0.56 * dtSec, 0.25, 1.05);
+        cur.userPhaseDeg = nextPhase;
+        cur.userAmp = nextAmp;
 
-        if (nowMs - lastUiSyncMs >= 40) {
-          setUserPhaseDeg(cur.userPhaseDeg);
-          setUserAmp(cur.userAmp);
-          setUserFreq(cur.userFreq);
-          setUserHarmonic(cur.userHarmonic);
+        if (nowMs - lastUiSyncMs >= 38) {
+          setUserPhaseDeg(Math.round(nextPhase));
+          setUserAmp(Number(nextAmp.toFixed(2)));
         }
       }
 
-      const target = computeTargetAtTime(cur.waveCfg, elapsedSec);
+      const targetNow = computeTargetAtTime(cur.target, elapsedSec);
       const corr = computeCorrelationPct(
         {
-          freq: target.freq,
-          phaseDeg: target.phaseDeg,
-          amp: target.amp,
-          harmonic: cur.waveCfg.secondHarmonic,
+          freq: targetNow.freq,
+          phaseDeg: targetNow.phaseDeg,
+          amp: targetNow.amp,
+          harmonic: cur.target.harmonic,
+          harmonic3Scale: cur.target.harmonic3Scale,
         },
         {
           freq: cur.userFreq,
@@ -451,28 +610,44 @@ export function PhaseLockGame() {
       );
 
       cur.correlationPct = corr;
-      if (nowMs - lastUiSyncMs >= 45) {
+      if (nowMs - lastUiSyncMs >= 42) {
         lastUiSyncMs = nowMs;
         setCorrelationPct(corr);
       }
 
-      // Update optional soft acoustic beat (0 Hz beat when locked)
-      const nodes = audioRef.current;
-      if (nodes && cur.soundEnabled) {
-        const freqErr = cur.userFreq - target.freq;
-        const phaseDiffRad = (wrapDeg(cur.userPhaseDeg - target.phaseDeg) * Math.PI) / 180;
-        const ampErr = Math.abs(cur.userAmp - target.amp);
-        const harmErr = Math.abs(cur.userHarmonic - cur.waveCfg.secondHarmonic);
-        const isLockedNow = corr >= LOCK_THRESHOLD_PCT || lockTransitionRef.current;
-        const detuneHz = isLockedNow
+      // Live harmonic audio beat synthesis
+      const nodes = harmonicAudioRef.current;
+      if (nodes && cur.audioActive && nodes.ctx.state === 'running') {
+        const freqErr = cur.userFreq - targetNow.freq;
+        const phaseDiffRad = (wrapDeg(cur.userPhaseDeg - targetNow.phaseDeg) * Math.PI) / 180;
+        const ampErr = Math.abs(cur.userAmp - targetNow.amp);
+        const harmErr = Math.abs(cur.userHarmonic - cur.target.harmonic);
+        const lockedNow = corr >= LOCK_THRESHOLD_PCT || lockFrozenRef.current;
+
+        const detuneHz = lockedNow
           ? 0
-          : freqErr * 15 + (phaseDiffRad / Math.PI) * 3.8 + ampErr * 2.5 + harmErr * 4.2;
+          : freqErr * 16 + (phaseDiffRad / Math.PI) * 3.6 + ampErr * 2.4 + harmErr * 4.5;
+        const userFundHz = clamp(TARGET_AUDIO_HZ + detuneHz, 120, 420);
         const t = nodes.ctx.currentTime;
-        nodes.targetOsc.frequency.setTargetAtTime(TARGET_AUDIO_HZ, t, 0.03);
-        nodes.userOsc.frequency.setTargetAtTime(
-          clamp(TARGET_AUDIO_HZ + detuneHz, 120, 420),
+
+        nodes.targetFund.frequency.setTargetAtTime(TARGET_AUDIO_HZ, t, 0.03);
+        nodes.targetH2.frequency.setTargetAtTime(TARGET_AUDIO_HZ * 2, t, 0.03);
+        nodes.targetH3.frequency.setTargetAtTime(TARGET_AUDIO_HZ * 3, t, 0.03);
+        nodes.targetH2Gain.gain.setTargetAtTime(cur.target.harmonic * 0.42, t, 0.04);
+        nodes.targetH3Gain.gain.setTargetAtTime(
+          cur.target.harmonic * cur.target.harmonic3Scale * 0.28,
           t,
-          0.03,
+          0.04,
+        );
+
+        nodes.userFund.frequency.setTargetAtTime(userFundHz, t, 0.03);
+        nodes.userH2.frequency.setTargetAtTime(userFundHz * 2, t, 0.03);
+        nodes.userH3.frequency.setTargetAtTime(userFundHz * 3, t, 0.03);
+        nodes.userH2Gain.gain.setTargetAtTime(cur.userHarmonic * 0.42, t, 0.04);
+        nodes.userH3Gain.gain.setTargetAtTime(
+          cur.userHarmonic * cur.target.harmonic3Scale * 0.28,
+          t,
+          0.04,
         );
       }
 
@@ -493,7 +668,7 @@ export function PhaseLockGame() {
         particlesRef.current = alive;
       }
 
-      // Render HiDPI Canvas
+      // Render Enhanced Phosphor CRT Oscilloscope
       const canvas = canvasRef.current;
       if (canvas) {
         const { width, height } = sizeRef.current;
@@ -512,94 +687,201 @@ export function PhaseLockGame() {
           ctx.save();
           ctx.scale(dpr, dpr);
 
-          ctx.fillStyle = '#080e16';
+          // Radial phosphor CRT background
+          const bgGrad = ctx.createRadialGradient(
+            width * 0.5,
+            height * 0.5,
+            18,
+            width * 0.5,
+            height * 0.5,
+            width * 0.72,
+          );
+          bgGrad.addColorStop(0, '#0b1826');
+          bgGrad.addColorStop(1, '#04080e');
+          ctx.fillStyle = bgGrad;
           ctx.fillRect(0, 0, width, height);
 
-          // CRT grid
-          ctx.strokeStyle = 'rgba(51, 73, 99, 0.35)';
+          // Phosphor glow graticule grid
+          ctx.save();
+          ctx.strokeStyle = 'rgba(34, 211, 238, 0.14)';
+          ctx.shadowColor = 'rgba(34, 211, 238, 0.28)';
+          ctx.shadowBlur = 4;
           ctx.lineWidth = 1;
-          for (let gx = 1; gx < 8; gx += 1) {
-            const x = (gx / 8) * width;
+          for (let gx = 1; gx < 10; gx += 1) {
+            const x = (gx / 10) * width;
             ctx.beginPath();
             ctx.moveTo(x, 0);
             ctx.lineTo(x, height);
             ctx.stroke();
           }
-          for (let gy = 1; gy < 4; gy += 1) {
-            const y = (gy / 4) * height;
+          for (let gy = 1; gy < 6; gy += 1) {
+            const y = (gy / 6) * height;
             ctx.beginPath();
             ctx.moveTo(0, y);
             ctx.lineTo(width, y);
             ctx.stroke();
           }
+          ctx.restore();
 
-          const centerY = height / 2;
-          const ampScale = height * 0.38;
-          const scrollRad = elapsedSec * 1.15;
+          const centerY = height * 0.5;
+          const ampScale = height * 0.37;
+          const scrollRad = elapsedSec * 1.18;
 
-          // Center axis
-          ctx.strokeStyle = 'rgba(142, 163, 186, 0.35)';
+          // Glowing center axis + subticks
+          ctx.save();
+          ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
           ctx.beginPath();
           ctx.moveTo(0, centerY);
           ctx.lineTo(width, centerY);
           ctx.stroke();
+          ctx.restore();
 
-          // Target wave (cyan dashed)
-          const tPhase = (target.phaseDeg * Math.PI) / 180;
-          ctx.save();
-          ctx.strokeStyle = '#22d3ee';
-          ctx.lineWidth = 2.25;
-          ctx.setLineDash([7, 5]);
-          ctx.beginPath();
+          // Compute target & user wave points
+          const tPhase = (targetNow.phaseDeg * Math.PI) / 180;
+          const uPhase = (cur.userPhaseDeg * Math.PI) / 180;
+          const targetYs: number[] = [];
+          const userYs: number[] = [];
+
           for (let i = 0; i <= SAMPLE_COUNT; i += 1) {
             const nx = i / SAMPLE_COUNT;
-            const x = nx * width;
-            const y =
+            targetYs.push(
               centerY -
-              evalWave(
-                nx,
-                target.freq,
-                tPhase,
-                target.amp,
-                cur.waveCfg.secondHarmonic,
-                scrollRad,
-              ) *
-                ampScale;
-            if (i === 0) ctx.moveTo(x, y);
-            else ctx.lineTo(x, y);
+                evalWave(
+                  nx,
+                  targetNow.freq,
+                  tPhase,
+                  targetNow.amp,
+                  cur.target.harmonic,
+                  cur.target.harmonic3Scale,
+                  scrollRad,
+                ) *
+                  ampScale,
+            );
+            userYs.push(
+              centerY -
+                evalWave(
+                  nx,
+                  cur.userFreq,
+                  uPhase,
+                  cur.userAmp,
+                  cur.userHarmonic,
+                  cur.target.harmonic3Scale,
+                  scrollRad,
+                ) *
+                  ampScale,
+            );
           }
+
+          // Store user wave persistence trails (afterglow double-trace effect)
+          trailHistoryRef.current.unshift(userYs);
+          if (trailHistoryRef.current.length > 4) {
+            trailHistoryRef.current.length = 4;
+          }
+
+          const lockedNow = corr >= LOCK_THRESHOLD_PCT || lockFrozenRef.current;
+
+          // Target wave: dual-pass glowing cyan dashed trace
+          ctx.save();
+          ctx.strokeStyle = 'rgba(34, 211, 238, 0.28)';
+          ctx.lineWidth = 6;
+          ctx.shadowColor = '#22d3ee';
+          ctx.shadowBlur = 12;
+          ctx.setLineDash([8, 6]);
+          ctx.beginPath();
+          for (let i = 0; i <= SAMPLE_COUNT; i += 1) {
+            const x = (i / SAMPLE_COUNT) * width;
+            if (i === 0) ctx.moveTo(x, targetYs[i]);
+            else ctx.lineTo(x, targetYs[i]);
+          }
+          ctx.stroke();
+
+          ctx.shadowBlur = 6;
+          ctx.strokeStyle = '#67e8f9';
+          ctx.lineWidth = 2;
           ctx.stroke();
           ctx.restore();
 
-          // User wave (amber -> bright green when locked)
-          const uPhase = (cur.userPhaseDeg * Math.PI) / 180;
-          const lockedNow = corr >= LOCK_THRESHOLD_PCT || lockTransitionRef.current;
-          ctx.save();
-          ctx.strokeStyle = lockedNow ? '#22c55e' : '#f59e0b';
-          ctx.lineWidth = lockedNow ? 3.2 : 2.5;
-          if (lockedNow) {
-            ctx.shadowColor = 'rgba(34, 197, 94, 0.65)';
-            ctx.shadowBlur = 12;
+          // User wave afterglow ghost trails
+          for (let tIdx = trailHistoryRef.current.length - 1; tIdx >= 1; tIdx -= 1) {
+            const ghost = trailHistoryRef.current[tIdx];
+            ctx.save();
+            ctx.globalAlpha = 0.14 / tIdx;
+            ctx.strokeStyle = lockedNow ? '#4ade80' : '#f59e0b';
+            ctx.lineWidth = 2.2;
+            ctx.beginPath();
+            for (let i = 0; i <= SAMPLE_COUNT; i += 2) {
+              const x = (i / SAMPLE_COUNT) * width;
+              if (i === 0) ctx.moveTo(x, ghost[i]);
+              else ctx.lineTo(x, ghost[i]);
+            }
+            ctx.stroke();
+            ctx.restore();
           }
+
+          // User wave primary neon dual-pass trace
+          ctx.save();
+          ctx.strokeStyle = lockedNow ? 'rgba(34, 197, 94, 0.36)' : 'rgba(245, 158, 11, 0.34)';
+          ctx.shadowColor = lockedNow ? '#22c55e' : '#f59e0b';
+          ctx.shadowBlur = lockedNow ? 18 : 12;
+          ctx.lineWidth = lockedNow ? 7.5 : 6;
           ctx.beginPath();
           for (let i = 0; i <= SAMPLE_COUNT; i += 1) {
-            const nx = i / SAMPLE_COUNT;
-            const x = nx * width;
-            const y =
-              centerY -
-              evalWave(
-                nx,
-                cur.userFreq,
-                uPhase,
-                cur.userAmp,
-                cur.userHarmonic,
-                scrollRad,
-              ) *
-                ampScale;
-            if (i === 0) ctx.moveTo(x, y);
-            else ctx.lineTo(x, y);
+            const x = (i / SAMPLE_COUNT) * width;
+            if (i === 0) ctx.moveTo(x, userYs[i]);
+            else ctx.lineTo(x, userYs[i]);
           }
           ctx.stroke();
+
+          ctx.shadowBlur = 4;
+          ctx.strokeStyle = lockedNow ? '#4ade80' : '#fbbf24';
+          ctx.lineWidth = lockedNow ? 2.8 : 2.3;
+          ctx.stroke();
+          ctx.restore();
+
+          // Mini Harmonic Spectrum Bars in top-left corner (H1, H2, H3)
+          const boxX = 8;
+          const boxY = 8;
+          const boxW = 78;
+          const boxH = 44;
+          ctx.save();
+          ctx.fillStyle = 'rgba(6, 12, 20, 0.78)';
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.32)';
+          ctx.lineWidth = 1;
+          ctx.fillRect(boxX, boxY, boxW, boxH);
+          ctx.strokeRect(boxX, boxY, boxW, boxH);
+
+          ctx.font = '700 8px JetBrains Mono, monospace';
+          ctx.fillStyle = '#94a3b8';
+          ctx.fillText('FFT H1·H2·H3', boxX + 5, boxY + 10);
+
+          const targetBars = [
+            targetNow.amp,
+            cur.target.harmonic * 1.9,
+            cur.target.harmonic * cur.target.harmonic3Scale * 2.5,
+          ];
+          const userBars = [
+            cur.userAmp,
+            cur.userHarmonic * 1.9,
+            cur.userHarmonic * cur.target.harmonic3Scale * 2.5,
+          ];
+
+          for (let b = 0; b < 3; b += 1) {
+            const bx = boxX + 8 + b * 23;
+            const maxBarH = 22;
+            const baseY = boxY + boxH - 8;
+            const th = clamp(targetBars[b], 0.04, 1) * maxBarH;
+            const uh = clamp(userBars[b], 0.04, 1) * maxBarH;
+
+            ctx.fillStyle = 'rgba(34, 211, 238, 0.75)';
+            ctx.fillRect(bx, baseY - th, 7, th);
+
+            ctx.fillStyle = lockedNow ? '#4ade80' : '#f59e0b';
+            ctx.fillRect(bx + 8, baseY - uh, 7, uh);
+
+            ctx.fillStyle = '#64748b';
+            ctx.font = '600 7px JetBrains Mono, monospace';
+            ctx.fillText(`H${b + 1}`, bx + 3, boxY + boxH - 1);
+          }
           ctx.restore();
 
           // Particle burst overlay
@@ -609,22 +891,23 @@ export function PhaseLockGame() {
             ctx.globalAlpha = alpha;
             ctx.fillStyle = p.color;
             ctx.shadowColor = p.color;
-            ctx.shadowBlur = 8;
+            ctx.shadowBlur = 10;
             ctx.beginPath();
-            ctx.arc(p.x, p.y, p.radius * (0.6 + alpha * 0.5), 0, Math.PI * 2);
+            ctx.arc(p.x, p.y, p.radius * (0.55 + alpha * 0.55), 0, Math.PI * 2);
             ctx.fill();
             ctx.restore();
           }
 
-          // Top-right HUD lock hint
+          // Top-right HUD lock status
           ctx.fillStyle = lockedNow ? '#4ade80' : '#94a3b8';
           ctx.font = '700 10px JetBrains Mono, monospace';
           ctx.textAlign = 'right';
           ctx.fillText(
-            lockedNow ? 'LOCK READY · PRESS [LOCK]' : 'DRAG WAVE OR USE JOYPAD',
+            lockedNow ? 'LOCK READY · PREMI [LOCK]' : 'TRASCINA ONDA O USA JOYPAD',
             width - 8,
-            15,
+            17,
           );
+          ctx.textAlign = 'left';
 
           ctx.restore();
         }
@@ -637,94 +920,180 @@ export function PhaseLockGame() {
     return () => cancelAnimationFrame(rafId);
   }, []);
 
-  const applyWaveState = useCallback((nextWave: number) => {
-    const nextCfg = buildWaveConfig(nextWave);
-    const nextUser = initialUserForWave(nextCfg);
-    setWave(nextWave);
-    setUserFreq(nextUser.freq);
-    setUserPhaseDeg(nextUser.phaseDeg);
-    setUserAmp(nextUser.amp);
-    setUserHarmonic(nextUser.harmonic);
-    setTuneMode('phase-amp');
+  const loadLevel = useCallback((lvlNum: number) => {
+    const next = generateRandomStage(lvlNum);
+    trailHistoryRef.current = [];
+    lockFrozenRef.current = false;
+    setStage(next);
+    setUserFreq(next.initialUser.freq);
+    setUserPhaseDeg(next.initialUser.phaseDeg);
+    setUserAmp(next.initialUser.amp);
+    setUserHarmonic(next.initialUser.harmonic);
     setBannerState('idle');
-    lockTransitionRef.current = false;
+    setLevelModal(null);
   }, []);
 
   const handleAttemptLock = useCallback(() => {
-    if (lockTransitionRef.current) return;
-    const currentCorr = liveParamsRef.current.correlationPct;
+    if (lockFrozenRef.current || levelModal) return;
+    const currentCorr = liveRef.current.correlationPct;
+    const curLevel = liveRef.current.target.level;
 
     if (currentCorr >= LOCK_THRESHOLD_PCT) {
-      lockTransitionRef.current = true;
+      lockFrozenRef.current = true;
       setBannerState('locked');
       spawnBurst();
+      sfxRef.current?.playLevelUp();
 
-      const gained = 100 * combo + (wave - 1) * 25;
+      const gained = Math.round(120 * combo + (curLevel - 1) * 60 + (currentCorr - 94) * 15);
       setScore((prev) => prev + gained);
       setCombo((prev) => Math.min(8, prev + 1));
 
-      if (advanceTimerRef.current !== null) {
-        window.clearTimeout(advanceTimerRef.current);
-      }
-      advanceTimerRef.current = window.setTimeout(() => {
-        applyWaveState(wave + 1);
-      }, 950);
+      setLevelModal({
+        completedLevel: curLevel,
+        gained,
+        accuracy: currentCorr,
+        isCampaignWin: curLevel >= LEVELS.length,
+      });
     } else {
       setCombo(1);
       setBannerState('miss');
-      if (bannerTimerRef.current !== null) {
-        window.clearTimeout(bannerTimerRef.current);
-      }
+      sfxRef.current?.playHit();
+      if (bannerTimerRef.current !== null) window.clearTimeout(bannerTimerRef.current);
       bannerTimerRef.current = window.setTimeout(() => {
         setBannerState('idle');
-      }, 900);
+      }, 950);
     }
-  }, [applyWaveState, combo, spawnBurst, wave]);
+  }, [combo, levelModal, spawnBurst]);
 
-  const handleToggleAudio = useCallback(() => {
-    setSoundEnabled((prev) => !prev);
-  }, []);
+  // B: AUTO-FINE intelligent phase micro-trim
+  const handleAutoFinePhase = useCallback(() => {
+    if (lockFrozenRef.current || levelModal) return;
+    const targetNow = computeTargetAtTime(liveRef.current.target, elapsedSecRef.current);
+    const diff = wrapDeg(targetNow.phaseDeg - liveRef.current.userPhaseDeg);
+    const step = clamp(diff * 0.55, -28, 28);
+    const nextPhase = Math.round(wrapDeg(liveRef.current.userPhaseDeg + step));
+    setUserPhaseDeg(nextPhase);
+    sfxRef.current?.playBlip(Math.abs(diff) < 12);
+    setBannerState('autofine');
+    if (bannerTimerRef.current !== null) window.clearTimeout(bannerTimerRef.current);
+    bannerTimerRef.current = window.setTimeout(() => {
+      setBannerState('idle');
+    }, 700);
+  }, [levelModal]);
 
   const handleReset = useCallback(() => {
-    if (advanceTimerRef.current !== null) {
-      window.clearTimeout(advanceTimerRef.current);
-    }
     setScore(0);
     setCombo(1);
-    applyWaveState(1);
-  }, [applyWaveState]);
+    loadLevel(1);
+    sfxRef.current?.playBlip(false);
+  }, [loadLevel]);
+
+  const handleNextLevel = useCallback(() => {
+    if (!levelModal) return;
+    if (levelModal.isCampaignWin) {
+      setScore(0);
+      setCombo(1);
+      loadLevel(1);
+    } else {
+      loadLevel(levelModal.completedLevel + 1);
+    }
+    sfxRef.current?.playBlip(true);
+  }, [levelModal, loadLevel]);
+
+  const adjustFreq = useCallback((delta: number) => {
+    if (lockFrozenRef.current) return;
+    setUserFreq((prev) => Number(clamp(prev + delta, 0.8, 3.2).toFixed(2)));
+  }, []);
+
+  const adjustHarm = useCallback((delta: number) => {
+    if (lockFrozenRef.current) return;
+    setUserHarmonic((prev) => Number(clamp(prev + delta, 0, 0.5).toFixed(2)));
+  }, []);
+
+  const stopButtonRepeat = useCallback(() => {
+    if (repeatDelayRef.current !== null) {
+      window.clearTimeout(repeatDelayRef.current);
+      repeatDelayRef.current = null;
+    }
+    if (repeatTimerRef.current !== null) {
+      window.clearInterval(repeatTimerRef.current);
+      repeatTimerRef.current = null;
+    }
+  }, []);
+
+  const startButtonRepeat = useCallback(
+    (action: () => void) => {
+      stopButtonRepeat();
+      action();
+      sfxRef.current?.playBlip(false);
+      repeatDelayRef.current = window.setTimeout(() => {
+        repeatTimerRef.current = window.setInterval(action, 75);
+      }, 250);
+    },
+    [stopButtonRepeat],
+  );
 
   const handleJoypadChange = useCallback((next: JoypadState) => {
     joypadRef.current = next;
   }, []);
 
   const isReadyToLock = correlationPct >= LOCK_THRESHOLD_PCT;
+  const levelProgressPct = (stage.target.level / LEVELS.length) * 100;
 
   return (
-    <div className="panel stack">
+    <div className="panel stack" style={{ gap: 10 }}>
       <div className="panel-header" style={{ marginBottom: 0 }}>
         <div>
           <h3 className="panel-title">Phase Lock Arcade</h3>
-          <p className="panel-subtitle">{waveCfg.description}</p>
+          <p className="panel-subtitle">{levelDef.subtitle}</p>
         </div>
         <div className="row">
           <button
             type="button"
-            className={`btn ${soundEnabled ? 'btn-primary' : 'btn-ghost'}`}
-            onClick={handleToggleAudio}
-            aria-pressed={soundEnabled}
-            aria-label="Attiva o disattiva suono soft"
+            className={`btn ${audioActive ? 'btn-primary' : 'btn-ghost'}`}
+            onClick={() => setLocalAudioOn((prev) => !prev)}
+            aria-pressed={audioActive}
+            aria-label="Attiva o disattiva audio armonico"
+            style={{ minHeight: 40, padding: '4px 10px' }}
           >
-            {soundEnabled ? <Volume2 size={17} /> : <VolumeX size={17} />}
-            <span style={{ fontSize: '0.78rem' }}>Soft</span>
+            {audioActive ? <Volume2 size={17} /> : <VolumeX size={17} />}
+            <span style={{ fontSize: '0.76rem' }}>{globalMuted ? 'MUTO' : 'TONE'}</span>
           </button>
-          <button type="button" className="btn btn-ghost" onClick={handleReset} aria-label="Reset">
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={handleReset}
+            aria-label="Reset partita"
+            style={{ minHeight: 40 }}
+          >
             <RotateCcw size={17} />
           </button>
         </div>
       </div>
 
-      {/* Arcade Score / Wave / Combo / Correlation HUD */}
+      {/* Level Badge & Progress Bar */}
+      <div className="stack" style={{ gap: 5 }}>
+        <div className="row-between">
+          <span className="badge badge-cyan mono" style={{ fontSize: '0.74rem' }}>
+            LV {stage.target.level}/{LEVELS.length} · {levelDef.title}
+          </span>
+          <span className="mono muted" style={{ fontSize: '0.72rem' }}>
+            FASE {Math.round(userPhaseDeg) > 0 ? `+${Math.round(userPhaseDeg)}` : Math.round(userPhaseDeg)}° · AMP{' '}
+            {Math.round(userAmp * 100)}%
+          </span>
+        </div>
+        <div className="progress-bar" style={{ height: 6 }}>
+          <div
+            className="progress-bar-fill"
+            style={{
+              width: `${levelProgressPct}%`,
+              background: 'linear-gradient(90deg, #22d3ee, #22c55e)',
+            }}
+          />
+        </div>
+      </div>
+
+      {/* Arcade Score / Combo / Correlation HUD */}
       <div className="telemetry-grid">
         <div className="telemetry-cell">
           <span className="telemetry-label">SCORE</span>
@@ -733,8 +1102,10 @@ export function PhaseLockGame() {
           </span>
         </div>
         <div className="telemetry-cell">
-          <span className="telemetry-label">WAVE</span>
-          <span className="telemetry-value">{wave}</span>
+          <span className="telemetry-label">LEVEL</span>
+          <span className="telemetry-value">
+            {stage.target.level}/{LEVELS.length}
+          </span>
         </div>
         <div className="telemetry-cell">
           <span className="telemetry-label">COMBO</span>
@@ -753,38 +1124,14 @@ export function PhaseLockGame() {
         </div>
       </div>
 
-      <div className="row-between">
-        <span className="badge badge-cyan mono" style={{ fontSize: '0.74rem' }}>
-          {waveCfg.label}
-        </span>
-        <div className="row" role="group" aria-label="Assi Joypad">
-          <button
-            type="button"
-            className={`chip mono ${tuneMode === 'phase-amp' ? 'chip-active' : ''}`}
-            onClick={() => setTuneMode('phase-amp')}
-            style={{ padding: '4px 10px', fontSize: '0.72rem' }}
-          >
-            FASE · AMP
-          </button>
-          <button
-            type="button"
-            className={`chip mono ${tuneMode === 'freq-harm' ? 'chip-active' : ''}`}
-            onClick={() => setTuneMode('freq-harm')}
-            style={{ padding: '4px 10px', fontSize: '0.72rem' }}
-          >
-            FREQ · HARM
-          </button>
-        </div>
-      </div>
-
-      {/* Interactive HiDPI Oscilloscope Canvas with direct touch/pointer drag */}
-      <div ref={containerRef} className="vu-canvas-wrap">
+      {/* Interactive HiDPI CRT Oscilloscope Canvas + Level Clear Overlay */}
+      <div ref={containerRef} className="vu-canvas-wrap" style={{ position: 'relative' }}>
         <canvas
           ref={canvasRef}
           className="vu-canvas"
-          style={{ height: 196, touchAction: 'none', cursor: 'grab' }}
+          style={{ height: 210, touchAction: 'none', cursor: 'grab' }}
           onPointerDown={(e) => {
-            if (lockTransitionRef.current) return;
+            if (lockFrozenRef.current || levelModal) return;
             e.preventDefault();
             e.currentTarget.setPointerCapture(e.pointerId);
             dragPointerIdRef.current = e.pointerId;
@@ -793,8 +1140,6 @@ export function PhaseLockGame() {
               y: e.clientY,
               phase: userPhaseDeg,
               amp: userAmp,
-              freq: userFreq,
-              harmonic: userHarmonic,
             };
           }}
           onPointerMove={(e) => {
@@ -804,37 +1149,18 @@ export function PhaseLockGame() {
             const dy = e.clientY - dragStartRef.current.y;
             const { width, height } = sizeRef.current;
 
-            if (tuneMode === 'phase-amp') {
-              const nextPhase = Math.round(
-                wrapDeg(dragStartRef.current.phase + (dx / Math.max(180, width)) * 360),
-              );
-              const nextAmp = Number(
-                clamp(
-                  dragStartRef.current.amp - (dy / Math.max(120, height)) * 0.9,
-                  0.25,
-                  1.05,
-                ).toFixed(2),
-              );
-              setUserPhaseDeg(nextPhase);
-              setUserAmp(nextAmp);
-            } else {
-              const nextFreq = Number(
-                clamp(
-                  dragStartRef.current.freq + (dx / Math.max(180, width)) * 2.2,
-                  0.8,
-                  3.2,
-                ).toFixed(2),
-              );
-              const nextHarm = Number(
-                clamp(
-                  dragStartRef.current.harmonic - (dy / Math.max(120, height)) * 0.55,
-                  0,
-                  0.5,
-                ).toFixed(2),
-              );
-              setUserFreq(nextFreq);
-              setUserHarmonic(nextHarm);
-            }
+            const nextPhase = Math.round(
+              wrapDeg(dragStartRef.current.phase + (dx / Math.max(180, width)) * 360),
+            );
+            const nextAmp = Number(
+              clamp(
+                dragStartRef.current.amp - (dy / Math.max(120, height)) * 0.9,
+                0.25,
+                1.05,
+              ).toFixed(2),
+            );
+            setUserPhaseDeg(nextPhase);
+            setUserAmp(nextAmp);
           }}
           onPointerUp={(e) => {
             if (dragPointerIdRef.current !== e.pointerId) return;
@@ -847,6 +1173,49 @@ export function PhaseLockGame() {
             dragStartRef.current = null;
           }}
         />
+
+        {levelModal && (
+          <div
+            style={{
+              position: 'absolute',
+              inset: 8,
+              borderRadius: 10,
+              background: 'rgba(6, 12, 20, 0.9)',
+              border: '1.5px solid rgba(34, 197, 94, 0.7)',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 8,
+              padding: 14,
+              textAlign: 'center',
+              backdropFilter: 'blur(4px)',
+            }}
+          >
+            <div className="row" style={{ color: '#4ade80', fontWeight: 800, fontSize: '1.05rem' }}>
+              {levelModal.isCampaignWin ? <Trophy size={20} /> : <Sparkles size={20} />}
+              <span>
+                {levelModal.isCampaignWin
+                  ? 'MASTER HARMONIC LOCK COMPLETATO!'
+                  : `LIVELLO ${levelModal.completedLevel}/5 COMPLETATO!`}
+              </span>
+            </div>
+            <div className="mono" style={{ fontSize: '0.8rem', color: '#cbd5e1' }}>
+              PRECISIONE {levelModal.accuracy.toFixed(1)}% · BONUS +{levelModal.gained} PT
+            </div>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={handleNextLevel}
+              style={{ minHeight: 44, padding: '8px 18px', fontWeight: 700 }}
+            >
+              <span>
+                {levelModal.isCampaignWin ? 'NUOVA SFIDA RANDOM' : `LIVELLO ${levelModal.completedLevel + 1}`}
+              </span>
+              <ChevronRight size={17} />
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Status Banner */}
@@ -859,7 +1228,7 @@ export function PhaseLockGame() {
               : 'status-warn badge-amber'
         }`}
         style={{
-          padding: '10px 12px',
+          padding: '8px 12px',
           borderRadius: 'var(--radius-sm)',
           border: `1px solid ${
             bannerState === 'locked' || isReadyToLock
@@ -878,116 +1247,206 @@ export function PhaseLockGame() {
           alignItems: 'center',
           justifyContent: 'space-between',
           gap: 8,
-          fontSize: '0.84rem',
+          fontSize: '0.81rem',
           fontWeight: 600,
         }}
       >
         <span className="row" style={{ gap: 6 }}>
           {bannerState === 'locked' ? (
             <>
-              <Sparkles size={16} />
-              <span>PHASE LOCKED ✓ — Wave {wave} completata!</span>
+              <Sparkles size={15} />
+              <span>PHASE LOCKED ✓ — Livello {stage.target.level} superato!</span>
             </>
           ) : bannerState === 'miss' ? (
             <>
-              <Zap size={16} />
+              <Zap size={15} />
               <span>Serve ≥ {LOCK_THRESHOLD_PCT}% di correlazione per il LOCK</span>
+            </>
+          ) : bannerState === 'autofine' ? (
+            <>
+              <Sparkles size={15} />
+              <span>AUTO-FINE: micro-trim fase applicato</span>
             </>
           ) : isReadyToLock ? (
             <>
-              <Sparkles size={16} />
-              <span>In fase! Premi LOCK per confermare</span>
+              <Sparkles size={15} />
+              <span>In fase! Premi LOCK [A] per confermare</span>
             </>
           ) : (
-            <span>Allinea fino a ≥ {LOCK_THRESHOLD_PCT}% e premi LOCK</span>
+            <span>Allinea Fase/Amp (Joypad) + Freq/Harm → ≥ {LOCK_THRESHOLD_PCT}%</span>
           )}
         </span>
         <span className="mono">{correlationPct.toFixed(1)}%</span>
       </div>
 
-      {/* Virtual Joypad Arcade Controller */}
+      {/* Dual Always-Ready Arcade Mini-Controls for FREQ & HARM (44px touch targets) */}
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+          gap: 8,
+        }}
+      >
+        {/* FREQ Mini Control */}
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 4,
+            padding: '6px 6px',
+            borderRadius: 12,
+            background: 'linear-gradient(180deg, rgba(16, 26, 38, 0.94), rgba(10, 16, 24, 0.96))',
+            border: '1px solid rgba(34, 211, 238, 0.3)',
+          }}
+        >
+          <button
+            type="button"
+            aria-label="Diminuisci frequenza"
+            onPointerDown={(e) => {
+              e.preventDefault();
+              startButtonRepeat(() => adjustFreq(-0.04));
+            }}
+            onPointerUp={stopButtonRepeat}
+            onPointerCancel={stopButtonRepeat}
+            onPointerLeave={stopButtonRepeat}
+            style={{
+              width: 44,
+              height: 44,
+              borderRadius: 10,
+              border: '1px solid rgba(34, 211, 238, 0.45)',
+              background: 'rgba(34, 211, 238, 0.14)',
+              color: '#cffafe',
+              display: 'grid',
+              placeItems: 'center',
+              cursor: 'pointer',
+              touchAction: 'manipulation',
+              flexShrink: 0,
+            }}
+          >
+            <Minus size={18} />
+          </button>
+          <div style={{ textAlign: 'center', minWidth: 0 }}>
+            <div style={{ fontSize: '0.64rem', color: '#94a3b8', fontWeight: 700 }}>FREQ</div>
+            <div className="mono" style={{ fontSize: '0.84rem', fontWeight: 800, color: '#22d3ee' }}>
+              {userFreq.toFixed(2)}×
+            </div>
+          </div>
+          <button
+            type="button"
+            aria-label="Aumenta frequenza"
+            onPointerDown={(e) => {
+              e.preventDefault();
+              startButtonRepeat(() => adjustFreq(0.04));
+            }}
+            onPointerUp={stopButtonRepeat}
+            onPointerCancel={stopButtonRepeat}
+            onPointerLeave={stopButtonRepeat}
+            style={{
+              width: 44,
+              height: 44,
+              borderRadius: 10,
+              border: '1px solid rgba(34, 211, 238, 0.45)',
+              background: 'rgba(34, 211, 238, 0.14)',
+              color: '#cffafe',
+              display: 'grid',
+              placeItems: 'center',
+              cursor: 'pointer',
+              touchAction: 'manipulation',
+              flexShrink: 0,
+            }}
+          >
+            <Plus size={18} />
+          </button>
+        </div>
+
+        {/* HARM Mini Control */}
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 4,
+            padding: '6px 6px',
+            borderRadius: 12,
+            background: 'linear-gradient(180deg, rgba(16, 26, 38, 0.94), rgba(10, 16, 24, 0.96))',
+            border: '1px solid rgba(245, 158, 11, 0.32)',
+          }}
+        >
+          <button
+            type="button"
+            aria-label="Diminuisci armonica"
+            onPointerDown={(e) => {
+              e.preventDefault();
+              startButtonRepeat(() => adjustHarm(-0.02));
+            }}
+            onPointerUp={stopButtonRepeat}
+            onPointerCancel={stopButtonRepeat}
+            onPointerLeave={stopButtonRepeat}
+            style={{
+              width: 44,
+              height: 44,
+              borderRadius: 10,
+              border: '1px solid rgba(245, 158, 11, 0.45)',
+              background: 'rgba(245, 158, 11, 0.14)',
+              color: '#fde68a',
+              display: 'grid',
+              placeItems: 'center',
+              cursor: 'pointer',
+              touchAction: 'manipulation',
+              flexShrink: 0,
+            }}
+          >
+            <Minus size={18} />
+          </button>
+          <div style={{ textAlign: 'center', minWidth: 0 }}>
+            <div style={{ fontSize: '0.64rem', color: '#94a3b8', fontWeight: 700 }}>
+              {levelDef.hasHarmonic3 ? 'HARM 2+3' : 'HARM'}
+            </div>
+            <div className="mono" style={{ fontSize: '0.84rem', fontWeight: 800, color: '#fbbf24' }}>
+              {Math.round(userHarmonic * 100)}%
+            </div>
+          </div>
+          <button
+            type="button"
+            aria-label="Aumenta armonica"
+            onPointerDown={(e) => {
+              e.preventDefault();
+              startButtonRepeat(() => adjustHarm(0.02));
+            }}
+            onPointerUp={stopButtonRepeat}
+            onPointerCancel={stopButtonRepeat}
+            onPointerLeave={stopButtonRepeat}
+            style={{
+              width: 44,
+              height: 44,
+              borderRadius: 10,
+              border: '1px solid rgba(245, 158, 11, 0.45)',
+              background: 'rgba(245, 158, 11, 0.14)',
+              color: '#fde68a',
+              display: 'grid',
+              placeItems: 'center',
+              cursor: 'pointer',
+              touchAction: 'manipulation',
+              flexShrink: 0,
+            }}
+          >
+            <Plus size={18} />
+          </button>
+        </div>
+      </div>
+
+      {/* Virtual Joypad (4-way: Left/Right = Phase, Up/Down = Amp, A = LOCK, B = AUTO-FINE) */}
       <VirtualJoypad
         mode="4way"
         labelA="LOCK"
         toneA="green"
-        labelB="AUDIO"
+        labelB="AUTO-FINE"
         toneB="cyan"
         onChange={handleJoypadChange}
         onPressA={handleAttemptLock}
-        onPressB={handleToggleAudio}
+        onPressB={handleAutoFinePhase}
       />
-
-      {/* Compact Precision Readouts / Fine Trim Sliders */}
-      <div className="grid-2" style={{ gap: 10 }}>
-        <label className="slider-row">
-          <div className="slider-row-head">
-            <span>Fase</span>
-            <span className="mono">
-              {Math.round(userPhaseDeg) > 0
-                ? `+${Math.round(userPhaseDeg)}`
-                : Math.round(userPhaseDeg)}
-              °
-            </span>
-          </div>
-          <input
-            type="range"
-            className="slider-input"
-            min={-180}
-            max={180}
-            step={1}
-            value={userPhaseDeg}
-            onChange={(e) => setUserPhaseDeg(Number(e.target.value))}
-          />
-        </label>
-
-        <label className="slider-row">
-          <div className="slider-row-head">
-            <span>Ampiezza</span>
-            <span className="mono">{Math.round(userAmp * 100)}%</span>
-          </div>
-          <input
-            type="range"
-            className="slider-input"
-            min={0.25}
-            max={1.05}
-            step={0.01}
-            value={userAmp}
-            onChange={(e) => setUserAmp(Number(e.target.value))}
-          />
-        </label>
-
-        <label className="slider-row">
-          <div className="slider-row-head">
-            <span>Frequenza</span>
-            <span className="mono">{userFreq.toFixed(2)}×</span>
-          </div>
-          <input
-            type="range"
-            className="slider-input"
-            min={0.8}
-            max={3.2}
-            step={0.01}
-            value={userFreq}
-            onChange={(e) => setUserFreq(Number(e.target.value))}
-          />
-        </label>
-
-        <label className="slider-row">
-          <div className="slider-row-head">
-            <span>2ª Armonica</span>
-            <span className="mono">{Math.round(userHarmonic * 100)}%</span>
-          </div>
-          <input
-            type="range"
-            className="slider-input"
-            min={0}
-            max={0.5}
-            step={0.01}
-            value={userHarmonic}
-            onChange={(e) => setUserHarmonic(Number(e.target.value))}
-          />
-        </label>
-      </div>
     </div>
   );
 }

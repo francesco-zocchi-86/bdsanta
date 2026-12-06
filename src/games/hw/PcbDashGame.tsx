@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { CheckCircle2, Cpu, RotateCcw } from 'lucide-react';
+import { CheckCircle2, Cpu, Music, RotateCcw, Shield, Timer, Volume2, VolumeX } from 'lucide-react';
 import { VirtualJoypad } from '../../components/VirtualJoypad';
 import type { DPadDirection, JoypadState } from '../../components/VirtualJoypad';
+import { ChiptuneSynth } from '../../utils/chiptune';
 
 interface GridPt {
   x: number;
@@ -9,11 +10,36 @@ interface GridPt {
 }
 
 type ComponentKind = 'R_s' | 'C_dec';
+type PowerUpKind = 'slow' | 'shield';
 
 interface PickupItem {
   x: number;
   y: number;
   kind: ComponentKind;
+}
+
+interface PowerUpItem {
+  x: number;
+  y: number;
+  kind: PowerUpKind;
+}
+
+interface Spark {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  life: number;
+  maxLife: number;
+  color: string;
+}
+
+interface BoardConfig {
+  level: number;
+  code: string;
+  title: string;
+  emi: GridPt[];
+  ics: Array<{ label: string; gx: number; gy: number; gw: number; gh: number }>;
 }
 
 type BoardStatus = 'playing' | 'won' | 'fault';
@@ -25,6 +51,118 @@ const CANVAS_W = COLS * CELL; // 380
 const CANVAS_H = ROWS * CELL; // 300
 const DPR = 2;
 const TARGET_COMPONENTS = 6;
+const MAX_LEVELS = 5;
+
+const BOARDS: readonly BoardConfig[] = [
+  {
+    level: 1,
+    code: 'AUDIO_PRE',
+    title: 'Rev.1 · Audio Front-End',
+    emi: [
+      { x: 6, y: 3 },
+      { x: 6, y: 4 },
+      { x: 12, y: 10 },
+      { x: 12, y: 11 },
+    ],
+    ics: [
+      { label: 'DSP', gx: 2, gy: 2, gw: 2, gh: 2 },
+      { label: 'FPGA', gx: 14, gy: 2, gw: 3, gh: 2 },
+      { label: 'PLL', gx: 8, gy: 11, gw: 2, gh: 2 },
+    ],
+  },
+  {
+    level: 2,
+    code: 'DSP_CORE',
+    title: 'Rev.2 · DSP Matrix',
+    emi: [
+      { x: 7, y: 3 },
+      { x: 8, y: 3 },
+      { x: 11, y: 3 },
+      { x: 12, y: 3 },
+      { x: 7, y: 11 },
+      { x: 8, y: 11 },
+      { x: 11, y: 11 },
+      { x: 12, y: 11 },
+    ],
+    ics: [
+      { label: 'DSP', gx: 9, gy: 6, gw: 2, gh: 2 },
+      { label: 'FPGA', gx: 2, gy: 10, gw: 3, gh: 2 },
+      { label: 'PLL', gx: 14, gy: 2, gw: 2, gh: 2 },
+    ],
+  },
+  {
+    level: 3,
+    code: 'FPGA_FABRIC',
+    title: 'Rev.3 · FPGA Routing',
+    emi: [
+      { x: 5, y: 2 },
+      { x: 5, y: 3 },
+      { x: 9, y: 4 },
+      { x: 9, y: 5 },
+      { x: 9, y: 9 },
+      { x: 9, y: 10 },
+      { x: 13, y: 11 },
+      { x: 13, y: 12 },
+      { x: 14, y: 6 },
+      { x: 15, y: 6 },
+    ],
+    ics: [
+      { label: 'FPGA', gx: 11, gy: 2, gw: 3, gh: 2 },
+      { label: 'DSP', gx: 2, gy: 11, gw: 2, gh: 2 },
+      { label: 'PLL', gx: 15, gy: 9, gw: 2, gh: 2 },
+    ],
+  },
+  {
+    level: 4,
+    code: 'PLL_CLOCK',
+    title: 'Rev.4 · High-Speed PLL',
+    emi: [
+      { x: 6, y: 2 },
+      { x: 6, y: 3 },
+      { x: 6, y: 11 },
+      { x: 6, y: 12 },
+      { x: 12, y: 2 },
+      { x: 12, y: 3 },
+      { x: 12, y: 11 },
+      { x: 12, y: 12 },
+      { x: 9, y: 5 },
+      { x: 9, y: 9 },
+      { x: 15, y: 7 },
+      { x: 15, y: 8 },
+    ],
+    ics: [
+      { label: 'PLL', gx: 8, gy: 6, gw: 3, gh: 2 },
+      { label: 'DSP', gx: 2, gy: 2, gw: 2, gh: 2 },
+      { label: 'FPGA', gx: 14, gy: 10, gw: 3, gh: 2 },
+    ],
+  },
+  {
+    level: 5,
+    code: 'MASTER_BUS',
+    title: 'Rev.5 · Master 8-Layer',
+    emi: [
+      { x: 5, y: 3 },
+      { x: 6, y: 3 },
+      { x: 12, y: 3 },
+      { x: 13, y: 3 },
+      { x: 5, y: 11 },
+      { x: 6, y: 11 },
+      { x: 12, y: 11 },
+      { x: 13, y: 11 },
+      { x: 9, y: 2 },
+      { x: 9, y: 5 },
+      { x: 9, y: 9 },
+      { x: 9, y: 12 },
+      { x: 15, y: 5 },
+      { x: 15, y: 9 },
+    ],
+    ics: [
+      { label: 'FPGA', gx: 7, gy: 6, gw: 2, gh: 2 },
+      { label: 'DSP', gx: 11, gy: 6, gw: 2, gh: 2 },
+      { label: 'PLL', gx: 2, gy: 11, gw: 2, gh: 2 },
+    ],
+  },
+];
 
 const DIR_VECTORS: Record<DPadDirection, GridPt> = {
   up: { x: 0, y: -1 },
@@ -40,22 +178,6 @@ function isOpposite(a: DPadDirection, b: DPadDirection): boolean {
     (a === 'left' && b === 'right') ||
     (a === 'right' && b === 'left')
   );
-}
-
-function buildEmiBlocks(level: number): GridPt[] {
-  const base: GridPt[] = [
-    { x: 5, y: 3 },
-    { x: 5, y: 4 },
-    { x: 13, y: 10 },
-    { x: 13, y: 11 },
-  ];
-  if (level >= 2) {
-    base.push({ x: 12, y: 3 }, { x: 13, y: 3 }, { x: 6, y: 11 }, { x: 7, y: 11 });
-  }
-  if (level >= 3) {
-    base.push({ x: 9, y: 4 }, { x: 9, y: 10 }, { x: 3, y: 8 }, { x: 15, y: 6 });
-  }
-  return base;
 }
 
 function findFreeCell(occupied: GridPt[]): GridPt {
@@ -76,8 +198,14 @@ function findFreeCell(occupied: GridPt[]): GridPt {
 
 export function PcbDashGame() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const synthRef = useRef<ChiptuneSynth | null>(null);
   const boostHeldRef = useRef<boolean>(false);
   const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
+
+  const [musicOn, setMusicOn] = useState<boolean>(true);
+  const [sfxOn, setSfxOn] = useState<boolean>(true);
+  const sfxOnRef = useRef<boolean>(true);
+  sfxOnRef.current = sfxOn;
 
   const simRef = useRef({
     level: 1,
@@ -91,12 +219,18 @@ export function PcbDashGame() {
       { x: 3, y: 7 },
       { x: 2, y: 7 },
     ] as GridPt[],
-    emi: buildEmiBlocks(1),
+    emi: BOARDS[0].emi.map((p) => ({ ...p })),
     pickup: { x: 10, y: 7, kind: 'R_s' as ComponentKind } as PickupItem,
+    powerUp: { x: 8, y: 4, kind: 'shield' as PowerUpKind } as PowerUpItem | null,
     clkOut: null as GridPt | null,
+    slowTimer: 0,
+    hasShield: false,
+    sparks: [] as Spark[],
     stepAccum: 0,
     pulseTime: 0,
     boostFlash: 0,
+    bannerText: '',
+    bannerTimer: 0,
   });
 
   const [hud, setHud] = useState({
@@ -106,38 +240,108 @@ export function PcbDashGame() {
     status: 'playing' as BoardStatus,
     clkOutOpen: false,
     nextKind: 'R_s' as ComponentKind,
+    slowLeft: 0,
+    hasShield: false,
   });
 
-  const initBoard = useCallback((level: number, keepScore: boolean) => {
+  useEffect(() => {
+    const synth = new ChiptuneSynth();
+    synthRef.current = synth;
+    synth.startMusic('hex-groove');
+    return () => {
+      synth.dispose();
+      synthRef.current = null;
+    };
+  }, []);
+
+  const syncHudFromSim = useCallback(() => {
     const s = simRef.current;
-    s.level = level;
-    if (!keepScore) {
-      s.score = 0;
-    }
-    s.collected = 0;
-    s.status = 'playing';
-    s.dir = 'right';
-    s.dirQueue = [];
-    s.trail = [
-      { x: 4, y: 7 },
-      { x: 3, y: 7 },
-      { x: 2, y: 7 },
-    ];
-    s.emi = buildEmiBlocks(level);
-    const firstSpot = findFreeCell([...s.trail, ...s.emi]);
-    s.pickup = { x: firstSpot.x, y: firstSpot.y, kind: 'R_s' };
-    s.clkOut = null;
-    s.stepAccum = 0;
-    s.boostFlash = 0;
     setHud({
       level: s.level,
       score: s.score,
-      collected: 0,
-      status: 'playing',
-      clkOutOpen: false,
-      nextKind: 'R_s',
+      collected: s.collected,
+      status: s.status,
+      clkOutOpen: s.clkOut !== null,
+      nextKind: s.pickup.kind,
+      slowLeft: Math.ceil(s.slowTimer),
+      hasShield: s.hasShield,
     });
   }, []);
+
+  const spawnSparks = (gx: number, gy: number, color: string, count = 10) => {
+    const s = simRef.current;
+    const cx = gx * CELL + CELL / 2;
+    const cy = gy * CELL + CELL / 2;
+    for (let i = 0; i < count; i += 1) {
+      const ang = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+      const spd = 45 + Math.random() * 75;
+      s.sparks.push({
+        x: cx,
+        y: cy,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        life: 0.45,
+        maxLife: 0.45,
+        color,
+      });
+    }
+  };
+
+  const initBoard = useCallback(
+    (level: number, keepScore: boolean) => {
+      const clampedLv = Math.max(1, Math.min(MAX_LEVELS, level));
+      const cfg = BOARDS[clampedLv - 1];
+      const s = simRef.current;
+      s.level = clampedLv;
+      if (!keepScore) {
+        s.score = 0;
+      }
+      s.collected = 0;
+      s.status = 'playing';
+      s.dir = 'right';
+      s.dirQueue = [];
+      s.trail = [
+        { x: 4, y: 7 },
+        { x: 3, y: 7 },
+        { x: 2, y: 7 },
+      ];
+      s.emi = cfg.emi.map((p) => ({ ...p }));
+      const firstSpot = findFreeCell([...s.trail, ...s.emi]);
+      s.pickup = { x: firstSpot.x, y: firstSpot.y, kind: 'R_s' };
+      const pwrSpot = findFreeCell([...s.trail, ...s.emi, firstSpot]);
+      s.powerUp = {
+        x: pwrSpot.x,
+        y: pwrSpot.y,
+        kind: clampedLv % 2 === 1 ? 'shield' : 'slow',
+      };
+      s.clkOut = null;
+      s.slowTimer = 0;
+      s.hasShield = false;
+      s.sparks = [];
+      s.stepAccum = 0;
+      s.boostFlash = 0;
+      s.bannerText = cfg.title;
+      s.bannerTimer = 1.6;
+      syncHudFromSim();
+    },
+    [syncHudFromSim],
+  );
+
+  useEffect(() => {
+    initBoard(1, false);
+  }, [initBoard]);
+
+  const toggleMusic = () => {
+    const synth = synthRef.current;
+    if (!synth) return;
+    if (musicOn) {
+      synth.stopMusic();
+      setMusicOn(false);
+    } else {
+      synth.startMusic('hex-groove');
+      setMusicOn(true);
+    }
+  };
 
   const handleDirectionTap = useCallback((dir: DPadDirection) => {
     const s = simRef.current;
@@ -158,12 +362,18 @@ export function PcbDashGame() {
 
   const handlePressReset = useCallback(() => {
     const s = simRef.current;
-    initBoard(s.status === 'won' ? s.level + 1 : s.level, s.status === 'won');
+    if (s.status === 'won') {
+      const nextLv = s.level >= MAX_LEVELS ? 1 : s.level + 1;
+      initBoard(nextLv, s.level < MAX_LEVELS);
+    } else {
+      initBoard(s.level, false);
+    }
   }, [initBoard]);
 
   useEffect(() => {
     let rafId = 0;
     let lastTs = performance.now();
+    let lastSlowSec = 0;
 
     const tick = (now: number) => {
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
@@ -171,10 +381,35 @@ export function PcbDashGame() {
       const s = simRef.current;
       s.pulseTime += dt;
       if (s.boostFlash > 0) s.boostFlash = Math.max(0, s.boostFlash - dt);
+      if (s.bannerTimer > 0) s.bannerTimer = Math.max(0, s.bannerTimer - dt);
+
+      if (s.slowTimer > 0) {
+        s.slowTimer = Math.max(0, s.slowTimer - dt);
+        const ceilSec = Math.ceil(s.slowTimer);
+        if (ceilSec !== lastSlowSec) {
+          lastSlowSec = ceilSec;
+          syncHudFromSim();
+        }
+      }
+
+      // Update spark particles
+      if (s.sparks.length > 0) {
+        s.sparks = s.sparks
+          .map((sp) => ({
+            ...sp,
+            x: sp.x + sp.vx * dt,
+            y: sp.y + sp.vy * dt,
+            life: sp.life - dt,
+          }))
+          .filter((sp) => sp.life > 0);
+      }
 
       if (s.status === 'playing') {
-        const baseStepInterval = Math.max(0.115, 0.21 - (s.level - 1) * 0.022);
-        const stepInterval = boostHeldRef.current ? baseStepInterval * 0.52 : baseStepInterval;
+        const baseStepInterval = Math.max(0.11, 0.205 - (s.level - 1) * 0.018);
+        let stepInterval = baseStepInterval;
+        if (s.slowTimer > 0) stepInterval *= 1.65;
+        if (boostHeldRef.current) stepInterval *= 0.56;
+
         s.stepAccum += dt;
 
         while (s.stepAccum >= stepInterval && s.status === 'playing') {
@@ -192,40 +427,66 @@ export function PcbDashGame() {
           const nx = head.x + vec.x;
           const ny = head.y + vec.y;
 
-          // Check boundary or EMI collision
           const hitWall = nx < 0 || nx >= COLS || ny < 0 || ny >= ROWS;
-          const hitEmi = s.emi.some((e) => e.x === nx && e.y === ny);
+          const emiIdx = s.emi.findIndex((e) => e.x === nx && e.y === ny);
           const willGrow = nx === s.pickup.x && ny === s.pickup.y && s.collected < TARGET_COMPONENTS;
           const bodyToCheck = willGrow ? s.trail : s.trail.slice(0, -1);
           const hitSelf = bodyToCheck.some((seg) => seg.x === nx && seg.y === ny);
 
-          if (hitWall || hitEmi || hitSelf) {
+          let lethalEmi = false;
+          if (emiIdx >= 0) {
+            if (s.hasShield) {
+              // Consume EMI shield and smash through the EMI block!
+              s.hasShield = false;
+              s.emi.splice(emiIdx, 1);
+              s.score += 150;
+              s.bannerText = 'EMI SHIELD ABSORBED!';
+              s.bannerTimer = 1.2;
+              spawnSparks(nx, ny, '#38bdf8', 14);
+              if (sfxOnRef.current) synthRef.current?.playPowerup();
+              syncHudFromSim();
+            } else {
+              lethalEmi = true;
+            }
+          }
+
+          if (hitWall || lethalEmi || hitSelf) {
             s.status = 'fault';
-            setHud({
-              level: s.level,
-              score: s.score,
-              collected: s.collected,
-              status: 'fault',
-              clkOutOpen: s.clkOut !== null,
-              nextKind: s.pickup.kind,
-            });
+            spawnSparks(head.x, head.y, '#ef4444', 16);
+            if (sfxOnRef.current) synthRef.current?.playFail();
+            syncHudFromSim();
             break;
           }
 
           const nextTrail = [{ x: nx, y: ny }, ...s.trail];
 
+          // Check Power-Up pickup
+          if (s.powerUp && nx === s.powerUp.x && ny === s.powerUp.y) {
+            if (s.powerUp.kind === 'slow') {
+              s.slowTimer = 5.0;
+              lastSlowSec = 5;
+              s.bannerText = 'SLOW CLOCK · 5.0s';
+              spawnSparks(nx, ny, '#fbbf24', 12);
+            } else {
+              s.hasShield = true;
+              s.bannerText = 'EMI SHIELD ARMED';
+              spawnSparks(nx, ny, '#38bdf8', 12);
+            }
+            s.bannerTimer = 1.3;
+            s.score += 75;
+            s.powerUp = null;
+            if (sfxOnRef.current) synthRef.current?.playPowerup();
+            syncHudFromSim();
+          }
+
+          // Check Golden CLK_OUT victory pad
           if (s.clkOut && nx === s.clkOut.x && ny === s.clkOut.y) {
             s.trail = nextTrail;
-            s.score += 350 + s.level * 100;
+            s.score += 350 + s.level * 120;
             s.status = 'won';
-            setHud({
-              level: s.level,
-              score: s.score,
-              collected: s.collected,
-              status: 'won',
-              clkOutOpen: true,
-              nextKind: s.pickup.kind,
-            });
+            spawnSparks(nx, ny, '#fbbf24', 18);
+            if (sfxOnRef.current) synthRef.current?.playLevelUp();
+            syncHudFromSim();
             break;
           }
 
@@ -233,21 +494,33 @@ export function PcbDashGame() {
             s.trail = nextTrail;
             s.collected += 1;
             s.score += boostHeldRef.current ? 160 : 100;
+            spawnSparks(nx, ny, '#4ade80', 10);
+            if (sfxOnRef.current) synthRef.current?.playPoint();
+
             if (s.collected >= TARGET_COMPONENTS) {
-              s.clkOut = findFreeCell([...s.trail, ...s.emi]);
+              s.clkOut = findFreeCell([
+                ...s.trail,
+                ...s.emi,
+                ...(s.powerUp ? [{ x: s.powerUp.x, y: s.powerUp.y }] : []),
+              ]);
             } else {
               const nextKind: ComponentKind = s.pickup.kind === 'R_s' ? 'C_dec' : 'R_s';
-              const nextPos = findFreeCell([...s.trail, ...s.emi]);
+              const occupied = [
+                ...s.trail,
+                ...s.emi,
+                ...(s.powerUp ? [{ x: s.powerUp.x, y: s.powerUp.y }] : []),
+              ];
+              const nextPos = findFreeCell(occupied);
               s.pickup = { x: nextPos.x, y: nextPos.y, kind: nextKind };
+
+              // Spawn complementary powerup midway if slot is empty
+              if (!s.powerUp && (s.collected === 2 || s.collected === 4)) {
+                const pPos = findFreeCell([...occupied, nextPos]);
+                const pKind: PowerUpKind = s.hasShield ? 'slow' : s.collected === 4 ? 'slow' : 'shield';
+                s.powerUp = { x: pPos.x, y: pPos.y, kind: pKind };
+              }
             }
-            setHud({
-              level: s.level,
-              score: s.score,
-              collected: s.collected,
-              status: s.status,
-              clkOutOpen: s.clkOut !== null,
-              nextKind: s.pickup.kind,
-            });
+            syncHudFromSim();
           } else {
             nextTrail.pop();
             s.trail = nextTrail;
@@ -255,19 +528,30 @@ export function PcbDashGame() {
         }
       }
 
-      // Draw PCB canvas
+      // Draw realistic emerald PCB canvas
       const canvas = canvasRef.current;
       const ctx = canvas?.getContext('2d');
       if (ctx) {
+        const cfg = BOARDS[s.level - 1];
         ctx.save();
         ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
 
-        // Dark green/slate solder-mask background
-        ctx.fillStyle = '#071a14';
+        // Deep emerald solder mask substrate
+        const bgGrad = ctx.createRadialGradient(
+          CANVAS_W * 0.5,
+          CANVAS_H * 0.45,
+          20,
+          CANVAS_W * 0.5,
+          CANVAS_H * 0.5,
+          CANVAS_W * 0.72,
+        );
+        bgGrad.addColorStop(0, '#0a2b20');
+        bgGrad.addColorStop(1, '#041610');
+        ctx.fillStyle = bgGrad;
         ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
-        // Subtle PCB grid & copper ground vias
-        ctx.strokeStyle = 'rgba(34, 197, 94, 0.08)';
+        // Subtle copper routing grid & ground plane vias
+        ctx.strokeStyle = 'rgba(52, 211, 153, 0.08)';
         ctx.lineWidth = 1;
         for (let c = 0; c <= COLS; c += 1) {
           ctx.beginPath();
@@ -282,69 +566,159 @@ export function PcbDashGame() {
           ctx.stroke();
         }
 
-        // Silkscreen labels
-        ctx.font = '700 9px JetBrains Mono, monospace';
-        ctx.fillStyle = 'rgba(134, 239, 172, 0.24)';
-        ctx.fillText('U1_FPGA_CLK', 8, 14);
-        ctx.fillText('Z0=50Ω', CANVAS_W - 46, 14);
-        ctx.fillText(`REV_${s.level}.0`, 8, CANVAS_H - 7);
+        // ENIG Gold Corner Fiducials & Mounting Holes
+        const fiducials: GridPt[] = [
+          { x: 10, y: 10 },
+          { x: CANVAS_W - 10, y: 10 },
+          { x: 10, y: CANVAS_H - 10 },
+          { x: CANVAS_W - 10, y: CANVAS_H - 10 },
+        ];
+        for (const f of fiducials) {
+          ctx.beginPath();
+          ctx.arc(f.x, f.y, 5, 0, Math.PI * 2);
+          ctx.fillStyle = '#d97706';
+          ctx.fill();
+          ctx.beginPath();
+          ctx.arc(f.x, f.y, 2.2, 0, Math.PI * 2);
+          ctx.fillStyle = '#041610';
+          ctx.fill();
+        }
 
-        // Board perimeter copper keepout frame
-        ctx.strokeStyle = 'rgba(245, 158, 11, 0.35)';
+        // Silkscreened IC Chips (DSP, FPGA, PLL) on PCB substrate
+        for (const ic of cfg.ics) {
+          const ix = ic.gx * CELL + 2;
+          const iy = ic.gy * CELL + 2;
+          const iw = ic.gw * CELL - 4;
+          const ih = ic.gh * CELL - 4;
+
+          // Silver gull-wing leads
+          ctx.fillStyle = 'rgba(203, 213, 225, 0.45)';
+          const pinCountX = Math.max(3, ic.gw * 2);
+          for (let i = 0; i < pinCountX; i += 1) {
+            const px = ix + 4 + (i * (iw - 8)) / Math.max(1, pinCountX - 1);
+            ctx.fillRect(px - 1.2, iy - 2.5, 2.4, 3);
+            ctx.fillRect(px - 1.2, iy + ih - 0.5, 2.4, 3);
+          }
+
+          // Epoxy package & white silkscreen frame
+          ctx.fillStyle = 'rgba(12, 18, 26, 0.72)';
+          ctx.fillRect(ix, iy, iw, ih);
+          ctx.strokeStyle = 'rgba(248, 250, 252, 0.42)';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(ix, iy, iw, ih);
+
+          // Pin-1 silkscreen dot
+          ctx.beginPath();
+          ctx.arc(ix + 5, iy + 5, 1.5, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(248, 250, 252, 0.65)';
+          ctx.fill();
+
+          ctx.font = '700 8px JetBrains Mono, monospace';
+          ctx.fillStyle = 'rgba(241, 245, 249, 0.68)';
+          ctx.textAlign = 'center';
+          ctx.fillText(ic.label, ix + iw / 2, iy + ih / 2 + 3);
+          ctx.textAlign = 'left';
+        }
+
+        // White PCB Silkscreen Legend
+        ctx.font = '700 8.5px JetBrains Mono, monospace';
+        ctx.fillStyle = 'rgba(241, 245, 249, 0.45)';
+        ctx.fillText(`PCB:${cfg.code}`, 20, 13);
+        ctx.fillText('Z0=50Ω · ENIG', CANVAS_W - 88, 13);
+        ctx.fillText(`REV_${s.level}.0/5`, 20, CANVAS_H - 6);
+
+        // ENIG Gold Board Keepout Frame
+        ctx.strokeStyle = 'rgba(245, 158, 11, 0.42)';
         ctx.lineWidth = 2;
         ctx.strokeRect(1, 1, CANVAS_W - 2, CANVAS_H - 2);
 
-        // EMI interference blocks
+        // EMI Interference Blocks
         for (const e of s.emi) {
           const px = e.x * CELL;
           const py = e.y * CELL;
-          const pulse = 0.65 + 0.35 * Math.sin(s.pulseTime * 5 + e.x);
-          ctx.fillStyle = `rgba(239, 68, 68, ${0.22 * pulse})`;
+          const pulse = 0.65 + 0.35 * Math.sin(s.pulseTime * 5 + e.x + e.y);
+          ctx.fillStyle = `rgba(239, 68, 68, ${0.26 * pulse})`;
           ctx.fillRect(px + 1, py + 1, CELL - 2, CELL - 2);
           ctx.strokeStyle = '#ef4444';
-          ctx.lineWidth = 1.4;
+          ctx.lineWidth = 1.5;
           ctx.strokeRect(px + 2.5, py + 2.5, CELL - 5, CELL - 5);
-          ctx.font = '700 7px JetBrains Mono, monospace';
-          ctx.fillStyle = '#fca5a5';
-          ctx.fillText('EMI', px + 3, py + 12.5);
+          ctx.font = '800 7px JetBrains Mono, monospace';
+          ctx.fillStyle = '#fecaca';
+          ctx.fillText('EMI', px + 3.2, py + 12.5);
         }
 
-        // Pickup R_s / C_dec SMD pad
+        // Power-Up Pad (SLOW CLOCK or EMI SHIELD)
+        if (s.powerUp) {
+          const px = s.powerUp.x * CELL + CELL / 2;
+          const py = s.powerUp.y * CELL + CELL / 2;
+          const isSlow = s.powerUp.kind === 'slow';
+          const pColor = isSlow ? '#fbbf24' : '#38bdf8';
+          const halo = 8.5 + Math.sin(s.pulseTime * 6) * 2;
+
+          ctx.beginPath();
+          ctx.arc(px, py, halo, 0, Math.PI * 2);
+          ctx.strokeStyle = pColor;
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.arc(px, py, 6.5, 0, Math.PI * 2);
+          ctx.fillStyle = isSlow ? 'rgba(245, 158, 11, 0.35)' : 'rgba(56, 189, 248, 0.35)';
+          ctx.fill();
+
+          ctx.font = '800 8px JetBrains Mono, monospace';
+          ctx.fillStyle = '#f8fafc';
+          ctx.textAlign = 'center';
+          ctx.fillText(isSlow ? '⏱' : '🛡', px, py + 3);
+          ctx.textAlign = 'left';
+        }
+
+        // Pickup R_s / C_dec with ENIG Gold Pads
         if (s.collected < TARGET_COMPONENTS) {
           const px = s.pickup.x * CELL;
           const py = s.pickup.y * CELL;
           const isRes = s.pickup.kind === 'R_s';
-          // Gold solder pads
+
+          ctx.shadowColor = '#fbbf24';
+          ctx.shadowBlur = 7;
           ctx.fillStyle = '#fbbf24';
-          ctx.fillRect(px + 2, py + 5, 4, 10);
-          ctx.fillRect(px + CELL - 6, py + 5, 4, 10);
-          // SMD body
-          ctx.fillStyle = isRes ? '#b45309' : '#0e7490';
-          ctx.fillRect(px + 6, py + 5, CELL - 12, 10);
-          ctx.font = '700 8px JetBrains Mono, monospace';
+          ctx.fillRect(px + 2, py + 5, 4.5, 10);
+          ctx.fillRect(px + CELL - 6.5, py + 5, 4.5, 10);
+          ctx.shadowBlur = 0;
+
+          ctx.fillStyle = isRes ? '#92400e' : '#0e7490';
+          ctx.fillRect(px + 6.5, py + 5, CELL - 13, 10);
+          ctx.strokeStyle = 'rgba(248, 250, 252, 0.55)';
+          ctx.lineWidth = 0.8;
+          ctx.strokeRect(px + 6.5, py + 5, CELL - 13, 10);
+
+          ctx.font = '800 8px JetBrains Mono, monospace';
           ctx.fillStyle = '#fef3c7';
           ctx.fillText(isRes ? 'R' : 'C', px + 7.5, py + 13);
         }
 
-        // Golden CLK_OUT pad when unlocked
+        // Golden ENIG CLK_OUT Pad when unlocked
         if (s.clkOut) {
           const cx = s.clkOut.x * CELL + CELL / 2;
           const cy = s.clkOut.y * CELL + CELL / 2;
-          const ringR = 9 + Math.sin(s.pulseTime * 7) * 2.5;
+          const ringR = 10 + Math.sin(s.pulseTime * 7) * 2.5;
           ctx.beginPath();
           ctx.arc(cx, cy, ringR, 0, Math.PI * 2);
           ctx.strokeStyle = '#fbbf24';
           ctx.lineWidth = 2;
           ctx.stroke();
 
+          ctx.shadowColor = '#f59e0b';
+          ctx.shadowBlur = 12;
           ctx.fillStyle = '#f59e0b';
           ctx.fillRect(s.clkOut.x * CELL + 2, s.clkOut.y * CELL + 2, CELL - 4, CELL - 4);
-          ctx.font = '700 7px JetBrains Mono, monospace';
-          ctx.fillStyle = '#071a14';
+          ctx.shadowBlur = 0;
+          ctx.font = '800 7px JetBrains Mono, monospace';
+          ctx.fillStyle = '#041610';
           ctx.fillText('OUT', s.clkOut.x * CELL + 3, s.clkOut.y * CELL + 12.5);
         }
 
-        // Copper trace (snake body)
+        // Glowing Electric Copper Trace
         if (s.trail.length > 1) {
           ctx.beginPath();
           s.trail.forEach((seg, idx) => {
@@ -353,21 +727,42 @@ export function PcbDashGame() {
             if (idx === 0) ctx.moveTo(sx, sy);
             else ctx.lineTo(sx, sy);
           });
-          ctx.strokeStyle = boostHeldRef.current ? '#fbbf24' : '#34d399';
-          ctx.lineWidth = 7;
           ctx.lineCap = 'round';
           ctx.lineJoin = 'round';
+
+          ctx.shadowColor = boostHeldRef.current
+            ? '#fbbf24'
+            : s.hasShield
+              ? '#38bdf8'
+              : '#34d399';
+          ctx.shadowBlur = 10;
+          ctx.strokeStyle = boostHeldRef.current
+            ? '#f59e0b'
+            : s.slowTimer > 0
+              ? '#38bdf8'
+              : '#10b981';
+          ctx.lineWidth = 7.5;
           ctx.stroke();
 
-          ctx.strokeStyle = boostHeldRef.current ? '#fef3c7' : '#22d3ee';
-          ctx.lineWidth = 2.2;
+          ctx.shadowBlur = 0;
+          ctx.strokeStyle = boostHeldRef.current ? '#fef3c7' : '#67e8f9';
+          ctx.lineWidth = 2.4;
           ctx.stroke();
         }
 
-        // Clock pulse head
+        // Clock Pulse Head + Optional Shield Aura
         const head = s.trail[0];
         const hx = head.x * CELL + CELL / 2;
         const hy = head.y * CELL + CELL / 2;
+
+        if (s.hasShield) {
+          ctx.beginPath();
+          ctx.arc(hx, hy, 11 + Math.sin(s.pulseTime * 8) * 1.2, 0, Math.PI * 2);
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+
         ctx.beginPath();
         ctx.arc(hx, hy, 7, 0, Math.PI * 2);
         ctx.fillStyle =
@@ -375,32 +770,68 @@ export function PcbDashGame() {
             ? '#ef4444'
             : boostHeldRef.current
               ? '#fbbf24'
-              : '#22d3ee';
+              : s.hasShield
+                ? '#38bdf8'
+                : '#22d3ee';
         ctx.shadowColor = s.status === 'fault' ? '#ef4444' : '#22d3ee';
-        ctx.shadowBlur = 12;
+        ctx.shadowBlur = 14;
         ctx.fill();
         ctx.shadowBlur = 0;
 
-        // End overlays
+        // Sparks
+        for (const sp of s.sparks) {
+          ctx.globalAlpha = Math.max(0, sp.life / sp.maxLife);
+          ctx.fillStyle = sp.color;
+          ctx.fillRect(sp.x - 1.5, sp.y - 1.5, 3, 3);
+        }
+        ctx.globalAlpha = 1;
+
+        // Transient in-board banner
+        if (s.bannerTimer > 0 && s.status === 'playing') {
+          ctx.globalAlpha = Math.min(1, s.bannerTimer * 1.2);
+          ctx.fillStyle = 'rgba(4, 22, 16, 0.85)';
+          ctx.fillRect(CANVAS_W / 2 - 96, 20, 192, 22);
+          ctx.strokeStyle = 'rgba(34, 211, 238, 0.65)';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(CANVAS_W / 2 - 96, 20, 192, 22);
+          ctx.font = '800 10px JetBrains Mono, monospace';
+          ctx.fillStyle = '#67e8f9';
+          ctx.textAlign = 'center';
+          ctx.fillText(s.bannerText, CANVAS_W / 2, 34);
+          ctx.textAlign = 'left';
+          ctx.globalAlpha = 1;
+        }
+
+        // End Overlays
         if (s.status === 'won') {
-          ctx.fillStyle = 'rgba(7, 26, 20, 0.82)';
+          ctx.fillStyle = 'rgba(4, 22, 16, 0.84)';
           ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
           ctx.font = '800 18px Inter, sans-serif';
           ctx.fillStyle = '#4ade80';
           ctx.textAlign = 'center';
-          ctx.fillText('TIMING CLOSED ✓', CANVAS_W / 2, CANVAS_H / 2 - 8);
-          ctx.font = '600 12px JetBrains Mono, monospace';
+          ctx.fillText(
+            s.level >= MAX_LEVELS ? 'ALL 5 PCBS ROUTED ✓' : `PCB REV.${s.level} CLOSED ✓`,
+            CANVAS_W / 2,
+            CANVAS_H / 2 - 8,
+          );
+          ctx.font = '600 11.5px JetBrains Mono, monospace';
           ctx.fillStyle = '#fde68a';
-          ctx.fillText('Premi RESET o Prossimo Livello', CANVAS_W / 2, CANVAS_H / 2 + 18);
+          ctx.fillText(
+            s.level >= MAX_LEVELS
+              ? 'Premi Rigioca Rev.1 o RESET'
+              : `Premi Scheda ${s.level + 1} per continuare`,
+            CANVAS_W / 2,
+            CANVAS_H / 2 + 18,
+          );
           ctx.textAlign = 'left';
         } else if (s.status === 'fault') {
-          ctx.fillStyle = 'rgba(20, 10, 14, 0.78)';
+          ctx.fillStyle = 'rgba(20, 8, 12, 0.8)';
           ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
           ctx.font = '800 17px Inter, sans-serif';
           ctx.fillStyle = '#fca5a5';
           ctx.textAlign = 'center';
           ctx.fillText('DRC VIOLATION · EMI / SHORT', CANVAS_W / 2, CANVAS_H / 2 - 8);
-          ctx.font = '600 12px JetBrains Mono, monospace';
+          ctx.font = '600 11.5px JetBrains Mono, monospace';
           ctx.fillStyle = '#cbd5e1';
           ctx.fillText('Premi RESET per riprovare la pista', CANVAS_W / 2, CANVAS_H / 2 + 18);
           ctx.textAlign = 'left';
@@ -416,62 +847,121 @@ export function PcbDashGame() {
     return () => {
       window.cancelAnimationFrame(rafId);
     };
-  }, []);
+  }, [syncHudFromSim]);
 
   return (
     <div className="stack">
-      <div className="panel stack" style={{ gap: 10 }}>
-        <div className="row-between">
-          <div className="row">
-            <span className="badge badge-success">
+      <div className="panel stack" style={{ gap: 9 }}>
+        <div className="row-between" style={{ gap: 6 }}>
+          <div className="row" style={{ gap: 6 }}>
+            <span className="badge badge-success mono">
               <Cpu size={14} />
-              <span>PCB Rev.{hud.level}</span>
+              <span>
+                PCB {hud.level}/{MAX_LEVELS}
+              </span>
             </span>
             {hud.clkOutOpen ? (
-              <span className="badge badge-amber">CLK_OUT APERTO!</span>
+              <span className="badge badge-amber mono">CLK_OUT!</span>
             ) : (
-              <span className="badge badge-cyan">
-                Target: {hud.nextKind} ({hud.collected}/{TARGET_COMPONENTS})
+              <span className="badge badge-cyan mono">
+                {hud.nextKind} ({hud.collected}/{TARGET_COMPONENTS})
               </span>
             )}
           </div>
-          {hud.status === 'won' ? (
+
+          <div className="row" style={{ gap: 5 }}>
             <button
               type="button"
-              className="btn btn-primary"
-              style={{ minHeight: 38, padding: '4px 12px', fontSize: '0.8rem' }}
-              onClick={() => initBoard(hud.level + 1, true)}
+              className={`btn mono ${musicOn ? 'btn-primary' : 'btn-secondary'}`}
+              onClick={toggleMusic}
+              aria-pressed={musicOn}
+              style={{ minHeight: 34, padding: '4px 8px', fontSize: '0.7rem', fontWeight: 800 }}
             >
-              <CheckCircle2 size={14} />
-              <span>Livello {hud.level + 1}</span>
+              <Music size={13} />
+              <span>{musicOn ? 'ON' : 'OFF'}</span>
             </button>
-          ) : (
             <button
               type="button"
-              className="btn btn-secondary"
-              style={{ minHeight: 38, padding: '4px 10px', fontSize: '0.78rem' }}
-              onClick={() => initBoard(hud.level, false)}
+              className={`btn ${sfxOn ? 'btn-secondary' : 'btn-ghost'}`}
+              onClick={() => setSfxOn((p) => !p)}
+              aria-pressed={sfxOn}
+              aria-label="Attiva o disattiva SFX"
+              style={{ minHeight: 34, padding: '4px 8px' }}
             >
-              <RotateCcw size={14} />
-              <span>Reset</span>
+              {sfxOn ? <Volume2 size={14} /> : <VolumeX size={14} />}
             </button>
-          )}
+            {hud.status === 'won' ? (
+              <button
+                type="button"
+                className="btn btn-primary"
+                style={{ minHeight: 34, padding: '4px 10px', fontSize: '0.76rem' }}
+                onClick={() =>
+                  initBoard(hud.level >= MAX_LEVELS ? 1 : hud.level + 1, hud.level < MAX_LEVELS)
+                }
+              >
+                <CheckCircle2 size={14} />
+                <span>{hud.level >= MAX_LEVELS ? 'Rev.1' : `Scheda ${hud.level + 1}`}</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="btn btn-secondary"
+                style={{ minHeight: 34, padding: '4px 9px', fontSize: '0.76rem' }}
+                onClick={() => initBoard(hud.level, false)}
+              >
+                <RotateCcw size={13} />
+                <span>Reset</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* 5-Board Quick Selector */}
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(5, minmax(0, 1fr))',
+            gap: 5,
+          }}
+        >
+          {BOARDS.map((b) => {
+            const active = hud.level === b.level;
+            return (
+              <button
+                key={b.level}
+                type="button"
+                onClick={() => initBoard(b.level, false)}
+                className="mono"
+                style={{
+                  padding: '5px 2px',
+                  borderRadius: 8,
+                  fontSize: '0.68rem',
+                  fontWeight: 800,
+                  border: `1.5px solid ${active ? 'rgba(34, 197, 94, 0.8)' : 'var(--border)'}`,
+                  background: active ? 'rgba(34, 197, 94, 0.16)' : 'var(--surface)',
+                  color: active ? '#86efac' : 'var(--muted)',
+                }}
+              >
+                PCB.{b.level}
+              </button>
+            );
+          })}
         </div>
 
         <div className="game-metric-row mono">
           <span>
             SCORE <strong style={{ color: 'var(--accent)' }}>{hud.score}</strong>
           </span>
-          <span>
-            SMD{' '}
-            <strong style={{ color: 'var(--success)' }}>
-              {hud.collected}/{TARGET_COMPONENTS}
+          <span className="row" style={{ gap: 4 }}>
+            <Timer size={13} style={{ color: hud.slowLeft > 0 ? '#fbbf24' : 'var(--muted)' }} />
+            <strong style={{ color: hud.slowLeft > 0 ? '#fbbf24' : 'var(--muted)' }}>
+              {hud.slowLeft > 0 ? `SLOW ${hud.slowLeft}s` : '1x CLK'}
             </strong>
           </span>
-          <span>
-            PIN{' '}
-            <strong style={{ color: hud.clkOutOpen ? 'var(--amber-bright)' : 'var(--muted)' }}>
-              {hud.clkOutOpen ? 'CLK_OUT READY' : 'LOCKED'}
+          <span className="row" style={{ gap: 4 }}>
+            <Shield size={13} style={{ color: hud.hasShield ? '#38bdf8' : 'var(--muted)' }} />
+            <strong style={{ color: hud.hasShield ? '#38bdf8' : 'var(--muted)' }}>
+              {hud.hasShield ? 'SHIELD ON' : 'NO SHIELD'}
             </strong>
           </span>
         </div>
@@ -501,10 +991,10 @@ export function PcbDashGame() {
           />
         </div>
 
-        <div className="action-hint-box">
+        <div className="action-hint-box" style={{ fontSize: '0.79rem', padding: '8px 10px' }}>
           {hud.clkOutOpen
-            ? '6/6 componenti raccolti! Raggiungi il pad dorato CLK_OUT per chiudere il timing.'
-            : 'Guida l’impulso clock con il D-Pad per raccogliere 6 R_s / C_dec evitando i blocchi EMI rossi.'}
+            ? '6/6 SMD raccolti! Raggiungi il pad dorato OUT per chiudere il timing della scheda.'
+            : 'Raccogli R_s / C_dec + ⏱ SLOW CLOCK (5s) e 🛡 EMI SHIELD (attraversa 1 blocco EMI)!'}
         </div>
 
         <VirtualJoypad
