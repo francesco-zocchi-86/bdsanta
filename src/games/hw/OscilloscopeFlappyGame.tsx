@@ -523,22 +523,7 @@ export function OscilloscopeFlappyGame() {
             ctx.fillStyle = '#fde68a';
             ctx.textAlign = 'center';
             ctx.fillText('6dB', cx, cy + 2.8);
-            // Anti-glare curved CRT glass reflection + gold rounded rim
-        const glassSheen = ctx.createLinearGradient(0, 0, CANVAS_W * 0.8, CANVAS_H);
-        glassSheen.addColorStop(0, 'rgba(255, 255, 255, 0.08)');
-        glassSheen.addColorStop(0.28, 'rgba(255, 255, 255, 0.02)');
-        glassSheen.addColorStop(0.32, 'rgba(255, 255, 255, 0)');
-        glassSheen.addColorStop(1, 'rgba(0, 0, 0, 0.32)');
-        ctx.fillStyle = glassSheen;
-        ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
-
-        ctx.strokeStyle = 'rgba(212, 175, 55, 0.62)';
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.roundRect(2, 2, CANVAS_W - 4, CANVAS_H - 4, 16);
-        ctx.stroke();
-
-        ctx.restore();
+            ctx.restore();
           }
         }
 
@@ -562,22 +547,7 @@ export function OscilloscopeFlappyGame() {
           ctx.lineCap = 'round';
           ctx.lineJoin = 'round';
           ctx.stroke();
-          // Anti-glare curved CRT glass reflection + gold rounded rim
-        const glassSheen = ctx.createLinearGradient(0, 0, CANVAS_W * 0.8, CANVAS_H);
-        glassSheen.addColorStop(0, 'rgba(255, 255, 255, 0.08)');
-        glassSheen.addColorStop(0.28, 'rgba(255, 255, 255, 0.02)');
-        glassSheen.addColorStop(0.32, 'rgba(255, 255, 255, 0)');
-        glassSheen.addColorStop(1, 'rgba(0, 0, 0, 0.32)');
-        ctx.fillStyle = glassSheen;
-        ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
-
-        ctx.strokeStyle = 'rgba(212, 175, 55, 0.62)';
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.roundRect(2, 2, CANVAS_W - 4, CANVAS_H - 4, 16);
-        ctx.stroke();
-
-        ctx.restore();
+          ctx.restore();
         }
 
         // V_sig Head Node + Damping Aura
@@ -601,21 +571,6 @@ export function OscilloscopeFlappyGame() {
         ctx.strokeStyle = s.phase === 'clipped' ? '#fca5a5' : stageDef.phosphor;
         ctx.lineWidth = 2.5;
         ctx.stroke();
-        // Anti-glare curved CRT glass reflection + gold rounded rim
-        const glassSheen = ctx.createLinearGradient(0, 0, CANVAS_W * 0.8, CANVAS_H);
-        glassSheen.addColorStop(0, 'rgba(255, 255, 255, 0.08)');
-        glassSheen.addColorStop(0.28, 'rgba(255, 255, 255, 0.02)');
-        glassSheen.addColorStop(0.32, 'rgba(255, 255, 255, 0)');
-        glassSheen.addColorStop(1, 'rgba(0, 0, 0, 0.32)');
-        ctx.fillStyle = glassSheen;
-        ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
-
-        ctx.strokeStyle = 'rgba(212, 175, 55, 0.62)';
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.roundRect(2, 2, CANVAS_W - 4, CANVAS_H - 4, 16);
-        ctx.stroke();
-
         ctx.restore();
 
         // V_sig Callout Label
@@ -653,22 +608,7 @@ export function OscilloscopeFlappyGame() {
           ctx.fillStyle = stageDef.phosphor;
           ctx.textAlign = 'center';
           ctx.fillText(s.bannerText, CANVAS_W / 2, 46);
-          // Anti-glare curved CRT glass reflection + gold rounded rim
-        const glassSheen = ctx.createLinearGradient(0, 0, CANVAS_W * 0.8, CANVAS_H);
-        glassSheen.addColorStop(0, 'rgba(255, 255, 255, 0.08)');
-        glassSheen.addColorStop(0.28, 'rgba(255, 255, 255, 0.02)');
-        glassSheen.addColorStop(0.32, 'rgba(255, 255, 255, 0)');
-        glassSheen.addColorStop(1, 'rgba(0, 0, 0, 0.32)');
-        ctx.fillStyle = glassSheen;
-        ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
-
-        ctx.strokeStyle = 'rgba(212, 175, 55, 0.62)';
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.roundRect(2, 2, CANVAS_W - 4, CANVAS_H - 4, 16);
-        ctx.stroke();
-
-        ctx.restore();
+          ctx.restore();
         }
 
         // Safe Start Ready Prompt
