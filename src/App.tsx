@@ -3,12 +3,13 @@ import { NavShell } from './components/NavShell';
 import type { AppRoute } from './types';
 import { parseRoute, syncRouteToHistory } from './utils/deepLink';
 import { BrainResetView } from './views/BrainResetView';
+import { HomeView } from './views/HomeView';
 import { VuMeterView } from './views/VuMeterView';
 import { ZenView } from './views/ZenView';
 
 function readInitialRoute(): AppRoute {
   if (typeof window === 'undefined') {
-    return { view: 'vu' };
+    return { view: 'home' };
   }
   return parseRoute(window.location.search);
 }
@@ -46,6 +47,9 @@ export function App() {
   }, []);
 
   const renderActiveView = () => {
+    if (route.view === 'home') {
+      return <HomeView onNavigate={handleNavigate} />;
+    }
     if (route.view === 'zen') {
       return (
         <ZenView

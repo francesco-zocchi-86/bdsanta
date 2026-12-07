@@ -133,6 +133,42 @@ function drawStarPath(
   ctx.closePath();
 }
 
+function drawCrystalFacet(
+  ctx: CanvasRenderingContext2D,
+  r: number,
+  topColor: string,
+  midColor: string,
+  edgeColor: string,
+): void {
+  ctx.beginPath();
+  ctx.moveTo(0, -r);
+  ctx.lineTo(r * 0.78, -r * 0.2);
+  ctx.lineTo(r * 0.58, r * 0.85);
+  ctx.lineTo(-r * 0.58, r * 0.85);
+  ctx.lineTo(-r * 0.78, -r * 0.2);
+  ctx.closePath();
+
+  const grad = ctx.createLinearGradient(-r, -r, r, r);
+  grad.addColorStop(0, topColor);
+  grad.addColorStop(0.55, midColor);
+  grad.addColorStop(1, '#0B1220');
+  ctx.fillStyle = grad;
+  ctx.fill();
+  ctx.strokeStyle = edgeColor;
+  ctx.lineWidth = 1.4;
+  ctx.stroke();
+
+  // Inner crystal facet highlights
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
+  ctx.beginPath();
+  ctx.moveTo(0, -r);
+  ctx.lineTo(r * 0.78, -r * 0.2);
+  ctx.lineTo(0, 0);
+  ctx.lineTo(-r * 0.78, -r * 0.2);
+  ctx.closePath();
+  ctx.fill();
+}
+
 export function AsrcSurferGame() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const synthRef = useRef<ChiptuneSynth | null>(null);
@@ -320,7 +356,7 @@ export function AsrcSurferGame() {
     let hudAccum = 0;
 
     const step = (now: number) => {
-      const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
+      const dt = Math.min(0.035, Math.max(0.001, (now - lastTs) / 1000));
       lastTs = now;
 
       const s = simRef.current;
@@ -517,11 +553,11 @@ export function AsrcSurferGame() {
         const isTurbo = s.turboTimer > 0;
         const errPpm = s.trueDriftPpm - s.trimPpm;
 
-        // Deep synthwave river backdrop
+        // Realistic Dark Fluid Channel with Cyan #00E6FF Reflections
         const bgGrad = ctx.createLinearGradient(0, 0, 0, CANVAS_H);
-        bgGrad.addColorStop(0, '#040914');
-        bgGrad.addColorStop(0.55, '#071426');
-        bgGrad.addColorStop(1, '#091f33');
+        bgGrad.addColorStop(0, '#0B1220');
+        bgGrad.addColorStop(0.52, '#112238');
+        bgGrad.addColorStop(1, '#091829');
         ctx.fillStyle = bgGrad;
         ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
@@ -530,10 +566,25 @@ export function AsrcSurferGame() {
           ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
         }
 
+        // Specular fluid light sheen across the dark channel
+        const fluidSheen = ctx.createRadialGradient(
+          boatX,
+          BOAT_Y - 26,
+          12,
+          boatX,
+          BOAT_Y - 12,
+          170,
+        );
+        fluidSheen.addColorStop(0, 'rgba(0, 230, 255, 0.16)');
+        fluidSheen.addColorStop(0.55, 'rgba(0, 230, 255, 0.04)');
+        fluidSheen.addColorStop(1, 'rgba(11, 18, 32, 0)');
+        ctx.fillStyle = fluidSheen;
+        ctx.fillRect(TRACK_LEFT, 24, TRACK_W, CANVAS_H - 58);
+
         // Perspective receding grid lines
         const vpX = CANVAS_W * 0.5;
         ctx.save();
-        ctx.strokeStyle = isTurbo ? 'rgba(251, 191, 36, 0.2)' : 'rgba(34, 211, 238, 0.14)';
+        ctx.strokeStyle = isTurbo ? 'rgba(212, 175, 55, 0.22)' : 'rgba(0, 230, 255, 0.14)';
         ctx.lineWidth = 1;
         for (let g = -5; g <= 5; g += 1) {
           const bottomX = vpX + g * 44;
@@ -628,65 +679,48 @@ export function AsrcSurferGame() {
           ctx.restore();
         }
 
-        // Draw Stream Items
+        // Draw Faceted 3D Crystal Stream Items
         for (const item of s.items) {
           const ix = fifoToCanvasX(item.fifoX);
           ctx.save();
           if (item.kind === 'sync') {
-            drawStarPath(ctx, ix, item.y, 9.5, 4.4, item.phase);
-            ctx.fillStyle = isTurbo ? '#fbbf24' : '#22d3ee';
-            ctx.shadowColor = isTurbo ? '#f59e0b' : '#22d3ee';
+            drawStarPath(ctx, ix, item.y, 10, 4.6, item.phase);
+            const starGrad = ctx.createRadialGradient(ix - 2, item.y - 2, 1, ix, item.y, 11);
+            starGrad.addColorStop(0, '#FFFFFF');
+            starGrad.addColorStop(0.45, isTurbo ? '#F6E29C' : '#00E6FF');
+            starGrad.addColorStop(1, isTurbo ? '#D4AF37' : '#0891B2');
+            ctx.fillStyle = starGrad;
+            ctx.shadowColor = isTurbo ? '#D4AF37' : '#00E6FF';
             ctx.shadowBlur = 12;
             ctx.fill();
           } else if (item.kind === 'turbo') {
             ctx.translate(ix, item.y);
-            ctx.beginPath();
-            ctx.arc(0, 0, 11, 0, Math.PI * 2);
-            ctx.fillStyle = 'rgba(245, 158, 11, 0.28)';
-            ctx.strokeStyle = '#fbbf24';
-            ctx.lineWidth = 2;
-            ctx.shadowColor = '#fbbf24';
+            ctx.shadowColor = '#D4AF37';
             ctx.shadowBlur = 12;
-            ctx.fill();
-            ctx.stroke();
-            ctx.fillStyle = '#fef3c7';
-            ctx.font = '800 9px JetBrains Mono, monospace';
+            drawCrystalFacet(ctx, 12, '#FFF2B8', '#D4AF37', '#F6E29C');
+            ctx.shadowBlur = 0;
+            ctx.fillStyle = '#0B1220';
+            ctx.font = '800 8px JetBrains Mono, monospace';
             ctx.textAlign = 'center';
             ctx.fillText('2X', 0, 3);
           } else if (item.kind === 'magnet') {
             ctx.translate(ix, item.y);
-            ctx.beginPath();
-            ctx.arc(0, 0, 11, 0, Math.PI * 2);
-            ctx.fillStyle = 'rgba(168, 85, 247, 0.28)';
-            ctx.strokeStyle = '#c084fc';
-            ctx.lineWidth = 2;
-            ctx.shadowColor = '#c084fc';
+            ctx.shadowColor = '#00E6FF';
             ctx.shadowBlur = 12;
-            ctx.fill();
-            ctx.stroke();
-            ctx.fillStyle = '#f3e8ff';
-            ctx.font = '800 8px JetBrains Mono, monospace';
+            drawCrystalFacet(ctx, 12, '#E0F2FE', '#00E6FF', '#A5F3FC');
+            ctx.shadowBlur = 0;
+            ctx.fillStyle = '#0B1220';
+            ctx.font = '800 7.5px JetBrains Mono, monospace';
             ctx.textAlign = 'center';
             ctx.fillText('MAG', 0, 3);
           } else if (item.kind === 'shield') {
             ctx.translate(ix, item.y);
-            ctx.beginPath();
-            ctx.moveTo(0, -11);
-            ctx.lineTo(10, -5);
-            ctx.lineTo(8, 7);
-            ctx.lineTo(0, 12);
-            ctx.lineTo(-8, 7);
-            ctx.lineTo(-10, -5);
-            ctx.closePath();
-            ctx.fillStyle = 'rgba(34, 197, 94, 0.28)';
-            ctx.strokeStyle = '#4ade80';
-            ctx.lineWidth = 2;
-            ctx.shadowColor = '#22c55e';
+            ctx.shadowColor = '#10B981';
             ctx.shadowBlur = 12;
-            ctx.fill();
-            ctx.stroke();
-            ctx.fillStyle = '#dcfce7';
-            ctx.font = '800 8px JetBrains Mono, monospace';
+            drawCrystalFacet(ctx, 12, '#A7F3D0', '#10B981', '#34D399');
+            ctx.shadowBlur = 0;
+            ctx.fillStyle = '#0B1220';
+            ctx.font = '800 7.5px JetBrains Mono, monospace';
             ctx.textAlign = 'center';
             ctx.fillText('SHD', 0, 3);
           } else if (item.kind === 'spike') {
@@ -702,11 +736,15 @@ export function AsrcSurferGame() {
               else ctx.lineTo(px, py);
             }
             ctx.closePath();
-            ctx.fillStyle = '#dc2626';
-            ctx.strokeStyle = '#fda4af';
-            ctx.lineWidth = 1.6;
-            ctx.shadowColor = '#ef4444';
-            ctx.shadowBlur = 14;
+            const spikeGrad = ctx.createRadialGradient(-2, -2, 1, 0, 0, 12);
+            spikeGrad.addColorStop(0, '#FDA4AF');
+            spikeGrad.addColorStop(0.55, '#E11D48');
+            spikeGrad.addColorStop(1, '#4C0519');
+            ctx.fillStyle = spikeGrad;
+            ctx.strokeStyle = '#FECDD3';
+            ctx.lineWidth = 1.5;
+            ctx.shadowColor = '#EF4444';
+            ctx.shadowBlur = 12;
             ctx.fill();
             ctx.stroke();
           }
@@ -727,41 +765,63 @@ export function AsrcSurferGame() {
           ctx.restore();
         }
 
-        // Glowing Shuttle / ASRC Surfer
+        // 3D Champagne Gold #D4AF37 Hydrofoil Shuttle
         ctx.save();
         ctx.translate(boatX, BOAT_Y);
         ctx.rotate(clamp(joy.x * 0.25, -0.28, 0.28));
 
         if (s.shields > 0) {
           ctx.beginPath();
-          ctx.arc(0, 0, 22, 0, Math.PI * 2);
-          ctx.fillStyle = 'rgba(34, 197, 94, 0.16)';
-          ctx.strokeStyle = '#4ade80';
+          ctx.arc(0, 0, 23, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(16, 185, 129, 0.16)';
+          ctx.strokeStyle = '#10B981';
           ctx.lineWidth = 1.8;
           ctx.fill();
           ctx.stroke();
         }
 
+        // Hydrofoil cyan under-glow
+        ctx.fillStyle = 'rgba(0, 230, 255, 0.45)';
         ctx.beginPath();
-        ctx.moveTo(0, -17);
-        ctx.lineTo(14, 12);
-        ctx.lineTo(0, 6);
-        ctx.lineTo(-14, 12);
-        ctx.closePath();
-        ctx.fillStyle = isTurbo
-          ? '#fbbf24'
-          : s.lockTimer > 0
-            ? '#4ade80'
-            : inGreenZone
-              ? '#22d3ee'
-              : '#f59e0b';
-        ctx.shadowColor = isTurbo ? '#f59e0b' : '#22d3ee';
-        ctx.shadowBlur = isTurbo ? 18 : 12;
+        ctx.ellipse(0, 9, 13, 4, 0, 0, Math.PI * 2);
         ctx.fill();
 
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 1.2;
+        // Outer beveled champagne gold wings
+        const hullGrad = ctx.createLinearGradient(-15, -16, 15, 14);
+        hullGrad.addColorStop(0, '#FFF2B8');
+        hullGrad.addColorStop(0.42, '#D4AF37');
+        hullGrad.addColorStop(1, '#7C5E12');
+
+        ctx.beginPath();
+        ctx.moveTo(0, -18);
+        ctx.lineTo(15, 12);
+        ctx.lineTo(5, 7);
+        ctx.lineTo(0, 10);
+        ctx.lineTo(-5, 7);
+        ctx.lineTo(-15, 12);
+        ctx.closePath();
+        ctx.fillStyle = hullGrad;
+        ctx.shadowColor = isTurbo ? '#D4AF37' : '#00E6FF';
+        ctx.shadowBlur = isTurbo ? 18 : 12;
+        ctx.fill();
+        ctx.strokeStyle = '#F6E29C';
+        ctx.lineWidth = 1.1;
         ctx.stroke();
+
+        // Dark titanium spine & cyan optical cockpit
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = '#172434';
+        ctx.beginPath();
+        ctx.moveTo(0, -14);
+        ctx.lineTo(4.5, 6);
+        ctx.lineTo(-4.5, 6);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = s.lockTimer > 0 ? '#10B981' : inGreenZone ? '#00E6FF' : '#F6E29C';
+        ctx.beginPath();
+        ctx.ellipse(0, -3, 2.2, 4.8, 0, 0, Math.PI * 2);
+        ctx.fill();
         ctx.restore();
 
         // Ultra-Readable Bottom FIFO Buffer Bar (0%..100%)
@@ -949,7 +1009,14 @@ export function AsrcSurferGame() {
           </span>
         </div>
 
-        <div className="game-canvas-box" style={{ position: 'relative' }}>
+        <div
+          className="game-canvas-box"
+          style={{
+            position: 'relative',
+            borderColor: 'rgba(212, 175, 55, 0.58)',
+            background: 'linear-gradient(145deg, #172434, #0B1220)',
+          }}
+        >
           <canvas
             ref={canvasRef}
             width={CANVAS_W * DPR}

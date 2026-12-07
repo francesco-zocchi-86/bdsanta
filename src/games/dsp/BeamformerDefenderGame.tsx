@@ -415,7 +415,7 @@ export function BeamformerDefenderGame() {
     let hudAccum = 0;
 
     const tick = (now: number) => {
-      const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
+      const dt = Math.min(0.035, Math.max(0.001, (now - lastTs) / 1000));
       lastTs = now;
 
       const s = simRef.current;
@@ -604,9 +604,11 @@ export function BeamformerDefenderGame() {
         ctx.save();
         ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
 
-        const bgGrad = ctx.createRadialGradient(CX, CY, 12, CX, CY, 185);
-        bgGrad.addColorStop(0, '#091b29');
-        bgGrad.addColorStop(1, '#040810');
+        // High-Tech Optical Smoked Glass Radar Backdrop
+        const bgGrad = ctx.createRadialGradient(CX, CY, 14, CX, CY, 192);
+        bgGrad.addColorStop(0, '#172434');
+        bgGrad.addColorStop(0.58, '#0B1220');
+        bgGrad.addColorStop(1, '#060A13');
         ctx.fillStyle = bgGrad;
         ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
@@ -669,7 +671,7 @@ export function BeamformerDefenderGame() {
           ctx.restore();
         }
 
-        // Volumetric Gradient Polar Beamforming Lobe
+        // Volumetric Cyan #00E6FF Acoustic Dome & Polar Beamforming Lobe
         ctx.save();
         ctx.translate(CX, CY);
         ctx.rotate(s.beamAngle);
@@ -686,21 +688,28 @@ export function BeamformerDefenderGame() {
         ctx.closePath();
 
         const lobeGrad = ctx.createRadialGradient(0, 0, 10, 0, 0, lobeLen);
-        lobeGrad.addColorStop(0, 'rgba(34, 211, 238, 0.45)');
-        lobeGrad.addColorStop(0.55, 'rgba(14, 165, 233, 0.22)');
-        lobeGrad.addColorStop(1, 'rgba(6, 182, 212, 0.04)');
+        lobeGrad.addColorStop(0, 'rgba(0, 230, 255, 0.46)');
+        lobeGrad.addColorStop(0.55, 'rgba(0, 230, 255, 0.2)');
+        lobeGrad.addColorStop(1, 'rgba(0, 230, 255, 0.03)');
         ctx.fillStyle = lobeGrad;
         ctx.fill();
 
-        ctx.shadowColor = '#22d3ee';
-        ctx.shadowBlur = 12;
-        ctx.strokeStyle = 'rgba(103, 232, 249, 0.85)';
-        ctx.lineWidth = 1.8;
+        ctx.shadowColor = '#00E6FF';
+        ctx.shadowBlur = 14;
+        ctx.strokeStyle = 'rgba(0, 230, 255, 0.9)';
+        ctx.lineWidth = 1.9;
+        ctx.stroke();
+
+        // Acoustic dome outer arc cap
+        ctx.beginPath();
+        ctx.arc(0, 0, lobeLen * 0.92, -lobeSpread * 0.6, lobeSpread * 0.6);
+        ctx.strokeStyle = 'rgba(212, 175, 55, 0.52)';
+        ctx.lineWidth = 1.2;
         ctx.stroke();
 
         // Aim cone guide lines
         ctx.shadowBlur = 0;
-        ctx.strokeStyle = 'rgba(34, 211, 238, 0.32)';
+        ctx.strokeStyle = 'rgba(0, 230, 255, 0.32)';
         ctx.setLineDash([4, 4]);
         ctx.beginPath();
         ctx.moveTo(0, 0);
@@ -815,27 +824,71 @@ export function BeamformerDefenderGame() {
           ctx.restore();
         }
 
-        // Center 4-Mic Array
+        // Central Brushed Titanium Hardware Module + 4 Champagne Gold #D4AF37 Mic Capsules + Acoustic Dome
         ctx.save();
+        // Translucent cyan acoustic dome halo
+        const domeGrad = ctx.createRadialGradient(CX - 5, CY - 5, 4, CX, CY, ARRAY_RADIUS + 8);
+        domeGrad.addColorStop(0, 'rgba(0, 230, 255, 0.28)');
+        domeGrad.addColorStop(0.7, 'rgba(0, 230, 255, 0.1)');
+        domeGrad.addColorStop(1, 'rgba(0, 230, 255, 0)');
+        ctx.fillStyle = domeGrad;
+        ctx.beginPath();
+        ctx.arc(CX, CY, ARRAY_RADIUS + 8, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Brushed titanium circular chassis plate
+        const plateGrad = ctx.createLinearGradient(
+          CX - ARRAY_RADIUS,
+          CY - ARRAY_RADIUS,
+          CX + ARRAY_RADIUS,
+          CY + ARRAY_RADIUS,
+        );
+        plateGrad.addColorStop(0, '#33465C');
+        plateGrad.addColorStop(0.45, '#172434');
+        plateGrad.addColorStop(1, '#0B1220');
         ctx.beginPath();
         ctx.arc(CX, CY, ARRAY_RADIUS, 0, Math.PI * 2);
-        ctx.fillStyle = '#0c1522';
+        ctx.fillStyle = plateGrad;
         ctx.fill();
-        ctx.strokeStyle = '#38bdf8';
-        ctx.shadowColor = '#22d3ee';
+        ctx.strokeStyle = '#00E6FF';
+        ctx.shadowColor = '#00E6FF';
         ctx.shadowBlur = 10;
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 1.8;
         ctx.stroke();
 
+        // Inner gold trim ring
+        ctx.shadowBlur = 0;
+        ctx.beginPath();
+        ctx.arc(CX, CY, ARRAY_RADIUS - 3, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(212, 175, 55, 0.62)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        // 4 Champagne Gold #D4AF37 Microphone Capsules
         for (let m = 0; m < 4; m += 1) {
           const ma = (m * Math.PI) / 2 + Math.PI / 4;
-          const mx = CX + Math.cos(ma) * 11;
-          const my = CY + Math.sin(ma) * 11;
+          const mx = CX + Math.cos(ma) * 11.5;
+          const my = CY + Math.sin(ma) * 11.5;
+
+          const micGrad = ctx.createRadialGradient(mx - 1.5, my - 1.5, 0.5, mx, my, 4.6);
+          micGrad.addColorStop(0, '#FFF2B8');
+          micGrad.addColorStop(0.55, '#D4AF37');
+          micGrad.addColorStop(1, '#6D5210');
+
           ctx.beginPath();
-          ctx.arc(mx, my, 3.8, 0, Math.PI * 2);
-          ctx.fillStyle = '#22d3ee';
+          ctx.arc(mx, my, 4.5, 0, Math.PI * 2);
+          ctx.fillStyle = micGrad;
           ctx.fill();
+          ctx.strokeStyle = 'rgba(255, 242, 184, 0.7)';
+          ctx.lineWidth = 0.8;
+          ctx.stroke();
         }
+
+        // Center optical cyan status LED
+        ctx.beginPath();
+        ctx.arc(CX, CY, 2.4, 0, Math.PI * 2);
+        ctx.fillStyle = '#00E6FF';
+        ctx.fill();
         ctx.restore();
 
         // Floating tags
@@ -976,7 +1029,14 @@ export function BeamformerDefenderGame() {
           </span>
         </div>
 
-        <div className="game-canvas-box" style={{ position: 'relative' }}>
+        <div
+          className="game-canvas-box"
+          style={{
+            position: 'relative',
+            borderColor: 'rgba(212, 175, 55, 0.58)',
+            background: 'linear-gradient(145deg, #172434, #0B1220)',
+          }}
+        >
           <canvas
             ref={canvasRef}
             width={CANVAS_W * DPR}

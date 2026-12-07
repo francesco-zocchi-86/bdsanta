@@ -14,11 +14,11 @@ export default defineConfig(({ mode }) => {
         registerType: 'autoUpdate',
         includeAssets: ['icons/icon-192.svg', 'icons/icon-512.svg', '404.html'],
         manifest: {
-          name: 'ANDREACALM™ AI — Patience Enhancement Kit',
-          short_name: 'ANDREACALM',
-          description: 'AI-Powered Patience & Vocal Headroom Console (BDSanta 2026)',
-          theme_color: '#0b1016',
-          background_color: '#0b1016',
+          name: 'ANDREA DSP™ — Digital Serenity Processor',
+          short_name: 'ANDREA DSP',
+          description: 'Digital Serenity Processor · BdSanta 2026',
+          theme_color: '#0B1220',
+          background_color: '#0B1220',
           display: 'standalone',
           orientation: 'portrait-primary',
           start_url: './',
@@ -51,13 +51,13 @@ export default defineConfig(({ mode }) => {
           ],
         },
         workbox: {
-          globPatterns: ['**/*.{js,css,html,svg,png,json,woff2}'],
+          globPatterns: ['**/*.{js,css,html,svg,png,jpg,json,woff2}'],
           runtimeCaching: [
             {
               urlPattern: /\/audio\/.*\.(mp3|wav|ogg|m4a)$/i,
               handler: 'CacheFirst',
               options: {
-                cacheName: 'andreacalm-audio-v1',
+                cacheName: 'andrea-dsp-audio-v1',
                 expiration: {
                   maxEntries: 150,
                   maxAgeSeconds: 60 * 60 * 24 * 60,

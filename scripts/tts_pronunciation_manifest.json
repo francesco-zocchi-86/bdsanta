@@ -1,0 +1,362 @@
+{
+  "vu-warn-01": {
+    "ttsText": "Attenzione! Il vu mìter segnala entusiasmo in rapida salita. Consigliato meno tre dècibel.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana impeccabile, zero accento inglese. Voce maschile giovane, brillante e radiofonica. Apri con un richiamo vivace su Attenzione, mantieni un ritmo scorrevole e chiudi con ironia leggera e un sorriso complice su meno tre dècibel."
+  },
+  "vu-warn-02": {
+    "ttsText": "Èdrum al venti percento. Un passo alla volta, Andrea, un dècibel alla volta.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana impeccabile, zero accento inglese. Voce maschile giovane, brillante e radiofonica. Dai un tono tecnico sveglio su venti percento, poi addolcisci la voce rivolgendoti direttamente ad Andrea con complicità amichevole sul finale."
+  },
+  "vu-warn-03": {
+    "ttsText": "Rilevata leggera saturazione armonica. Prova a passare in modalità ascolto incrementale.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana impeccabile, zero accento inglese. Voce maschile giovane, brillante e radiofonica. Pronuncia con piglio brillante da telecronista curioso la prima frase e gioca con un sorriso divertito su modalità ascolto incrementale."
+  },
+  "vu-warn-04": {
+    "ttsText": "Livello vocale da sala conferenze. Ma siamo in un piccolo ufficio.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana impeccabile, zero accento inglese. Voce maschile giovane, brillante e radiofonica. Enfatizza con energia teatrale sala conferenze, poi scendi di intensità con ironia asciutta e sorridente su piccolo ufficio."
+  },
+  "vu-warn-05": {
+    "ttsText": "L'intelligenza artificiale stima all'ottanta percento che tu abbia ragione, ma al cento percento che puoi dirlo più piano.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana impeccabile, zero accento inglese. Voce maschile giovane, brillante e radiofonica. Accenna un ritmo agile e arguto sui numeri percentuali e abbassa leggermente il tono con complicità ironica su dirlo più piano."
+  },
+  "vu-warn-06": {
+    "ttsText": "Ghèin in ingresso leggermente alto. Consigliato un orsetto gommoso da meno sei dècibel.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana impeccabile, zero accento inglese. Voce maschile giovane, brillante e radiofonica. Inizia con la precisione leggera di un fonico e lascia emergere un sorriso giocoso mentre pronunci orsetto gommoso da meno sei dècibel."
+  },
+  "vu-warn-07": {
+    "ttsText": "Promemoria incrementale. Prima si ascolta tutto il pacchetto, poi si invia l'àk.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana impeccabile, zero accento inglese. Voce maschile giovane, brillante e radiofonica. Mantieni un passo spigliato e didattico scandendo con chiarezza prima e poi, chiudendo con brio leggero su l'àk."
+  },
+  "vu-warn-08": {
+    "ttsText": "Microfono in allerta gialla. Ottimo momento per fare un respiro di due secondi.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana impeccabile, zero accento inglese. Voce maschile giovane, brillante e radiofonica. Annuncia allerta gialla con tono sveglio da conduttore e distendi la voce in modo morbido e incoraggiante su respiro di due secondi."
+  },
+  "vu-warn-09": {
+    "ttsText": "Livello in salita costante. Se fosse un filtro i i èrre, staresti avvicinandoti al cerchio unitario.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana impeccabile, zero accento inglese. Voce maschile giovane, brillante e radiofonica. Scorri con fluidità elegante senza inciampare sui termini tecnici e accenna una strizzata d'occhio nerd e divertita su cerchio unitario."
+  },
+  "vu-warn-10": {
+    "ttsText": "Piccola deriva del guadagno vocale. Correggi adesso, prima che serva un rifàctor della discussione.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana impeccabile, zero accento inglese. Voce maschile giovane, brillante e radiofonica. Usa un tono pratico e svelto su Correggi adesso e accentua con ironia garbata rifàctor della discussione."
+  },
+  "vu-warn-11": {
+    "ttsText": "Nota di sistema. Anche un'ottima idea rende meglio con sei dècibel di margine.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana impeccabile, zero accento inglese. Voce maschile giovane, brillante e radiofonica. Dai un attacco nitido su Nota di sistema e poi parla con calore persuasivo sottolineando un'ottima idea e sei dècibel di margine."
+  },
+  "vu-warn-12": {
+    "ttsText": "Stato giallo. L'approccio incrementale vale anche per il volume della voce.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana impeccabile, zero accento inglese. Voce maschile giovane, brillante e radiofonica. Pronuncia Stato giallo come un lampo informativo rapido e accompagna la seconda frase con ritmo fluido e un sorriso intelligente."
+  },
+  "vu-warn-13": {
+    "ttsText": "Segnale brillante, forse un filo troppo. Prova una risposta corta e a bassa latenza emotiva.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana impeccabile, zero accento inglese. Voce maschile giovane, brillante e radiofonica. Lusinga con leggerezza su Segnale brillante, aggiungi una sfumatura scherzosa su un filo troppo e chiudi netto e simpatico su bassa latenza emotiva."
+  },
+  "vu-warn-14": {
+    "ttsText": "Il vu mìter suggerisce. Fai una domanda, invece di alzare il guadagno.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana impeccabile, zero accento inglese. Voce maschile giovane, brillante e radiofonica. Poni il suggerimento con tono amichevole e complice, valorizzando Fai una domanda con intonazione aperta e persuasiva."
+  },
+  "vu-warn-15": {
+    "ttsText": "Attenzione alla dinamica. Hai ancora margine, ma la lancetta sta già scaldando i motori.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana impeccabile, zero accento inglese. Voce maschile giovane, brillante e radiofonica. Parti con piglio attento ma rassicurante su Hai ancora margine e anima con vivacità l'immagine finale della lancetta che scalda i motori."
+  },
+  "vu-clip-01": {
+    "ttsText": "Sòft clìpping rilevato. Abbassa il fèider vocale e recupera margine dinamico.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana impeccabile, zero accento inglese. Voce maschile giovane, brillante e radiofonica. Segnala Sòft clìpping con prontezza da cabina di regia e scendi con gesto vocale fluido e rassicurante su Abbassa il fèider vocale."
+  },
+  "vu-clip-02": {
+    "ttsText": "Attenzione, la forma d'onda sta squadrando. Tempo di un bel respiro lungo.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana impeccabile, zero accento inglese. Voce maschile giovane, brillante e radiofonica. Dai un avviso veloce e grafico su sta squadrando e poi allarga leggermente il respiro sul finale per trasmettere subito calma."
+  },
+  "vu-clip-03": {
+    "ttsText": "Hai superato la soglia. Lancia la moneta, potresti avere ragione, o potresti risparmiare voce.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana impeccabile, zero accento inglese. Voce maschile giovane, brillante e radiofonica. Mantieni un tono vivace e scanzonato, enfatizzando il bivio giocoso tra avere ragione e risparmiare voce."
+  },
+  "vu-clip-04": {
+    "ttsText": "Compressore ingaggiato. Se rallenti il ritmo del venti percento, il messaggio arriva il doppio più chiaro.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana impeccabile, zero accento inglese. Voce maschile giovane, brillante e radiofonica. Attacca deciso su Compressore ingaggiato, poi rallenta appena in modo naturale e convincente su il doppio più chiaro."
+  },
+  "vu-clip-05": {
+    "ttsText": "Rilevato potenziale lùp di fìdbek nella stanza. Taglia il guadagno prima che inizi a fischiare.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana impeccabile, zero accento inglese. Voce maschile giovane, brillante e radiofonica. Trasmetti leggera urgenza simpatica da fonico di sala, con ritmo rapido e taglio netto su prima che inizi a fischiare."
+  },
+  "vu-clip-06": {
+    "ttsText": "Modalità incremento attivo. Un punto solo alla volta, a volume da studio di registrazione.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana impeccabile, zero accento inglese. Voce maschile giovane, brillante e radiofonica. Scandisci con stile elegante e rilassato Un punto solo alla volta e abbassa con gusto radiofonico su studio di registrazione."
+  },
+  "vu-clip-07": {
+    "ttsText": "Le paperelle sulla scrivania stanno vibrando per risonanza. Scendi di sei dècibel.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana impeccabile, zero accento inglese. Voce maschile giovane, brillante e radiofonica. Racconta con divertimento sincero la scena delle paperelle sulla scrivania e chiudi con un consiglio asciutto e simpatico su sei dècibel."
+  },
+  "vu-clip-08": {
+    "ttsText": "Segnale molto caldo. Un sorso d'acqua adesso vale più di dieci slàid.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana impeccabile, zero accento inglese. Voce maschile giovane, brillante e radiofonica. Parti energico su Segnale molto caldo e sorridi con complicità sagace mentre chiudi su più di dieci slàid."
+  },
+  "vu-clip-09": {
+    "ttsText": "Distorsione armonica in aumento. Riduci la pendenza della risposta e torna lineare.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana impeccabile, zero accento inglese. Voce maschile giovane, brillante e radiofonica. Mantieni un tono chiaro e spigliato da tecnico brillante, portando la frase a una chiusura pulita e ordinata su torna lineare."
+  },
+  "vu-clip-10": {
+    "ttsText": "Soglia superata. Ricorda, due segnali in controfase che urlano non convergono mai.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana impeccabile, zero accento inglese. Voce maschile giovane, brillante e radiofonica. Lancia un avviso netto su Soglia superata e poi recita la massima con ironia intelligente e tono fermo su non convergono mai."
+  },
+  "vu-clip-11": {
+    "ttsText": "Il bàffer emotivo è quasi pieno. Svuotalo con un'espirazione lunga sei secondi.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana impeccabile, zero accento inglese. Voce maschile giovane, brillante e radiofonica. Evidenzia quasi pieno con tono attento e amichevole, poi accompagna con morbidezza e ritmo disteso sei secondi."
+  },
+  "vu-clip-12": {
+    "ttsText": "Arancione acceso. Parla come se stessi registrando un pòdcast tecnico, calmo e definito.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana impeccabile, zero accento inglese. Voce maschile giovane, brillante e radiofonica. Dai luce su Arancione acceso e poi imposta proprio una voce vellutata e impeccabile da pòdcast su calmo e definito."
+  },
+  "vu-clip-13": {
+    "ttsText": "Stai andando in òverdràiv. Metti in pausa per tre secondi. Spesso l'altro si ferma da solo.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana impeccabile, zero accento inglese. Voce maschile giovane, brillante e radiofonica. Incalza con energia su òverdràiv, poi alleggerisci il tono con una dritta complice e sorniona su si ferma da solo."
+  },
+  "vu-clip-14": {
+    "ttsText": "Attenzione, il rapporto segnale pazienza sta scendendo. Ricalibra il tono prima del prossimo periodo.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana impeccabile, zero accento inglese. Voce maschile giovane, brillante e radiofonica. Sottolinea con ironia garbata segnale pazienza e guida la chiusura con passo sicuro e amichevole su Ricalibra il tono."
+  },
+  "vu-clip-15": {
+    "ttsText": "Ghèin troppo spinto. Un orsetto gommoso ora vale un filtro passa basso di quarto ordine.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana impeccabile, zero accento inglese. Voce maschile giovane, brillante e radiofonica. Apri deciso su Ghèin troppo spinto e divertiti a mettere insieme con naturalezza orsetto gommoso e filtro passa basso."
+  },
+  "vu-red-01": {
+    "ttsText": "Àrd lìmiter attivo. Pausa di cinque secondi. Inspira piano, espira lungo.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana impeccabile, zero accento inglese. Voce maschile giovane, brillante e radiofonica. Dai autorevolezza ferma ma gentile su Àrd lìmiter attivo e accompagna con cadenza calma e chiara Inspira piano, espira lungo."
+  },
+  "vu-red-02": {
+    "ttsText": "Picco massimo raggiunto. Protezione termica in corso, rallenta e lascia scendere il rumore.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana impeccabile, zero accento inglese. Voce maschile giovane, brillante e radiofonica. Comunica Picco massimo raggiunto con prontezza da sala controllo e fai scendere gradualmente l'energia su lascia scendere il rumore."
+  },
+  "vu-red-03": {
+    "ttsText": "Rosso pieno sul vu mìter. Rimanda la risposta di trenta secondi, ne guadagna tutta la rilìs.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana impeccabile, zero accento inglese. Voce maschile giovane, brillante e radiofonica. Segnala Rosso pieno con decisione brillante e poi consiglia con un mezzo sorriso complice di salvare tutta la rilìs."
+  },
+  "vu-red-04": {
+    "ttsText": "Òverdràiv vocale rilevato. Stòp di un minuto, un orsetto gommoso e si riparte con calma.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana impeccabile, zero accento inglese. Voce maschile giovane, brillante e radiofonica. Pronuncia Stòp di un minuto con tono fermo ma bonario, strizza l'occhio sull'orsetto gommoso e distendi il sorriso su con calma."
+  },
+  "vu-red-05": {
+    "ttsText": "Il sistema consiglia un ròlbek immediato del volume. Un respiro profondo adesso.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana impeccabile, zero accento inglese. Voce maschile giovane, brillante e radiofonica. Rendi vivace e spiritosa l'idea del ròlbek immediato e chiudi con tono caldo, fermo e rassicurante su Un respiro profondo adesso."
+  },
+  "vu-red-06": {
+    "ttsText": "Zero èdrum disponibile. Fai una pausa breve. Il problema resta lì, la voce no.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana impeccabile, zero accento inglese. Voce maschile giovane, brillante e radiofonica. Avvisa con chiarezza su Zero èdrum e chiudi con arguzia saggia e tono pacato su Il problema resta lì, la voce no."
+  },
+  "vu-red-07": {
+    "ttsText": "Lìmiter attivo. Un passo indietro, un respiro lungo. La soluzione migliore arriva sempre a freddo.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana impeccabile, zero accento inglese. Voce maschile giovane, brillante e radiofonica. Da un segnale deciso ma mai brusco in apertura e porta la frase a una riflessione lucida e calma su sempre a freddo."
+  },
+  "vu-red-08": {
+    "ttsText": "Segnale oltre lo zero digitale. Passa al tàb zèn per novanta secondi di raffreddamento.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana impeccabile, zero accento inglese. Voce maschile giovane, brillante e radiofonica. Annuncia zero digitale con piglio brillante da speaker e invita con tono invitante e sereno verso il tàb zèn."
+  },
+  "vu-red-09": {
+    "ttsText": "Clìpping pieno. Chiudi il microfono mentale per dieci secondi e lascia raffreddare lo stadio finale.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana impeccabile, zero accento inglese. Voce maschile giovane, brillante e radiofonica. Enfatizza Clìpping pieno con vivacità tecnica e guida poi con ritmo fluido e sorriso leggero la metafora dello stadio finale."
+  },
+  "vu-red-10": {
+    "ttsText": "Emergenza èdrum. Abbassa fisicamente le spalle, guarda lontano e dimezza il volume.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana impeccabile, zero accento inglese. Voce maschile giovane, brillante e radiofonica. Apri con tono sveglio da emergenza simpatica e scandisci i tre gesti pratici scendendo via via fino a dimezza il volume."
+  },
+  "vu-red-11": {
+    "ttsText": "Allarme rosso, stai entrando in saturazione dura. Rimanda il dettaglio a un secondo passaggio incrementale.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana impeccabile, zero accento inglese. Voce maschile giovane, brillante e radiofonica. Segnala Allarme rosso con precisione radiofonica e suggerisci con razionalità calma e positiva il secondo passaggio incrementale."
+  },
+  "vu-red-12": {
+    "ttsText": "Protezione automatica. Nessuna decisione critica andrebbe presa a zero dècibel fùl schèil.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana impeccabile, zero accento inglese. Voce maschile giovane, brillante e radiofonica. Dai un tono autorevole e brillante da consigliere fidato, chiudendo con enfasi netta e naturale su zero dècibel fùl schèil."
+  },
+  "vu-red-13": {
+    "ttsText": "Picco critico. Fai una pausa di due minuti. Torni più lucido e con il doppio dell'autorevolezza.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana impeccabile, zero accento inglese. Voce maschile giovane, brillante e radiofonica. Inizia fermo su Picco critico e poi incoraggia con energia positiva e convincente su il doppio dell'autorevolezza."
+  },
+  "vu-red-14": {
+    "ttsText": "Troppa energia nel segnale. Scaricala con tre respiri lenti prima di dire la prossima frase.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana impeccabile, zero accento inglese. Voce maschile giovane, brillante e radiofonica. Riconosci con empatia brillante Troppa energia e rallenta con dolcezza pratica su tre respiri lenti."
+  },
+  "vu-red-15": {
+    "ttsText": "Àrd lìmiter in azione. Spegni l'escalèscion per primo. È la mossa più intelligente della stanza.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana impeccabile, zero accento inglese. Voce maschile giovane, brillante e radiofonica. Attacca deciso su Àrd lìmiter in azione e chiudi con stima sincera e sorriso sicuro su la mossa più intelligente della stanza."
+  },
+  "zen-boot-open-1": {
+    "ttsText": "Sistema in avvio. Appoggia le spalle e segui il cerchio.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana naturale, zero accento straniero. Voce femminile dolce, calda, morbida e serena. Apri con un tono avvolgente e accogliente, lasciando cadere le tensioni in una chiusura distesa su segui il cerchio."
+  },
+  "zen-boot-open-2": {
+    "ttsText": "Buongiorno. Due minuti di inizializzazione pulita prima della prima còl.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana naturale, zero accento straniero. Voce femminile dolce, calda, morbida e serena. Regala un Buongiorno luminoso e gentile, mantenendo un ritmo continuo e rassicurante fino a prima della prima còl."
+  },
+  "zen-boot-open-3": {
+    "ttsText": "Bùt calmo avviato. Inspira con calma e lascia caricare la giornata.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana naturale, zero accento straniero. Voce femminile dolce, calda, morbida e serena. Pronuncia Bùt calmo con dolcezza naturale e accompagna l'invito a inspirare con una discesa morbida e fiduciosa."
+  },
+  "zen-boot-mid-1": {
+    "ttsText": "Un respiro alla volta. Oggi si procede in modo incrementale.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana naturale, zero accento straniero. Voce femminile dolce, calda, morbida e serena. Sussurra quasi con calore Un respiro alla volta e lascia scorrere la seconda frase con pace e naturalezza."
+  },
+  "zen-boot-mid-2": {
+    "ttsText": "Ritmo regolare, rumore di fondo basso. Zero fretta.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana naturale, zero accento straniero. Voce femminile dolce, calda, morbida e serena. Mantieni una cadenza uniforme e vellutata, chiudendo con una carezza vocale quieta e rassicurante su Zero fretta."
+  },
+  "zen-boot-mid-3": {
+    "ttsText": "Lascia spazio tra un pensiero e il prossimo. Stai costruendo margine.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana naturale, zero accento straniero. Voce femminile dolce, calda, morbida e serena. Evoca senso di ampiezza con tono arioso su Lascia spazio e appoggia con dolce sicurezza Stai costruendo margine."
+  },
+  "zen-boot-end-1": {
+    "ttsText": "Inizializzazione completata. Buon lavoro, Andrea.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana naturale, zero accento straniero. Voce femminile dolce, calda, morbida e serena. Annuncia la fine con soddisfazione quieta e chiudi con un sorriso tenero e personale rivolta ad Andrea."
+  },
+  "zen-boot-end-2": {
+    "ttsText": "Sistema pronto e calibrato. Èdrum al massimo.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana naturale, zero accento straniero. Voce femminile dolce, calda, morbida e serena. Trasmetti equilibrio e chiarezza serena in apertura, scendendo poi in un finale luminoso e fiducioso su Èdrum al massimo."
+  },
+  "zen-boot-end-3": {
+    "ttsText": "Avvio terminato con successo. Un passo alla volta.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana naturale, zero accento straniero. Voce femminile dolce, calda, morbida e serena. Mantieni un parlato legato e gentile, lasciando che Un passo alla volta suoni come un augurio caldo e leggero."
+  },
+  "zen-meet-open-1": {
+    "ttsText": "Ricarica il bàffer prima del mìting. Inspira con calma.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana naturale, zero accento straniero. Voce femminile dolce, calda, morbida e serena. Invita con dolcezza protettiva prima dell'incontro e rallenta appena su Inspira con calma senza spezzare le parole."
+  },
+  "zen-meet-open-2": {
+    "ttsText": "Due minuti di preriscaldamento silenzioso prima di entrare in sala.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana naturale, zero accento straniero. Voce femminile dolce, calda, morbida e serena. Avvolgi l'ascoltatore con una frase continua e morbida, dando particolare dolcezza alla parola silenzioso."
+  },
+  "zen-meet-open-3": {
+    "ttsText": "Prepara il margine dinamico. Segui il cerchio senza pensare alla riunione.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana naturale, zero accento straniero. Voce femminile dolce, calda, morbida e serena. Apri con calma ordinata e sciogli ogni peso nella seconda frase con tono rassicurante e disteso."
+  },
+  "zen-meet-mid-1": {
+    "ttsText": "Lascia spazio tra una frase e la risposta. Tutto l'èdrum è tuo.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana naturale, zero accento straniero. Voce femminile dolce, calda, morbida e serena. Parla con respiro ampio e calmo, donando senso di libertà e fiducia profonda su Tutto l'èdrum è tuo."
+  },
+  "zen-meet-mid-2": {
+    "ttsText": "Ascoltare prima di replicare riduce la latenza di tutto il tìm.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana naturale, zero accento straniero. Voce femminile dolce, calda, morbida e serena. Offri questo pensiero con saggezza serena e fluida, senza pause brusche, chiudendo con calore su tutto il tìm."
+  },
+  "zen-meet-mid-3": {
+    "ttsText": "Espira lungo. Anche una riunione intensa si gestisce a volume calmo.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana naturale, zero accento straniero. Voce femminile dolce, calda, morbida e serena. Allunga leggermente con naturalezza Espira lungo e scendi in un finale morbido e stabilizzante su a volume calmo."
+  },
+  "zen-meet-end-1": {
+    "ttsText": "Bàffer pronto. Puoi entrare in riunione.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana naturale, zero accento straniero. Voce femminile dolce, calda, morbida e serena. Dai una conferma dolce e centrata su Bàffer pronto e accompagna con serenità sicura Puoi entrare in riunione."
+  },
+  "zen-meet-end-2": {
+    "ttsText": "Carica completata. Voce stabile e mente lucida.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana naturale, zero accento straniero. Voce femminile dolce, calda, morbida e serena. Pronuncia con calma limpida e sorridente, valorizzando con naturalezza le parole stabile e lucida."
+  },
+  "zen-meet-end-3": {
+    "ttsText": "Pronto al sìnk. Un punto alla volta.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana naturale, zero accento straniero. Voce femminile dolce, calda, morbida e serena. Mantieni un tono leggero, pulito e continuo, chiudendo con quieta rassicurazione su Un punto alla volta."
+  },
+  "zen-cool-open-1": {
+    "ttsText": "Raffreddamento rapido attivo. Espira più a lungo di quanto inspiri.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana naturale, zero accento straniero. Voce femminile dolce, calda, morbida e serena. Rassicura subito con voce fresca e pacata in apertura e guida dolcemente l'espirazione lunga sul finale."
+  },
+  "zen-cool-open-2": {
+    "ttsText": "Novanta secondi solo per far scendere la temperatura. Segui il ritmo.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana naturale, zero accento straniero. Voce femminile dolce, calda, morbida e serena. Trasmetti sollievo immediato facendo scendere dolcemente l'intonazione verso Segui il ritmo."
+  },
+  "zen-cool-open-3": {
+    "ttsText": "Pausa tecnica avviata. Lascia cadere le spalle e svuota bene l'aria.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana naturale, zero accento straniero. Voce femminile dolce, calda, morbida e serena. Usa un tono premuroso e avvolgente, accompagnando con morbidezza il rilascio fisico su svuota bene l'aria."
+  },
+  "zen-cool-mid-1": {
+    "ttsText": "Senti scendere la pressione. Nessuna decisione serve in questo secondo.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana naturale, zero accento straniero. Voce femminile dolce, calda, morbida e serena. Rallenta in modo naturale e consolatorio, togliendo ogni urgenza con dolcezza su in questo secondo."
+  },
+  "zen-cool-mid-2": {
+    "ttsText": "Il picco è già passato. Ora il sistema sta tornando lineare.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana naturale, zero accento straniero. Voce femminile dolce, calda, morbida e serena. Porta sollievo con voce limpida e tranquilla su è già passato, poi distendi l'intonazione su tornando lineare."
+  },
+  "zen-cool-mid-3": {
+    "ttsText": "Un'altra espirazione lenta. Stai recuperando il controllo della dinamica.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana naturale, zero accento straniero. Voce femminile dolce, calda, morbida e serena. Sostieni con dolcezza materna Un'altra espirazione lenta e chiudi con calma fiduciosa e continua."
+  },
+  "zen-cool-end-1": {
+    "ttsText": "Temperatura tornata nominale. Quando vuoi, riparti con calma.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana naturale, zero accento straniero. Voce femminile dolce, calda, morbida e serena. Restituisci senso di ordine e freschezza, lasciando ampia libertà e dolcezza nell'invito Quando vuoi, riparti con calma."
+  },
+  "zen-cool-end-2": {
+    "ttsText": "Raffreddamento completato. Adesso sei di nuovo in zona verde.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana naturale, zero accento straniero. Voce femminile dolce, calda, morbida e serena. Annuncia il ritorno all'equilibrio con un sorriso lieve e rassicurante su di nuovo in zona verde."
+  },
+  "zen-cool-end-3": {
+    "ttsText": "Ciclo concluso. Più leggero e più lucido di novanta secondi fa.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana naturale, zero accento straniero. Voce femminile dolce, calda, morbida e serena. Chiudi con una nota leggera e luminosa, sottolineando con calore gentile più leggero e più lucido."
+  },
+  "zen-inc-open-1": {
+    "ttsText": "Nessun bìg bèng. Solo un piccolo respiro migliore del precedente.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana naturale, zero accento straniero. Voce femminile dolce, calda, morbida e serena. Pronuncia Nessun bìg bèng con tenerezza sorridente e scivola fluida e quieta fino alla fine della frase."
+  },
+  "zen-inc-open-2": {
+    "ttsText": "Tre minuti di calma incrementale. Nessuna forzatura, solo continuità.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana naturale, zero accento straniero. Voce femminile dolce, calda, morbida e serena. Avvolgi l'ascolto con flusso continuo e vellutato, ammorbidendo la voce su solo continuità."
+  },
+  "zen-inc-open-3": {
+    "ttsText": "Inizia dal punto in cui sei. Un ciclo respiratorio alla volta.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana naturale, zero accento straniero. Voce femminile dolce, calda, morbida e serena. Trasmetti accettazione piena e calore sereno fin dalle prime parole, con discesa riposante sul finale."
+  },
+  "zen-inc-mid-1": {
+    "ttsText": "Rilassa la mandibola e lascia andare le tensioni accumulate.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana naturale, zero accento straniero. Voce femminile dolce, calda, morbida e serena. Parla come una carezza lenta e continua, lasciando scivolare via il peso su lascia andare."
+  },
+  "zen-inc-mid-2": {
+    "ttsText": "Piccoli aggiustamenti costanti funzionano meglio di qualunque scossone.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana naturale, zero accento straniero. Voce femminile dolce, calda, morbida e serena. Dai un tono saggio, pacato e fluido, senza spezzare la frase, appoggiando con delicatezza il finale."
+  },
+  "zen-inc-mid-3": {
+    "ttsText": "Ritmo costante, rumore di fondo basso. Continua così.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana naturale, zero accento straniero. Voce femminile dolce, calda, morbida e serena. Mantieni un respiro lungo e uniforme e chiudi con un incoraggiamento affettuoso e lieve su Continua così."
+  },
+  "zen-inc-end-1": {
+    "ttsText": "Ottimo ciclo. Un piccolo passo verso la calma è già un risultato.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana naturale, zero accento straniero. Voce femminile dolce, calda, morbida e serena. Apprezza con calore sincero Ottimo ciclo e lascia sbocciare una quiete fiduciosa su è già un risultato."
+  },
+  "zen-inc-end-2": {
+    "ttsText": "Rilascio pulito completato. Porta questa leggerezza nel resto della giornata.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana naturale, zero accento straniero. Voce femminile dolce, calda, morbida e serena. Pronuncia con grazia fluida e sorridente, illuminando con dolcezza nel resto della giornata."
+  },
+  "zen-inc-end-3": {
+    "ttsText": "Tre minuti ben investiti. Versione più stabile caricata.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana naturale, zero accento straniero. Voce femminile dolce, calda, morbida e serena. Chiudi con tono appagato, dolce e leggermente giocoso sulla metafora serena della versione più stabile."
+  },
+  "zen-sw-open-1": {
+    "ttsText": "Stacca gli occhi dal mònitor per qualche minuto e segui solo il ritmo.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana naturale, zero accento straniero. Voce femminile dolce, calda, morbida e serena. Invita a riposare lo sguardo con voce calda e continua, addolcendo ancora di più il finale su solo il ritmo."
+  },
+  "zen-sw-open-2": {
+    "ttsText": "Pausa tra due blocchi di lavoro. Qui non ci sono notifiche né scadenze.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana naturale, zero accento straniero. Voce femminile dolce, calda, morbida e serena. Crea subito uno spazio sicuro e protetto, lasciando cadere ogni pressione su non ci sono notifiche né scadenze."
+  },
+  "zen-sw-open-3": {
+    "ttsText": "Siediti comodo, rilassa le mani e lascia che il respiro rallenti da solo.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana naturale, zero accento straniero. Voce femminile dolce, calda, morbida e serena. Accompagna i piccoli gesti di comodità con ritmo morbido e continuo, sfumando dolcemente su rallenti da solo."
+  },
+  "zen-sw-mid-1": {
+    "ttsText": "Chiudi mentalmente la còl precedente. Qui c'è solo spazio libero.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana naturale, zero accento straniero. Voce femminile dolce, calda, morbida e serena. Aiuta a voltare pagina con gentilezza, aprendo un orizzonte quieto e disteso su solo spazio libero."
+  },
+  "zen-sw-mid-2": {
+    "ttsText": "Inspira lento, espira ancora più lento. Energia pulita.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana naturale, zero accento straniero. Voce femminile dolce, calda, morbida e serena. Segui con la voce stessa il movimento calmo del respiro, chiudendo con freschezza quieta su Energia pulita."
+  },
+  "zen-sw-mid-3": {
+    "ttsText": "Svuota la chèsc del mattino. Tutto il resto può aspettare due minuti.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana naturale, zero accento straniero. Voce femminile dolce, calda, morbida e serena. Pronuncia Svuota la chèsc con leggerezza sorridente e rassicura con tono caldo su può aspettare due minuti."
+  },
+  "zen-sw-end-1": {
+    "ttsText": "Risèt completato. Sei pronto per il prossimo blocco di lavoro.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana naturale, zero accento straniero. Voce femminile dolce, calda, morbida e serena. Apri con chiarezza dolce su Risèt completato e infondi energia calma e centrata nella chiusura."
+  },
+  "zen-sw-end-2": {
+    "ttsText": "Stacco concluso. Riprendi con il tuo ritmo naturale.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana naturale, zero accento straniero. Voce femminile dolce, calda, morbida e serena. Saluta lo stacco con dolcezza equilibrata, scendendo in un finale armonioso e fluido su ritmo naturale."
+  },
+  "zen-sw-end-3": {
+    "ttsText": "Sistema rigenerato. Buon proseguimento da casa.",
+    "ttsInstruct": "Madrelingua italiano puro con dizione italiana naturale, zero accento straniero. Voce femminile dolce, calda, morbida e serena. Trasmetti calore domestico e serenità piena, chiudendo con un augurio affettuoso su Buon proseguimento da casa."
+  }
+}

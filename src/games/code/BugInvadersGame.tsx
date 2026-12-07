@@ -7,7 +7,7 @@ import { ChiptuneSynth } from '../../utils/chiptune';
 type BugKind = 'NullPtr' | 'RaceCond' | 'MemLeak' | 'Heisenbug';
 type WeaponKind = 'SINGLE' | 'DOUBLE' | 'TRIPLE' | 'BEAM';
 type PowerUpKind = 'DOUBLE' | 'TRIPLE' | 'BEAM' | 'SHIELD';
-type GamePhase = 'playing' | 'won' | 'lost';
+type GamePhase = 'ready' | 'playing' | 'won' | 'lost';
 
 interface StarPoint {
   x: number;
@@ -84,13 +84,14 @@ const CANVAS_W = 380;
 const CANVAS_H = 312;
 const DPR = 2;
 const PLAYER_Y = CANVAS_H - 28;
-const PLAYER_W = 36;
+const PLAYER_W = 38;
+const INVULN_DURATION = 1.6;
 
 const BUG_COLORS: Record<BugKind, string> = {
-  NullPtr: '#22d3ee',
-  RaceCond: '#facc15',
-  MemLeak: '#c084fc',
-  Heisenbug: '#4ade80',
+  NullPtr: '#00E6FF',
+  RaceCond: '#D4AF37',
+  MemLeak: '#A855F7',
+  Heisenbug: '#10B981',
 };
 
 const POWERUP_META: Record<
@@ -100,29 +101,29 @@ const POWERUP_META: Record<
   DOUBLE: {
     badge: '⚡ DOUBLE PATCH',
     short: '⚡2x PATCH',
-    color: '#38bdf8',
-    bg: 'rgba(56, 189, 248, 0.22)',
+    color: '#00E6FF',
+    bg: 'rgba(0, 230, 255, 0.22)',
     banner: '⚡ DOUBLE PATCH · Doppio laser parallelo!',
   },
   TRIPLE: {
     badge: '🔱 TRIPLE REFACTOR',
     short: '🔱3x FAN',
-    color: '#facc15',
-    bg: 'rgba(250, 204, 21, 0.22)',
+    color: '#D4AF37',
+    bg: 'rgba(212, 175, 55, 0.24)',
     banner: '🔱 TRIPLE REFACTOR · Ventaglio 3 colpi!',
   },
   BEAM: {
     badge: '🚀 INCREMENTAL BEAM',
     short: '🚀 BEAM',
-    color: '#f472b6',
+    color: '#F472B6',
     bg: 'rgba(244, 114, 182, 0.22)',
     banner: '🚀 INCREMENTAL BEAM · Raggio perforante!',
   },
   SHIELD: {
     badge: '🛡️ UNIT TEST SHIELD',
     short: '🛡️ SHIELD',
-    color: '#4ade80',
-    bg: 'rgba(74, 222, 128, 0.22)',
+    color: '#10B981',
+    bg: 'rgba(16, 185, 129, 0.22)',
     banner: '🛡️ UNIT TEST SHIELD · Scudo attivo (2 colpi)!',
   },
 };
@@ -156,20 +157,21 @@ function createLevelEnemies(level: number): BugEnemy[] {
   let id = 1;
 
   const pushGrid = (rows: BugKind[], cols: number, startY: number, rowGap: number) => {
-    const span = CANVAS_W - 76;
+    const span = CANVAS_W - 88;
     const stepX = cols > 1 ? span / (cols - 1) : 0;
     for (let r = 0; r < rows.length; r += 1) {
       const kind = rows[r];
       const hp = kind === 'MemLeak' ? 2 : kind === 'Heisenbug' && level >= 4 ? 2 : 1;
       for (let c = 0; c < cols; c += 1) {
-        const x = 38 + c * stepX;
+        const x = 44 + c * stepX;
+        const y = Math.min(118, Math.max(34, startY + r * rowGap));
         list.push({
           id: id++,
           kind,
           x,
           baseX: x,
-          y: startY + r * rowGap,
-          w: 36,
+          y,
+          w: 34,
           h: 22,
           hp,
           maxHp: hp,
@@ -183,14 +185,13 @@ function createLevelEnemies(level: number): BugEnemy[] {
   };
 
   if (level === 1) {
-    pushGrid(['RaceCond', 'NullPtr', 'NullPtr'], 6, 40, 34);
+    pushGrid(['RaceCond', 'NullPtr', 'NullPtr'], 6, 36, 30);
   } else if (level === 2) {
-    pushGrid(['MemLeak', 'Heisenbug', 'RaceCond', 'NullPtr'], 6, 36, 33);
+    pushGrid(['MemLeak', 'Heisenbug', 'RaceCond', 'NullPtr'], 6, 34, 27);
   } else if (level === 4) {
-    pushGrid(['Heisenbug', 'MemLeak', 'RaceCond', 'NullPtr'], 7, 36, 32);
+    pushGrid(['Heisenbug', 'MemLeak', 'RaceCond', 'NullPtr'], 7, 34, 27);
   } else if (level === 5) {
-    // Escort drones alongside final boss
-    pushGrid(['RaceCond'], 4, 108, 30);
+    pushGrid(['RaceCond'], 4, 106, 28);
   }
 
   return list;
@@ -209,7 +210,7 @@ function spawnExplosion(
   count: number,
   speedScale = 1,
 ): void {
-  const palette = [color, '#ffffff', '#fbbf24', '#38bdf8'];
+  const palette = [color, '#E2E8F0', '#D4AF37', '#00E6FF'];
   for (let i = 0; i < count; i += 1) {
     const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.5;
     const spd = (35 + Math.random() * 115) * speedScale;
@@ -227,6 +228,7 @@ function spawnExplosion(
   }
 }
 
+/** Renders 3D faceted crystalline bug constructs with specular edge reflections. */
 function drawBugSprite(
   ctx: CanvasRenderingContext2D,
   e: BugEnemy,
@@ -238,67 +240,105 @@ function drawBugSprite(
 
   let alpha = 1;
   if (e.kind === 'Heisenbug') {
-    alpha = 0.24 + 0.76 * (0.5 + 0.5 * Math.sin(time * 7.5 + e.phase));
+    alpha = 0.32 + 0.68 * (0.5 + 0.5 * Math.sin(time * 7.5 + e.phase));
   }
   ctx.globalAlpha = alpha;
 
-  const primary = e.hitFlash > 0 ? '#ffffff' : e.color;
+  const primary = e.hitFlash > 0 ? '#FFFFFF' : e.color;
   ctx.shadowColor = primary;
-  ctx.shadowBlur = e.hitFlash > 0 ? 14 : 8;
+  ctx.shadowBlur = e.hitFlash > 0 ? 14 : 9;
 
   if (e.kind === 'NullPtr') {
-    // Cyan/red pointer-crab bug
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+    // Faceted Cyan Optical Crystal Bug
+    const grad = ctx.createLinearGradient(-15, -10, 15, 10);
+    grad.addColorStop(0, '#1B4D66');
+    grad.addColorStop(0.5, '#0F2A3F');
+    grad.addColorStop(1, '#081523');
+    ctx.fillStyle = grad;
     ctx.strokeStyle = primary;
-    ctx.lineWidth = 1.6;
+    ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.moveTo(-13, -6);
-    ctx.lineTo(13, -6);
-    ctx.lineTo(16, 2);
-    ctx.lineTo(9, 9);
-    ctx.lineTo(-9, 9);
-    ctx.lineTo(-16, 2);
+    ctx.moveTo(0, -11);
+    ctx.lineTo(14, -5);
+    ctx.lineTo(16, 4);
+    ctx.lineTo(7, 10);
+    ctx.lineTo(-7, 10);
+    ctx.lineTo(-16, 4);
+    ctx.lineTo(-14, -5);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
 
-    // Red null core & claws
-    ctx.fillStyle = e.hitFlash > 0 ? '#ffffff' : '#ef4444';
-    ctx.fillRect(-5, -3, 10, 6);
-    ctx.fillStyle = primary;
-    ctx.fillRect(-15, -9, 3, 4);
-    ctx.fillRect(12, -9, 3, 4);
-    ctx.fillRect(-10, 9, 3, 3);
-    ctx.fillRect(7, 9, 3, 3);
-  } else if (e.kind === 'RaceCond') {
-    // Fast yellow lightning-bolt interceptor
-    const tilt = Math.sin(time * 14 + e.phase) * 0.14;
-    ctx.rotate(tilt);
-    ctx.fillStyle = 'rgba(30, 27, 15, 0.92)';
-    ctx.strokeStyle = primary;
-    ctx.lineWidth = 1.6;
+    // Inner 3D facet lines + crimson core
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = 'rgba(0, 230, 255, 0.22)';
     ctx.beginPath();
-    ctx.moveTo(0, -10);
+    ctx.moveTo(0, -11);
+    ctx.lineTo(14, -5);
+    ctx.lineTo(0, 1);
+    ctx.lineTo(-14, -5);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = e.hitFlash > 0 ? '#FFFFFF' : '#F43F5E';
+    ctx.beginPath();
+    ctx.arc(0, 0, 3.6, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Specular edge glint
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.6)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(-12, -4);
+    ctx.lineTo(0, -9.5);
+    ctx.lineTo(9, -5.5);
+    ctx.stroke();
+  } else if (e.kind === 'RaceCond') {
+    // Faceted Champagne-Gold Diamond Interceptor
+    const tilt = Math.sin(time * 12 + e.phase) * 0.12;
+    ctx.rotate(tilt);
+    const grad = ctx.createLinearGradient(-15, -10, 15, 10);
+    grad.addColorStop(0, '#F6E29C');
+    grad.addColorStop(0.45, '#D4AF37');
+    grad.addColorStop(1, '#6D5210');
+    ctx.fillStyle = e.hitFlash > 0 ? '#FFFFFF' : grad;
+    ctx.strokeStyle = '#FFF2B8';
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.moveTo(0, -11);
     ctx.lineTo(16, 0);
-    ctx.lineTo(7, 9);
-    ctx.lineTo(0, 4);
-    ctx.lineTo(-7, 9);
+    ctx.lineTo(7, 10);
+    ctx.lineTo(0, 5);
+    ctx.lineTo(-7, 10);
     ctx.lineTo(-16, 0);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
 
-    // Twin flickering eyes
-    ctx.fillStyle = '#fef08a';
-    ctx.fillRect(-6, -3, 4, 3);
-    ctx.fillRect(2, -3, 4, 3);
+    // Dark titanium facet shadow
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = 'rgba(11, 18, 32, 0.55)';
+    ctx.beginPath();
+    ctx.moveTo(0, -11);
+    ctx.lineTo(16, 0);
+    ctx.lineTo(0, 5);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#00E6FF';
+    ctx.fillRect(-5, -2, 3.5, 2.8);
+    ctx.fillRect(1.5, -2, 3.5, 2.8);
   } else if (e.kind === 'MemLeak') {
-    // Bloated purple hex-core bug that expands
-    const pulse = 1 + 0.06 * Math.sin(time * 5 + e.phase);
+    // Amethyst Crystalline Octagon Construct
+    const pulse = 1 + 0.05 * Math.sin(time * 5 + e.phase);
     ctx.scale(pulse, pulse);
-    ctx.fillStyle = 'rgba(36, 16, 56, 0.92)';
+    const grad = ctx.createRadialGradient(-4, -4, 2, 0, 0, 16);
+    grad.addColorStop(0, '#C084FC');
+    grad.addColorStop(0.55, '#581C87');
+    grad.addColorStop(1, '#1E1035');
+    ctx.fillStyle = e.hitFlash > 0 ? '#FFFFFF' : grad;
     ctx.strokeStyle = primary;
-    ctx.lineWidth = e.hp > 1 ? 2.2 : 1.5;
+    ctx.lineWidth = e.hp > 1 ? 2.1 : 1.4;
     ctx.beginPath();
     for (let i = 0; i < 8; i += 1) {
       const a = (i * Math.PI) / 4;
@@ -311,24 +351,39 @@ function drawBugSprite(
     ctx.fill();
     ctx.stroke();
 
-    // Inner leak core + HP pips
-    ctx.fillStyle = e.hp > 1 ? '#e879f9' : '#f43f5e';
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.48)';
+    ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.arc(0, 0, e.hp > 1 ? 5 : 3.2, 0, Math.PI * 2);
+    ctx.moveTo(-10, -5);
+    ctx.lineTo(0, -9);
+    ctx.lineTo(10, -5);
+    ctx.stroke();
+
+    ctx.fillStyle = e.hp > 1 ? '#F0ABFC' : '#F43F5E';
+    ctx.beginPath();
+    ctx.arc(0, 0, e.hp > 1 ? 4.8 : 3.2, 0, Math.PI * 2);
     ctx.fill();
   } else {
-    // Heisenbug: quantum ghostly saucer
-    ctx.fillStyle = 'rgba(10, 34, 24, 0.88)';
+    // Heisenbug: Emerald Quantum Prism Construct
+    const grad = ctx.createLinearGradient(-15, -9, 15, 9);
+    grad.addColorStop(0, 'rgba(16, 185, 129, 0.75)');
+    grad.addColorStop(0.5, 'rgba(11, 44, 34, 0.92)');
+    grad.addColorStop(1, 'rgba(0, 230, 255, 0.45)');
+    ctx.fillStyle = e.hitFlash > 0 ? '#FFFFFF' : grad;
     ctx.strokeStyle = primary;
     ctx.lineWidth = 1.6;
-    ctx.setLineDash([4, 2]);
     ctx.beginPath();
-    ctx.ellipse(0, 0, 15, 8.5, 0, 0, Math.PI * 2);
+    ctx.moveTo(0, -10);
+    ctx.lineTo(15, 0);
+    ctx.lineTo(0, 10);
+    ctx.lineTo(-15, 0);
+    ctx.closePath();
     ctx.fill();
     ctx.stroke();
-    ctx.setLineDash([]);
 
-    ctx.fillStyle = '#bbf7d0';
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#D1FAE5';
     ctx.font = '800 9px JetBrains Mono, monospace';
     ctx.textAlign = 'center';
     ctx.fillText('ψ?', 0, 3);
@@ -337,7 +392,7 @@ function drawBugSprite(
   ctx.shadowBlur = 0;
   ctx.globalAlpha = 1;
   ctx.font = '700 6.8px JetBrains Mono, monospace';
-  ctx.fillStyle = 'rgba(226, 232, 240, 0.82)';
+  ctx.fillStyle = 'rgba(226, 232, 240, 0.85)';
   ctx.textAlign = 'center';
   ctx.fillText(e.kind, 0, 17);
   ctx.restore();
@@ -346,6 +401,7 @@ function drawBugSprite(
 export function BugInvadersGame() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const synthRef = useRef<ChiptuneSynth | null>(null);
+  const lastTsRef = useRef<number>(performance.now());
   const joypadRef = useRef<JoypadState>({
     up: false,
     down: false,
@@ -371,7 +427,7 @@ export function BugInvadersGame() {
     score: 0,
     hp: 3,
     shieldHits: 0,
-    phase: 'playing' as GamePhase,
+    phase: 'ready' as GamePhase,
     playerX: CANVAS_W / 2,
     invulnTimer: 0,
     shieldFlash: 0,
@@ -379,7 +435,7 @@ export function BugInvadersGame() {
     weapon: 'SINGLE' as WeaponKind,
     weaponTimer: 0,
     enemyDir: 1,
-    enemyFireTimer: 1.0,
+    enemyFireTimer: 1.25,
     time: 0,
     stars: createStars(),
     enemies: createLevelEnemies(1),
@@ -402,7 +458,7 @@ export function BugInvadersGame() {
     powerUps: [] as PowerUpCapsule[],
     particles: [] as Particle[],
     bannerText: LEVEL_TITLES[1],
-    bannerTimer: 2.3,
+    bannerTimer: 0,
   });
 
   const [hud, setHud] = useState({
@@ -410,7 +466,7 @@ export function BugInvadersGame() {
     score: 0,
     hp: 3,
     shieldHits: 0,
-    phase: 'playing' as GamePhase,
+    phase: 'ready' as GamePhase,
     weapon: 'SINGLE' as WeaponKind,
     weaponTimer: 0,
     bossHp: 0,
@@ -427,13 +483,29 @@ export function BugInvadersGame() {
     };
   }, []);
 
+  const syncHudNow = useCallback(() => {
+    const s = simRef.current;
+    setHud({
+      level: s.level,
+      score: s.score,
+      hp: s.hp,
+      shieldHits: s.shieldHits,
+      phase: s.phase,
+      weapon: s.weaponTimer > 0 ? s.weapon : 'SINGLE',
+      weaponTimer: s.weaponTimer,
+      bossHp: s.boss.active ? s.boss.hp : 0,
+      bossMaxHp: s.boss.maxHp,
+    });
+  }, []);
+
   const resetGame = useCallback(() => {
     const s = simRef.current;
+    lastTsRef.current = performance.now();
     s.level = 1;
     s.score = 0;
     s.hp = 3;
     s.shieldHits = 0;
-    s.phase = 'playing';
+    s.phase = 'ready';
     s.playerX = CANVAS_W / 2;
     s.invulnTimer = 0;
     s.shieldFlash = 0;
@@ -441,7 +513,7 @@ export function BugInvadersGame() {
     s.weapon = 'SINGLE';
     s.weaponTimer = 0;
     s.enemyDir = 1;
-    s.enemyFireTimer = 1.0;
+    s.enemyFireTimer = 1.25;
     s.enemies = createLevelEnemies(1);
     s.boss = {
       active: false,
@@ -462,11 +534,24 @@ export function BugInvadersGame() {
     s.powerUps = [];
     s.particles = [];
     s.bannerText = LEVEL_TITLES[1];
-    s.bannerTimer = 2.3;
-  }, []);
+    s.bannerTimer = 0;
+    syncHudNow();
+  }, [syncHudNow]);
 
   const firePatch = useCallback(() => {
     const s = simRef.current;
+    if (s.phase === 'won' || s.phase === 'lost') {
+      resetGame();
+      return;
+    }
+    if (s.phase === 'ready') {
+      lastTsRef.current = performance.now();
+      s.phase = 'playing';
+      s.invulnTimer = 0.65;
+      s.bannerText = LEVEL_TITLES[s.level];
+      s.bannerTimer = 2.0;
+      syncHudNow();
+    }
     if (s.phase !== 'playing' || s.fireCooldown > 0) return;
 
     const weapon = s.weaponTimer > 0 ? s.weapon : 'SINGLE';
@@ -481,7 +566,7 @@ export function BugInvadersGame() {
           fromEnemy: false,
           piercing: false,
           hitIds: new Set<number>(),
-          color: '#38bdf8',
+          color: '#00E6FF',
         },
         {
           x: s.playerX + 10,
@@ -491,7 +576,7 @@ export function BugInvadersGame() {
           fromEnemy: false,
           piercing: false,
           hitIds: new Set<number>(),
-          color: '#38bdf8',
+          color: '#00E6FF',
         },
       );
     } else if (weapon === 'TRIPLE') {
@@ -505,7 +590,7 @@ export function BugInvadersGame() {
           fromEnemy: false,
           piercing: false,
           hitIds: new Set<number>(),
-          color: '#facc15',
+          color: '#D4AF37',
         },
         {
           x: s.playerX,
@@ -515,7 +600,7 @@ export function BugInvadersGame() {
           fromEnemy: false,
           piercing: false,
           hitIds: new Set<number>(),
-          color: '#fef08a',
+          color: '#F6E29C',
         },
         {
           x: s.playerX + 8,
@@ -525,7 +610,7 @@ export function BugInvadersGame() {
           fromEnemy: false,
           piercing: false,
           hitIds: new Set<number>(),
-          color: '#facc15',
+          color: '#D4AF37',
         },
       );
     } else if (weapon === 'BEAM') {
@@ -538,7 +623,7 @@ export function BugInvadersGame() {
         fromEnemy: false,
         piercing: true,
         hitIds: new Set<number>(),
-        color: '#f472b6',
+        color: '#F472B6',
       });
     } else {
       s.fireCooldown = 0.19;
@@ -550,14 +635,14 @@ export function BugInvadersGame() {
         fromEnemy: false,
         piercing: false,
         hitIds: new Set<number>(),
-        color: '#fbbf24',
+        color: '#D4AF37',
       });
     }
 
     if (sfxOnRef.current) {
       synthRef.current?.playShoot();
     }
-  }, []);
+  }, [resetGame, syncHudNow]);
 
   const toggleMusic = useCallback(() => {
     const synth = synthRef.current;
@@ -584,12 +669,12 @@ export function BugInvadersGame() {
 
   useEffect(() => {
     let rafId = 0;
-    let lastTs = performance.now();
+    lastTsRef.current = performance.now();
     let hudAccum = 0;
 
     const tick = (now: number) => {
-      const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
-      lastTs = now;
+      const dt = Math.min(0.035, Math.max(0.001, (now - lastTsRef.current) / 1000));
+      lastTsRef.current = now;
 
       const s = simRef.current;
       const joy = joypadRef.current;
@@ -615,7 +700,6 @@ export function BugInvadersGame() {
         }
       }
 
-      // Update particles
       const aliveParticles: Particle[] = [];
       for (const pt of s.particles) {
         pt.life -= dt;
@@ -629,73 +713,109 @@ export function BugInvadersGame() {
       }
       s.particles = aliveParticles;
 
-      if (s.phase === 'playing') {
-        s.playerX = Math.max(
-          24,
-          Math.min(CANVAS_W - 24, s.playerX + joy.x * 230 * dt),
-        );
+      // In 'ready' state: player can position horizontally, but NO enemies move or descend until PATCH/tap!
+      if (s.phase === 'ready') {
+        s.playerX = Math.max(24, Math.min(CANVAS_W - 24, s.playerX + joy.x * 230 * dt));
+      } else if (s.phase === 'playing') {
+        s.playerX = Math.max(24, Math.min(CANVAS_W - 24, s.playerX + joy.x * 230 * dt));
 
         if ((joy.actionA || autoFireRef.current) && s.fireCooldown <= 0) {
           firePatch();
         }
 
-        // Update regular enemies
+        // Update regular enemies (check bounce safely on baseX so RaceCond oscillation cannot double-trigger)
         if (s.enemies.length > 0) {
-          const speed = 30 + s.level * 9 + Math.max(0, 20 - s.enemies.length) * 1.9;
-          let hitEdge = false;
+          const speed = 28 + s.level * 8 + Math.max(0, 20 - s.enemies.length) * 1.6;
+          let hitEdgeRight = false;
+          let hitEdgeLeft = false;
+
           for (const e of s.enemies) {
             if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt);
             e.baseX += s.enemyDir * speed * dt;
 
             if (e.kind === 'RaceCond') {
-              // Fast horizontal zig-zag oscillation
-              e.x = e.baseX + Math.sin(s.time * 6.4 + e.phase) * 18;
+              e.x = e.baseX + Math.sin(s.time * 5.8 + e.phase) * 14;
             } else {
               e.x = e.baseX;
             }
 
             if (e.kind === 'MemLeak') {
-              // Expands slowly if not hit!
-              e.scale = Math.min(1.52, e.scale + dt * 0.048);
+              e.scale = Math.min(1.42, e.scale + dt * 0.042);
             }
 
-            const halfW = (e.w * e.scale) / 2;
-            if (e.x + halfW > CANVAS_W - 8 || e.x - halfW < 8) {
-              hitEdge = true;
+            const oscMargin = e.kind === 'RaceCond' ? 14 : 0;
+            const halfW = (e.w * e.scale) / 2 + oscMargin;
+            if (s.enemyDir > 0 && e.baseX + halfW >= CANVAS_W - 10) {
+              hitEdgeRight = true;
+            } else if (s.enemyDir < 0 && e.baseX - halfW <= 10) {
+              hitEdgeLeft = true;
             }
           }
 
-          if (hitEdge) {
-            s.enemyDir *= -1;
+          if (hitEdgeRight || hitEdgeLeft) {
+            s.enemyDir = hitEdgeRight ? -1 : 1;
+            const nudgeX = hitEdgeRight ? -3 : 3;
+            let reachedBottom = false;
+
             for (const e of s.enemies) {
-              e.y += s.boss.active ? 4 : 11;
-              e.baseX = Math.max(26, Math.min(CANVAS_W - 26, e.baseX));
-              if (e.y + (e.h * e.scale) / 2 >= PLAYER_Y - 14) {
+              e.baseX += nudgeX;
+              e.x = e.kind === 'RaceCond' ? e.baseX + Math.sin(s.time * 5.8 + e.phase) * 14 : e.baseX;
+              e.y += s.boss.active ? 4 : 9;
+              if (e.y + (e.h * e.scale) / 2 >= PLAYER_Y - 16) {
+                reachedBottom = true;
+              }
+            }
+
+            if (reachedBottom) {
+              // Deduct 1 life / shield with 1.6s invulnerability and push wave back up
+              if (s.invulnTimer <= 0) {
+                if (s.shieldHits > 0) {
+                  s.shieldHits -= 1;
+                  s.shieldFlash = 0.55;
+                } else {
+                  s.hp -= 1;
+                }
+                s.invulnTimer = INVULN_DURATION;
+                spawnExplosion(s.particles, s.playerX, PLAYER_Y, '#F43F5E', 16, 1.0);
+                if (sfxOnRef.current) {
+                  if (s.hp <= 0) synthRef.current?.playFail();
+                  else synthRef.current?.playHit();
+                }
+              }
+
+              if (s.hp <= 0) {
                 s.hp = 0;
                 s.phase = 'lost';
-                if (sfxOnRef.current) synthRef.current?.playFail();
+              } else {
+                const maxEnemyY = s.enemies.reduce((mx, en) => Math.max(mx, en.y), 0);
+                const pushUp = Math.max(68, maxEnemyY - 120);
+                for (const en of s.enemies) {
+                  en.y = Math.max(36, en.y - pushUp);
+                }
+                s.bannerText = 'ONDATA RESPINTA! -1 SCUDO';
+                s.bannerTimer = 1.6;
               }
             }
           }
 
           // Enemy regression shots
           s.enemyFireTimer -= dt;
-          if (s.enemyFireTimer <= 0 && s.enemies.length > 0) {
-            s.enemyFireTimer = Math.max(0.45, 1.25 - s.level * 0.16);
+          if (s.enemyFireTimer <= 0 && s.enemies.length > 0 && s.phase === 'playing') {
+            s.enemyFireTimer = Math.max(0.55, 1.35 - s.level * 0.15);
             const shooter = s.enemies[Math.floor(Math.random() * s.enemies.length)];
             const aimVx =
               shooter.kind === 'RaceCond'
-                ? Math.max(-75, Math.min(75, (s.playerX - shooter.x) * 0.45))
+                ? Math.max(-70, Math.min(70, (s.playerX - shooter.x) * 0.42))
                 : 0;
             s.bolts.push({
               x: shooter.x,
               y: shooter.y + 12,
               vx: aimVx,
-              vy: 150 + s.level * 18,
+              vy: 145 + s.level * 16,
               fromEnemy: true,
               piercing: false,
               hitIds: new Set<number>(),
-              color: shooter.kind === 'Heisenbug' ? '#4ade80' : '#ef4444',
+              color: shooter.kind === 'Heisenbug' ? '#10B981' : '#F43F5E',
             });
           }
         }
@@ -713,7 +833,6 @@ export function BugInvadersGame() {
             b.vx = Math.abs(b.vx);
           }
 
-          // Periodic powerup drops during boss fights
           b.dropTimer -= dt;
           if (b.dropTimer <= 0) {
             b.dropTimer = 6.2;
@@ -733,7 +852,6 @@ export function BugInvadersGame() {
             const by = b.y + b.h / 2;
 
             if (b.salvoCount % 2 === 0) {
-              // Spread salvo "Deploy Venerdì 18"
               const angles = isOmega ? [-95, -45, 0, 45, 95] : [-65, 0, 65];
               for (const vx of angles) {
                 s.bolts.push({
@@ -745,11 +863,10 @@ export function BugInvadersGame() {
                   piercing: false,
                   hitIds: new Set<number>(),
                   label: vx === 0 ? 'Deploy Ven 18' : undefined,
-                  color: '#fb7185',
+                  color: '#FB7185',
                 });
               }
             } else {
-              // Aimed twin burst
               const dx = s.playerX - b.x;
               const aimVx = Math.max(-110, Math.min(110, dx * 0.65));
               s.bolts.push(
@@ -762,7 +879,7 @@ export function BugInvadersGame() {
                   piercing: false,
                   hitIds: new Set<number>(),
                   label: 'Deploy Ven 18',
-                  color: '#f97316',
+                  color: '#F97316',
                 },
                 {
                   x: b.x + 38,
@@ -772,7 +889,7 @@ export function BugInvadersGame() {
                   fromEnemy: true,
                   piercing: false,
                   hitIds: new Set<number>(),
-                  color: '#f97316',
+                  color: '#F97316',
                 },
               );
             }
@@ -798,13 +915,13 @@ export function BugInvadersGame() {
               if (s.shieldHits > 0) {
                 s.shieldHits -= 1;
                 s.shieldFlash = 0.45;
-                s.invulnTimer = 0.45;
-                spawnExplosion(s.particles, bolt.x, PLAYER_Y - 8, '#4ade80', 10, 0.8);
+                s.invulnTimer = 0.65;
+                spawnExplosion(s.particles, bolt.x, PLAYER_Y - 8, '#10B981', 10, 0.8);
                 if (sfxOnRef.current) synthRef.current?.playHit();
               } else {
                 s.hp -= 1;
-                s.invulnTimer = 1.25;
-                spawnExplosion(s.particles, s.playerX, PLAYER_Y, '#ef4444', 14, 1.0);
+                s.invulnTimer = INVULN_DURATION;
+                spawnExplosion(s.particles, s.playerX, PLAYER_Y, '#F43F5E', 14, 1.0);
                 if (sfxOnRef.current) {
                   if (s.hp <= 0) synthRef.current?.playFail();
                   else synthRef.current?.playHit();
@@ -874,16 +991,16 @@ export function BugInvadersGame() {
                 b.hitFlash = 0.08;
                 consumed = true;
                 s.score += 45;
-                spawnExplosion(s.particles, bolt.x, bolt.y, '#fb7185', 7, 0.75);
+                spawnExplosion(s.particles, bolt.x, bolt.y, '#FB7185', 7, 0.75);
                 if (sfxOnRef.current) synthRef.current?.playHit();
 
                 if (b.hp <= 0) {
                   b.hp = 0;
                   b.active = false;
                   s.score += b.level >= 5 ? 1000 : 600;
-                  spawnExplosion(s.particles, b.x, b.y, '#f43f5e', 34, 1.45);
-                  spawnExplosion(s.particles, b.x - 36, b.y, '#fbbf24', 18, 1.2);
-                  spawnExplosion(s.particles, b.x + 36, b.y, '#22d3ee', 18, 1.2);
+                  spawnExplosion(s.particles, b.x, b.y, '#F43F5E', 34, 1.45);
+                  spawnExplosion(s.particles, b.x - 36, b.y, '#D4AF37', 18, 1.2);
+                  spawnExplosion(s.particles, b.x + 36, b.y, '#00E6FF', 18, 1.2);
                   if (b.level >= 5) {
                     s.enemies = [];
                     s.phase = 'won';
@@ -928,6 +1045,7 @@ export function BugInvadersGame() {
             s.level += 1;
             s.score += 250;
             s.bolts = [];
+            s.invulnTimer = 0.8;
             if (sfxOnRef.current) synthRef.current?.playLevelUp();
 
             if (s.level === 2 || s.level === 4) {
@@ -973,53 +1091,66 @@ export function BugInvadersGame() {
         }
       }
 
-      // Render Canvas
+      // Render ANDREA DSP™ Luxury Tactical Space Canvas
       const canvas = canvasRef.current;
       const ctx = canvas?.getContext('2d');
       if (ctx) {
         ctx.save();
         ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
 
-        // Deep space backdrop
-        const bgGrad = ctx.createLinearGradient(0, 0, 0, CANVAS_H);
-        bgGrad.addColorStop(0, '#040811');
-        bgGrad.addColorStop(0.55, '#070f1d');
-        bgGrad.addColorStop(1, '#091426');
+        const bgGrad = ctx.createRadialGradient(
+          CANVAS_W * 0.5,
+          CANVAS_H * 0.35,
+          24,
+          CANVAS_W * 0.5,
+          CANVAS_H * 0.5,
+          CANVAS_W * 0.8,
+        );
+        bgGrad.addColorStop(0, '#172434');
+        bgGrad.addColorStop(0.55, '#0B1220');
+        bgGrad.addColorStop(1, '#060A13');
         ctx.fillStyle = bgGrad;
         ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
-        // Multi-layer scrolling starfield
         for (const star of s.stars) {
           ctx.fillStyle =
             star.layer === 2
-              ? `rgba(103, 232, 249, ${star.alpha})`
+              ? `rgba(0, 230, 255, ${star.alpha})`
               : star.layer === 1
-                ? `rgba(165, 180, 252, ${star.alpha})`
-                : `rgba(148, 163, 184, ${star.alpha})`;
+                ? `rgba(212, 175, 55, ${star.alpha * 0.85})`
+                : `rgba(226, 232, 240, ${star.alpha * 0.7})`;
           ctx.fillRect(star.x, star.y, star.size, star.size);
         }
 
-        // Subtle cyber scanlines
-        ctx.fillStyle = 'rgba(34, 211, 238, 0.025)';
-        for (let y = 0; y < CANVAS_H; y += 6) {
-          ctx.fillRect(0, y, CANVAS_W, 1);
+        // Subtle optical glass horizon grid
+        ctx.strokeStyle = 'rgba(0, 230, 255, 0.04)';
+        ctx.lineWidth = 1;
+        for (let y = 24; y < CANVAS_H; y += 36) {
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.lineTo(CANVAS_W, y);
+          ctx.stroke();
         }
 
-        // Enemies
         for (const e of s.enemies) {
           drawBugSprite(ctx, e, s.time);
         }
 
-        // Boss LEGACY MONOLITH
+        // Boss LEGACY MONOLITH (Titanium & Gold Armored Core)
         if (s.boss.active) {
           const b = s.boss;
           ctx.save();
           ctx.translate(b.x, b.y);
-          ctx.shadowColor = b.hitFlash > 0 ? '#ffffff' : '#f43f5e';
+          ctx.shadowColor = b.hitFlash > 0 ? '#FFFFFF' : '#F43F5E';
           ctx.shadowBlur = b.hitFlash > 0 ? 18 : 12;
 
-          ctx.fillStyle = b.hitFlash > 0 ? '#3f1d2e' : '#181326';
-          ctx.strokeStyle = b.hitFlash > 0 ? '#ffffff' : '#f43f5e';
+          const bossGrad = ctx.createLinearGradient(-b.w / 2, -b.h / 2, b.w / 2, b.h / 2);
+          bossGrad.addColorStop(0, b.hitFlash > 0 ? '#4A1D2E' : '#2C3E50');
+          bossGrad.addColorStop(0.5, '#172434');
+          bossGrad.addColorStop(1, '#0B1220');
+
+          ctx.fillStyle = bossGrad;
+          ctx.strokeStyle = b.hitFlash > 0 ? '#FFFFFF' : '#D4AF37';
           ctx.lineWidth = 2.2;
           ctx.beginPath();
           ctx.moveTo(-b.w / 2 + 12, -b.h / 2);
@@ -1034,40 +1165,34 @@ export function BugInvadersGame() {
           ctx.fill();
           ctx.stroke();
 
-          // Glowing vents & turrets
           const corePulse = 0.65 + 0.35 * Math.sin(s.time * 8);
           ctx.fillStyle = `rgba(244, 63, 94, ${corePulse})`;
           ctx.fillRect(-16, -b.h / 2 + 6, 32, 6);
-          ctx.fillStyle = '#fb923c';
+          ctx.fillStyle = '#D4AF37';
           ctx.fillRect(-44, b.h / 2 - 6, 12, 7);
           ctx.fillRect(32, b.h / 2 - 6, 12, 7);
 
           ctx.shadowBlur = 0;
           ctx.font = '800 9.5px JetBrains Mono, monospace';
-          ctx.fillStyle = '#fecdd3';
+          ctx.fillStyle = '#F6E29C';
           ctx.textAlign = 'center';
-          ctx.fillText(
-            b.level >= 5 ? 'MONOLITH OMEGA' : 'LEGACY MONOLITH',
-            0,
-            4,
-          );
+          ctx.fillText(b.level >= 5 ? 'MONOLITH OMEGA' : 'LEGACY MONOLITH', 0, 4);
           ctx.restore();
 
-          // Large Boss HP Bar
           const barW = 210;
           const bx = (CANVAS_W - barW) / 2;
-          ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+          ctx.fillStyle = 'rgba(11, 18, 32, 0.9)';
           ctx.fillRect(bx, 8, barW, 10);
           const hpGrad = ctx.createLinearGradient(bx, 0, bx + barW, 0);
-          hpGrad.addColorStop(0, '#f43f5e');
-          hpGrad.addColorStop(1, '#fb923c');
+          hpGrad.addColorStop(0, '#F43F5E');
+          hpGrad.addColorStop(1, '#D4AF37');
           ctx.fillStyle = hpGrad;
           ctx.fillRect(bx + 1, 9, Math.max(0, (barW - 2) * (b.hp / b.maxHp)), 8);
-          ctx.strokeStyle = '#fda4af';
+          ctx.strokeStyle = '#D4AF37';
           ctx.lineWidth = 1.2;
           ctx.strokeRect(bx, 8, barW, 10);
           ctx.font = '700 7.5px JetBrains Mono, monospace';
-          ctx.fillStyle = '#fff1f2';
+          ctx.fillStyle = '#E2E8F0';
           ctx.textAlign = 'center';
           ctx.fillText(`HP ${b.hp}/${b.maxHp}`, CANVAS_W / 2, 15.5);
         }
@@ -1087,7 +1212,7 @@ export function BugInvadersGame() {
           ctx.stroke();
           ctx.shadowBlur = 0;
           ctx.font = '800 7.5px JetBrains Mono, monospace';
-          ctx.fillStyle = '#f8fafc';
+          ctx.fillStyle = '#E2E8F0';
           ctx.textAlign = 'center';
           ctx.fillText(meta.short, p.x, p.y + 3);
           ctx.restore();
@@ -1106,14 +1231,14 @@ export function BugInvadersGame() {
             if (bolt.label) {
               ctx.shadowBlur = 0;
               ctx.font = '800 6.5px JetBrains Mono, monospace';
-              ctx.fillStyle = '#fed7aa';
+              ctx.fillStyle = '#F6E29C';
               ctx.textAlign = 'center';
               ctx.fillText(bolt.label, bolt.x, bolt.y - 9);
             }
           } else if (bolt.piercing) {
-            ctx.fillStyle = '#fdf2f8';
+            ctx.fillStyle = '#FDF2F8';
             ctx.fillRect(bolt.x - 2.5, bolt.y - 12, 5, 22);
-            ctx.strokeStyle = '#f472b6';
+            ctx.strokeStyle = '#F472B6';
             ctx.lineWidth = 1.5;
             ctx.strokeRect(bolt.x - 2.5, bolt.y - 12, 5, 22);
           } else {
@@ -1132,74 +1257,79 @@ export function BugInvadersGame() {
         }
         ctx.globalAlpha = 1;
 
-        // Player ship LINTER + Visible Unit Test Shield
-        if (s.invulnTimer <= 0 || Math.floor(s.invulnTimer * 16) % 2 === 0) {
+        // Player Drone: Gold & Brushed Titanium Interceptor
+        if (s.invulnTimer <= 0 || Math.floor(s.invulnTimer * 14) % 2 === 0) {
           ctx.save();
           ctx.translate(s.playerX, PLAYER_Y);
 
-          // Visible energy shield
           if (s.shieldHits > 0) {
             const shieldPulse = 0.5 + 0.35 * Math.sin(s.time * 7);
             ctx.beginPath();
-            ctx.arc(0, 0, 24, Math.PI * 1.08, Math.PI * 1.92);
+            ctx.arc(0, 0, 25, Math.PI * 1.08, Math.PI * 1.92);
             ctx.strokeStyle =
               s.shieldFlash > 0
-                ? '#ffffff'
+                ? '#FFFFFF'
                 : s.shieldHits >= 2
-                  ? `rgba(74, 222, 128, ${0.7 + shieldPulse * 0.3})`
-                  : `rgba(34, 211, 238, ${0.65 + shieldPulse * 0.25})`;
+                  ? `rgba(16, 185, 129, ${0.7 + shieldPulse * 0.3})`
+                  : `rgba(0, 230, 255, ${0.65 + shieldPulse * 0.25})`;
             ctx.lineWidth = s.shieldHits >= 2 ? 3 : 2;
-            ctx.shadowColor = '#4ade80';
+            ctx.shadowColor = '#10B981';
             ctx.shadowBlur = 10;
             ctx.stroke();
-
-            if (s.shieldHits >= 2) {
-              ctx.beginPath();
-              ctx.arc(0, 0, 27, Math.PI * 1.15, Math.PI * 1.85);
-              ctx.strokeStyle = 'rgba(134, 239, 172, 0.45)';
-              ctx.lineWidth = 1.2;
-              ctx.stroke();
-            }
             ctx.shadowBlur = 0;
           }
 
-          // Thruster glow
-          const flame = 5 + Math.sin(s.time * 32) * 2.5;
-          ctx.fillStyle = '#38bdf8';
+          // Ion thruster glow
+          const flame = 5 + Math.sin(s.time * 30) * 2.5;
+          ctx.fillStyle = '#00E6FF';
           ctx.beginPath();
           ctx.moveTo(-5, 9);
           ctx.lineTo(5, 9);
-          ctx.lineTo(0, 10 + flame);
+          ctx.lineTo(0, 11 + flame);
           ctx.closePath();
           ctx.fill();
 
-          // Ship chassis
-          const shipColor =
-            s.weapon === 'BEAM'
-              ? '#f472b6'
-              : s.weapon === 'TRIPLE'
-                ? '#facc15'
-                : s.weapon === 'DOUBLE'
-                  ? '#38bdf8'
-                  : '#22d3ee';
-          ctx.shadowColor = shipColor;
-          ctx.shadowBlur = 10;
+          // Outer gold swept wings
+          const wingGrad = ctx.createLinearGradient(-19, -8, 19, 12);
+          wingGrad.addColorStop(0, '#FFF2B8');
+          wingGrad.addColorStop(0.45, '#D4AF37');
+          wingGrad.addColorStop(1, '#8F6F1A');
+          ctx.shadowColor = '#D4AF37';
+          ctx.shadowBlur = 9;
           ctx.beginPath();
-          ctx.moveTo(0, -15);
-          ctx.lineTo(18, 10);
-          ctx.lineTo(7, 7);
-          ctx.lineTo(-7, 7);
-          ctx.lineTo(-18, 10);
+          ctx.moveTo(0, -16);
+          ctx.lineTo(19, 10);
+          ctx.lineTo(8, 7);
+          ctx.lineTo(-8, 7);
+          ctx.lineTo(-19, 10);
           ctx.closePath();
-          ctx.fillStyle = shipColor;
+          ctx.fillStyle = wingGrad;
           ctx.fill();
-          ctx.strokeStyle = '#e0f2fe';
+          ctx.strokeStyle = '#F6E29C';
           ctx.lineWidth = 1;
           ctx.stroke();
-          ctx.shadowBlur = 0;
 
-          ctx.font = '800 7.5px JetBrains Mono, monospace';
-          ctx.fillStyle = '#bae6fd';
+          // Central titanium fuselage
+          ctx.shadowBlur = 0;
+          const hullGrad = ctx.createLinearGradient(0, -14, 0, 9);
+          hullGrad.addColorStop(0, '#2C3E50');
+          hullGrad.addColorStop(1, '#172434');
+          ctx.fillStyle = hullGrad;
+          ctx.beginPath();
+          ctx.moveTo(0, -14);
+          ctx.lineTo(7, 8);
+          ctx.lineTo(-7, 8);
+          ctx.closePath();
+          ctx.fill();
+
+          // Cyan optical canopy
+          ctx.fillStyle = '#00E6FF';
+          ctx.beginPath();
+          ctx.ellipse(0, -3, 2.6, 5.2, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.font = '800 7.2px JetBrains Mono, monospace';
+          ctx.fillStyle = '#F6E29C';
           ctx.textAlign = 'center';
           ctx.fillText('LINTER', 0, 21);
           ctx.restore();
@@ -1207,33 +1337,65 @@ export function BugInvadersGame() {
 
         // Level / Powerup Banner
         if (s.bannerTimer > 0 && s.phase === 'playing') {
-          ctx.fillStyle = 'rgba(7, 11, 20, 0.84)';
-          ctx.strokeStyle = 'rgba(34, 211, 238, 0.45)';
+          ctx.fillStyle = 'rgba(11, 18, 32, 0.88)';
+          ctx.strokeStyle = 'rgba(212, 175, 55, 0.58)';
           ctx.lineWidth = 1;
           ctx.fillRect(18, CANVAS_H / 2 - 16, CANVAS_W - 36, 28);
           ctx.strokeRect(18, CANVAS_H / 2 - 16, CANVAS_W - 36, 28);
           ctx.font = '700 10px JetBrains Mono, monospace';
-          ctx.fillStyle = '#fde68a';
+          ctx.fillStyle = '#F6E29C';
           ctx.textAlign = 'center';
           ctx.fillText(s.bannerText, CANVAS_W / 2, CANVAS_H / 2 + 2);
         }
 
+        // Safe READY Overlay (stationary until PATCH / canvas tap)
+        if (s.phase === 'ready') {
+          ctx.fillStyle = 'rgba(11, 18, 32, 0.76)';
+          ctx.fillRect(22, CANVAS_H / 2 - 28, CANVAS_W - 44, 62);
+          ctx.strokeStyle = '#D4AF37';
+          ctx.lineWidth = 1.6;
+          ctx.strokeRect(22, CANVAS_H / 2 - 28, CANVAS_W - 44, 62);
+
+          ctx.textAlign = 'center';
+          ctx.font = '800 11px JetBrains Mono, monospace';
+          ctx.fillStyle = '#00E6FF';
+          ctx.fillText('DIFESA PRONTA — PREMI PATCH PER INIZIARE', CANVAS_W / 2, CANVAS_H / 2 - 3);
+          ctx.font = '600 9.5px JetBrains Mono, monospace';
+          ctx.fillStyle = '#F6E29C';
+          ctx.fillText('Tocca schermo o premi PATCH · 3 Vite + Scudi', CANVAS_W / 2, CANVAS_H / 2 + 18);
+          ctx.textAlign = 'left';
+        }
+
         // End screens
         if (s.phase === 'won' || s.phase === 'lost') {
-          ctx.fillStyle = 'rgba(4, 8, 17, 0.86)';
+          ctx.fillStyle = 'rgba(11, 18, 32, 0.88)';
           ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
           ctx.textAlign = 'center';
           ctx.font = '800 17px Inter, sans-serif';
-          ctx.fillStyle = s.phase === 'won' ? '#4ade80' : '#fca5a5';
+          ctx.fillStyle = s.phase === 'won' ? '#10B981' : '#FCA5A5';
           ctx.fillText(
             s.phase === 'won' ? 'BUILD GREEN ✓ MONOLITH PATCHED!' : 'REGRESSION OVERLOAD',
             CANVAS_W / 2,
-            CANVAS_H / 2 - 12,
+            CANVAS_H / 2 - 14,
           );
           ctx.font = '700 13px JetBrains Mono, monospace';
-          ctx.fillStyle = '#e2e8f0';
-          ctx.fillText(`SCORE: ${s.score} · LV ${s.level}/5`, CANVAS_W / 2, CANVAS_H / 2 + 16);
+          ctx.fillStyle = '#E2E8F0';
+          ctx.fillText(`SCORE: ${s.score} · LV ${s.level}/5`, CANVAS_W / 2, CANVAS_H / 2 + 12);
+          ctx.font = '700 10px JetBrains Mono, monospace';
+          ctx.fillStyle = '#00E6FF';
+          ctx.fillText('Premi PATCH o Reset per ripartire', CANVAS_W / 2, CANVAS_H / 2 + 34);
         }
+
+        // Optical glass specular reflection & gold rim
+        const sheen = ctx.createLinearGradient(0, 0, CANVAS_W * 0.8, CANVAS_H);
+        sheen.addColorStop(0, 'rgba(255, 255, 255, 0.06)');
+        sheen.addColorStop(0.3, 'rgba(255, 255, 255, 0)');
+        ctx.fillStyle = sheen;
+        ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+
+        ctx.strokeStyle = 'rgba(212, 175, 55, 0.45)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(1, 1, CANVAS_W - 2, CANVAS_H - 2);
 
         ctx.textAlign = 'left';
         ctx.restore();
@@ -1242,17 +1404,7 @@ export function BugInvadersGame() {
       hudAccum += dt;
       if (hudAccum >= 0.08) {
         hudAccum = 0;
-        setHud({
-          level: s.level,
-          score: s.score,
-          hp: s.hp,
-          shieldHits: s.shieldHits,
-          phase: s.phase,
-          weapon: s.weaponTimer > 0 ? s.weapon : 'SINGLE',
-          weaponTimer: s.weaponTimer,
-          bossHp: s.boss.active ? s.boss.hp : 0,
-          bossMaxHp: s.boss.maxHp,
-        });
+        syncHudNow();
       }
 
       rafId = window.requestAnimationFrame(tick);
@@ -1262,7 +1414,7 @@ export function BugInvadersGame() {
     return () => {
       window.cancelAnimationFrame(rafId);
     };
-  }, [firePatch]);
+  }, [firePatch, syncHudNow]);
 
   return (
     <div className="stack">
@@ -1326,28 +1478,38 @@ export function BugInvadersGame() {
 
         <div className="game-metric-row mono">
           <span>
-            SCORE <strong style={{ color: 'var(--accent)' }}>{hud.score}</strong>
+            SCORE <strong style={{ color: '#00E6FF' }}>{hud.score}</strong>
           </span>
           <span>
             HP{' '}
-            <strong style={{ color: hud.hp > 1 ? 'var(--success)' : 'var(--danger)' }}>
+            <strong style={{ color: hud.hp > 1 ? '#10B981' : '#F43F5E' }}>
               {'♥'.repeat(Math.max(0, hud.hp)) || '0'}
             </strong>
           </span>
           <span>
             AUTO{' '}
-            <strong style={{ color: autoFire ? '#22d3ee' : 'var(--muted)' }}>
+            <strong style={{ color: autoFire ? '#00E6FF' : 'var(--muted)' }}>
               {autoFire ? 'ON' : 'OFF'}
             </strong>
           </span>
         </div>
 
-        <div className="game-canvas-box">
+        <div
+          className="game-canvas-box"
+          style={{
+            borderColor: 'rgba(212, 175, 55, 0.55)',
+            background: 'linear-gradient(145deg, #172434, #0B1220)',
+          }}
+        >
           <canvas
             ref={canvasRef}
             width={CANVAS_W * DPR}
             height={CANVAS_H * DPR}
-            style={{ aspectRatio: `${CANVAS_W} / ${CANVAS_H}` }}
+            style={{ aspectRatio: `${CANVAS_W} / ${CANVAS_H}`, cursor: 'pointer' }}
+            onPointerDown={(e) => {
+              e.preventDefault();
+              firePatch();
+            }}
           />
         </div>
 

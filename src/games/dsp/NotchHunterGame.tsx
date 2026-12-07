@@ -653,7 +653,7 @@ export function NotchHunterGame() {
     let lastWaterfallMs = 0;
 
     const renderFrame = (nowMs: number) => {
-      const dtSec = Math.min(0.05, Math.max(0.001, (nowMs - prevMs) / 1000));
+      const dtSec = Math.min(0.035, Math.max(0.001, (nowMs - prevMs) / 1000));
       prevMs = nowMs;
 
       const sim = simRef.current;
@@ -902,13 +902,25 @@ export function NotchHunterGame() {
             return padT + plotH * (1 - norm);
           };
 
-          ctx.fillStyle = '#050a12';
+          // Smoked optical glass FFT backdrop
+          const bgGrad = ctx.createRadialGradient(
+            width * 0.5,
+            height * 0.45,
+            16,
+            width * 0.5,
+            height * 0.5,
+            width * 0.75,
+          );
+          bgGrad.addColorStop(0, '#172434');
+          bgGrad.addColorStop(0.65, '#0B1220');
+          bgGrad.addColorStop(1, '#060A13');
+          ctx.fillStyle = bgGrad;
           ctx.fillRect(0, 0, width, height);
 
-          // Draw scrolling colorful waterfall spectrogram behind neon bars
+          // Draw scrolling colorful waterfall spectrogram behind optical bars
           if (wf) {
             ctx.save();
-            ctx.globalAlpha = 0.56;
+            ctx.globalAlpha = 0.52;
             ctx.imageSmoothingEnabled = true;
             ctx.drawImage(wf, padL, padT, plotW, plotH);
             ctx.restore();
@@ -973,13 +985,13 @@ export function NotchHunterGame() {
             const barH = Math.max(2, padT + plotH - barTopY);
             const bx = padL + b * barSlotW + 0.75;
             const barColor =
-              db > 0 ? '#f43f5e' : db > SUPPRESS_THRESHOLD_DB ? '#f59e0b' : '#22d3ee';
+              db > 0 ? '#F43F5E' : db > SUPPRESS_THRESHOLD_DB ? '#D4AF37' : '#00E6FF';
             ctx.save();
             ctx.fillStyle = barColor;
-            ctx.globalAlpha = 0.62;
+            ctx.globalAlpha = 0.65;
             ctx.fillRect(bx, barTopY, barW, barH);
             ctx.globalAlpha = 0.95;
-            ctx.fillStyle = '#e0f2fe';
+            ctx.fillStyle = db > SUPPRESS_THRESHOLD_DB ? '#FFF2B8' : '#E2E8F0';
             ctx.fillRect(bx, barTopY, barW, 2);
             ctx.restore();
           }
@@ -987,8 +999,8 @@ export function NotchHunterGame() {
           // Glowing FFT Envelope Curve
           ctx.save();
           ctx.strokeStyle =
-            hottestDb > 0 ? '#fb7185' : hottestDb > SUPPRESS_THRESHOLD_DB ? '#fbbf24' : '#4ade80';
-          ctx.shadowColor = hottestDb > 0 ? '#ef4444' : '#22d3ee';
+            hottestDb > 0 ? '#FB7185' : hottestDb > SUPPRESS_THRESHOLD_DB ? '#D4AF37' : '#10B981';
+          ctx.shadowColor = hottestDb > 0 ? '#EF4444' : '#00E6FF';
           ctx.shadowBlur = 10;
           ctx.lineWidth = 2;
           ctx.beginPath();
@@ -1069,19 +1081,29 @@ export function NotchHunterGame() {
           ctx.stroke();
           ctx.restore();
 
-          // Player Notch Crosshair Laser Guide
+          // Precision Optical Cyan #00E6FF Crosshair Reticle
           const crosshairX = padL + sim.notchNorm * plotW;
           ctx.save();
-          ctx.strokeStyle = 'rgba(103, 232, 249, 0.9)';
-          ctx.shadowColor = '#22d3ee';
-          ctx.shadowBlur = 8;
+          ctx.strokeStyle = 'rgba(0, 230, 255, 0.95)';
+          ctx.shadowColor = '#00E6FF';
+          ctx.shadowBlur = 10;
           ctx.lineWidth = 1.8;
           ctx.beginPath();
           ctx.moveTo(crosshairX, padT);
           ctx.lineTo(crosshairX, padT + plotH);
           ctx.stroke();
 
-          ctx.fillStyle = '#67e8f9';
+          // Precision reticle horizontal vernier ticks & center ring
+          const reticleY = padT + plotH * 0.42;
+          ctx.beginPath();
+          ctx.arc(crosshairX, reticleY, 10, 0, Math.PI * 2);
+          ctx.moveTo(crosshairX - 15, reticleY);
+          ctx.lineTo(crosshairX - 6, reticleY);
+          ctx.moveTo(crosshairX + 6, reticleY);
+          ctx.lineTo(crosshairX + 15, reticleY);
+          ctx.stroke();
+
+          ctx.fillStyle = '#00E6FF';
           ctx.beginPath();
           ctx.moveTo(crosshairX - 6, padT);
           ctx.lineTo(crosshairX + 6, padT);
@@ -1139,6 +1161,19 @@ export function NotchHunterGame() {
             ctx.fill();
             ctx.restore();
           }
+
+          // Smoked optical glass specular reflection + champagne gold inner rim
+          const sheen = ctx.createLinearGradient(0, 0, width * 0.85, height);
+          sheen.addColorStop(0, 'rgba(255, 255, 255, 0.09)');
+          sheen.addColorStop(0.28, 'rgba(255, 255, 255, 0.02)');
+          sheen.addColorStop(0.32, 'rgba(255, 255, 255, 0)');
+          sheen.addColorStop(1, 'rgba(0, 0, 0, 0.25)');
+          ctx.fillStyle = sheen;
+          ctx.fillRect(0, 0, width, height);
+
+          ctx.strokeStyle = 'rgba(212, 175, 55, 0.52)';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(1, 1, width - 2, height - 2);
 
           ctx.restore();
         }
@@ -1271,8 +1306,20 @@ export function NotchHunterGame() {
         )}
       </div>
 
-      {/* HiDPI Waterfall + Neon FFT Spectrum Canvas */}
-      <div ref={containerRef} className="vu-canvas-wrap" style={{ position: 'relative' }}>
+      {/* HiDPI Optical Smoked-Glass FFT Display in Champagne Gold Bezel */}
+      <div
+        ref={containerRef}
+        className="vu-canvas-wrap"
+        style={{
+          position: 'relative',
+          padding: 8,
+          borderRadius: 14,
+          background: 'linear-gradient(145deg, #2C3E50 0%, #172434 55%, #0B1220 100%)',
+          border: '2px solid rgba(212, 175, 55, 0.72)',
+          boxShadow:
+            'inset 0 1px 0 rgba(246, 226, 156, 0.32), 0 10px 26px rgba(0, 0, 0, 0.55)',
+        }}
+      >
         <canvas
           ref={canvasRef}
           className="vu-canvas"

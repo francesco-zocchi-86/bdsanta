@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { ArrowLeft, ChevronRight, Cpu, Orbit, Radio, Sparkles, Terminal } from 'lucide-react';
 import { GargantuaLabGame } from '../games/GargantuaLabGame';
@@ -47,71 +47,71 @@ const ARCADE_GAMES: readonly GameCatalogItem[] = [
     id: 'phase-lock',
     title: 'Phase Lock',
     category: 'dsp',
-    categoryLabel: 'DSP/Audio',
-    description: 'Riallinea fase, guadagno e bias su oscilloscopio',
+    categoryLabel: 'Signal Processing',
+    description: 'Riallinea fase, ampiezza, frequenza e armoniche con joypad 8-way',
   },
   {
     id: 'notch-hunter',
     title: 'Notch Hunter',
     category: 'dsp',
-    categoryLabel: 'DSP/Audio',
-    description: 'Trova ed elimina il ronzio su spettro FFT',
+    categoryLabel: 'Signal Processing',
+    description: 'Trova ed elimina i picchi risonanti su spettro FFT ottico',
   },
   {
     id: 'asrc-surfer',
     title: 'ASRC Buffer Surfer',
     category: 'dsp',
-    categoryLabel: 'DSP/Audio',
-    description: 'Surfa il FIFO con Stimatore Drift e LOCK col joypad',
+    categoryLabel: 'Signal Processing',
+    description: 'Pilota l’hydrofoil sul FIFO con Stimatore Drift e LOCK',
   },
   {
     id: 'beamformer-defender',
     title: 'Beamformer Defender',
     category: 'dsp',
-    categoryLabel: 'DSP/Audio',
+    categoryLabel: 'Signal Processing',
     description: 'Ruota il lobo polare a 360°: cattura VOX e annulla EMI',
   },
   {
     id: 'hex-calm',
     title: 'HexCalm 8-Bit',
     category: 'hw',
-    categoryLabel: 'HW/FPGA',
-    description: 'Raggiungi 0xBD, 0xCA, 0xA1, 0x42 via bitwise',
+    categoryLabel: 'System Control',
+    description: 'Raggiungi 0xBD, 0xCA, 0xA1, 0x42 su registro ottico a 8 LED',
   },
   {
     id: 'pcb-dash',
     title: 'PCB Trace Dash',
     category: 'hw',
-    categoryLabel: 'HW/FPGA',
-    description: 'Guida l’impulso clock su PCB tra R_s, C_dec ed EMI',
+    categoryLabel: 'System Control',
+    description: 'Guida l’impulso clock su PCB ENIG 24k tra R_s, C_dec ed EMI',
   },
   {
     id: 'memory-stack',
     title: 'Memory Stack',
     category: 'hw',
-    categoryLabel: 'HW/FPGA',
-    description: 'Allinea blocchi SRAM/DMA su bus 8-bit senza overflow',
+    categoryLabel: 'System Control',
+    description: 'Allinea moduli SRAM/DMA 3D su wafer chamber senza overflow',
   },
   {
     id: 'osc-flappy',
     title: 'Oscilloscope Flappy',
     category: 'hw',
-    categoryLabel: 'HW/FPGA',
-    description: 'Pilota il trigger CRT tra spike EMI e soglie di tensione',
+    categoryLabel: 'System Control',
+    description: 'Pilota il fascio cyan tra elettrodi +VDD / -VDD su CRT',
   },
   {
     id: 'bug-invaders',
     title: 'Bug Invaders',
     category: 'code',
-    categoryLabel: 'Code/AI',
+    categoryLabel: 'Recovery Protocol',
     description: '5 livelli: NullPtr, RaceCond, MemLeak, Heisenbug & Monolith',
   },
   {
     id: 'prompt-arkanoid',
     title: 'Prompt Arkanoid',
     category: 'code',
-    categoryLabel: 'Code/AI',
-    description: '5 schemi neon con RAG, Multi-Agent, Laser & Fine-Tune',
+    categoryLabel: 'Recovery Protocol',
+    description: '5 schemi prismatici con RAG, Multi-Agent, Laser & Fine-Tune',
   },
 ];
 
@@ -131,26 +131,39 @@ function resolveGameId(raw?: string): GameId | null {
 function getCategoryBadgeClass(cat: GameCategory): string {
   switch (cat) {
     case 'flagship':
-      return 'badge badge-amber';
+      return 'cat-legendary';
     case 'dsp':
-      return 'badge badge-cyan';
+      return 'cat-signal';
     case 'hw':
-      return 'badge badge-success';
+      return 'cat-system';
     case 'code':
-      return 'badge';
+      return 'cat-recovery';
+  }
+}
+
+function getCategoryAccentColor(cat: GameCategory): string {
+  switch (cat) {
+    case 'flagship':
+      return '#D4AF37';
+    case 'dsp':
+      return '#00E6FF';
+    case 'hw':
+      return '#A78BFA';
+    case 'code':
+      return '#10B981';
   }
 }
 
 function renderGameIcon(cat: GameCategory): ReactNode {
   switch (cat) {
     case 'flagship':
-      return <Orbit size={14} />;
+      return <Orbit size={13} />;
     case 'dsp':
-      return <Radio size={14} />;
+      return <Radio size={13} />;
     case 'hw':
-      return <Cpu size={14} />;
+      return <Cpu size={13} />;
     case 'code':
-      return <Terminal size={14} />;
+      return <Terminal size={13} />;
   }
 }
 
@@ -181,12 +194,17 @@ function renderGameComponent(gameId: GameId): ReactNode {
   }
 }
 
+function getGameCoverUrl(gameId: GameId): string {
+  return `${import.meta.env.BASE_URL}assets/games/${gameId}.jpg`;
+}
+
 export function BrainResetView({ initialGameId, onGameChange }: BrainResetViewProps) {
   const lastInitialRef = useRef<string | undefined>(initialGameId);
   const [activeGame, setActiveGame] = useState<GameId | null>(() =>
     resolveGameId(initialGameId),
   );
   const [filter, setFilter] = useState<CategoryFilter>('all');
+  const [failedCovers, setFailedCovers] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     if (initialGameId !== lastInitialRef.current) {
@@ -199,6 +217,10 @@ export function BrainResetView({ initialGameId, onGameChange }: BrainResetViewPr
     setActiveGame(gameId);
     onGameChange?.(gameId ?? undefined);
   };
+
+  const handleCoverError = useCallback((gameId: GameId) => {
+    setFailedCovers((prev) => (prev[gameId] ? prev : { ...prev, [gameId]: true }));
+  }, []);
 
   const filteredGames = useMemo(() => {
     if (filter === 'all') {
@@ -215,7 +237,7 @@ export function BrainResetView({ initialGameId, onGameChange }: BrainResetViewPr
       return {
         title: 'GARGANTUA: No Time for Hollywood',
         category: 'flagship' as GameCategory,
-        categoryLabel: 'FLAGSHIP · 4 GIOCHI INTERSTELLAR',
+        categoryLabel: 'LEGENDARY',
       };
     }
     const found = ARCADE_GAMES.find((g) => g.id === activeGame);
@@ -234,7 +256,11 @@ export function BrainResetView({ initialGameId, onGameChange }: BrainResetViewPr
       <div className="stack">
         <div
           className="panel row-between"
-          style={{ padding: '10px 12px', borderRadius: 'var(--radius-md)' }}
+          style={{
+            padding: '10px 12px',
+            borderRadius: 'var(--radius-md)',
+            borderColor: 'rgba(212, 175, 55, 0.45)',
+          }}
         >
           <button
             type="button"
@@ -256,7 +282,7 @@ export function BrainResetView({ initialGameId, onGameChange }: BrainResetViewPr
               justifyContent: 'flex-end',
             }}
           >
-            <strong style={{ fontSize: '0.96rem' }}>{activeMeta.title}</strong>
+            <strong style={{ fontSize: '0.96rem', color: '#E2E8F0' }}>{activeMeta.title}</strong>
             <span className={getCategoryBadgeClass(activeMeta.category)}>
               {renderGameIcon(activeMeta.category)}
               <span>{activeMeta.categoryLabel}</span>
@@ -274,35 +300,103 @@ export function BrainResetView({ initialGameId, onGameChange }: BrainResetViewPr
       <section className="panel stack">
         <div className="panel-header" style={{ marginBottom: 0 }}>
           <div>
-            <h2 className="panel-title">Brain Reset · 11 Giochi Arcade & Lab</h2>
+            <h2 className="panel-title">Brain Reset · 11 Moduli Arcade &amp; Lab</h2>
             <p className="panel-subtitle">
-              1 Flagship Interstellar + 10 Arcade su DSP audio, HW/FPGA e Code/AI
+              1 Flagship Interstellar + 10 Arcade su Signal Processing, System Control e Recovery
             </p>
           </div>
-          <span className="badge badge-cyan">
+          <span
+            className="badge badge-cyan"
+            style={{
+              borderColor: 'rgba(212, 175, 55, 0.55)',
+              color: '#F6E29C',
+              background: 'rgba(212, 175, 55, 0.14)',
+            }}
+          >
             <Sparkles size={14} />
             <span>Touch + Joypad</span>
           </span>
         </div>
 
-        {/* Flagship Banner */}
+        {/* Flagship Banner with 16:9 Cover + Fallback */}
         <button
           type="button"
           className="game-flagship-card"
           onClick={() => selectGame('gargantua')}
+          style={{
+            padding: 0,
+            overflow: 'hidden',
+            border: '1.5px solid rgba(212, 175, 55, 0.72)',
+            background: 'linear-gradient(155deg, #172434 0%, #0B1220 100%)',
+          }}
         >
-          <div className="row-between">
-            <span className="badge badge-amber">
-              <Orbit size={14} />
-              <span>FLAGSHIP · 4 GIOCHI INTERSTELLAR</span>
-            </span>
-            <ChevronRight size={18} style={{ color: 'var(--accent)' }} />
+          <div
+            style={{
+              position: 'relative',
+              width: '100%',
+              aspectRatio: '16 / 9',
+              background:
+                'radial-gradient(circle at 70% 35%, rgba(212, 175, 55, 0.25), transparent 55%), radial-gradient(circle at 25% 75%, rgba(0, 230, 255, 0.22), transparent 55%), #0B1220',
+              overflow: 'hidden',
+            }}
+          >
+            {!failedCovers['gargantua'] ? (
+              <img
+                src={getGameCoverUrl('gargantua')}
+                alt="GARGANTUA: No Time for Hollywood"
+                loading="lazy"
+                onError={() => handleCoverError('gargantua')}
+                style={{
+                  width: '100%',
+                  height: '100%',
+                  objectFit: 'cover',
+                  display: 'block',
+                }}
+              />
+            ) : (
+              <div
+                style={{
+                  width: '100%',
+                  height: '100%',
+                  display: 'grid',
+                  placeItems: 'center',
+                  color: '#D4AF37',
+                }}
+              >
+                <Orbit size={42} />
+              </div>
+            )}
+            <div
+              aria-hidden="true"
+              style={{
+                position: 'absolute',
+                inset: 0,
+                background:
+                  'linear-gradient(180deg, rgba(11, 18, 32, 0.15) 0%, rgba(11, 18, 32, 0.88) 100%)',
+              }}
+            />
+            <div
+              className="row-between"
+              style={{
+                position: 'absolute',
+                top: 10,
+                left: 10,
+                right: 10,
+              }}
+            >
+              <span className="cat-legendary">
+                <Orbit size={13} />
+                <span>LEGENDARY</span>
+              </span>
+              <ChevronRight size={18} style={{ color: '#D4AF37' }} />
+            </div>
           </div>
-          <div>
-            <div style={{ fontSize: '1.12rem', fontWeight: 800, color: 'var(--text)' }}>
+
+          <div style={{ padding: '10px 14px 13px', textAlign: 'left' }}>
+            <div style={{ fontSize: '1.08rem', fontWeight: 800, color: '#E2E8F0' }}>
               GARGANTUA: No Time for Hollywood
             </div>
-            <div className="muted" style={{ fontSize: '0.84rem', marginTop: 2 }}>
+            <div className="muted" style={{ fontSize: '0.82rem', marginTop: 2 }}>
               Cockpit Docking, Miller Escape, Mann Turret &amp; Black Hole Slingshot
             </div>
           </div>
@@ -313,9 +407,9 @@ export function BrainResetView({ initialGameId, onGameChange }: BrainResetViewPr
           {(
             [
               { id: 'all', label: 'Tutti (10)' },
-              { id: 'dsp', label: 'DSP (4)' },
-              { id: 'hw', label: 'HW/FPGA (4)' },
-              { id: 'code', label: 'Code/AI (2)' },
+              { id: 'dsp', label: 'Signal (4)' },
+              { id: 'hw', label: 'System (4)' },
+              { id: 'code', label: 'Recovery (2)' },
             ] as const
           ).map((tab) => (
             <button
@@ -332,49 +426,115 @@ export function BrainResetView({ initialGameId, onGameChange }: BrainResetViewPr
           ))}
         </div>
 
-        {/* 2-Column Symmetric Arcade Grid (2x5) */}
+        {/* 2-Column Symmetric Arcade Grid (2x5) with 16:9 Covers */}
         <div className="game-grid-2">
-          {filteredGames.map((game) => (
-            <button
-              key={game.id}
-              type="button"
-              className="game-card"
-              onClick={() => selectGame(game.id)}
-            >
-              <div className="row-between" style={{ gap: 6 }}>
-                <span className="game-pill">
-                  {renderGameIcon(game.category)}
-                  <span>{game.categoryLabel}</span>
-                </span>
-              </div>
-              <div>
+          {filteredGames.map((game) => {
+            const catClass = getCategoryBadgeClass(game.category);
+            const fallbackColor = getCategoryAccentColor(game.category);
+            const hasCoverError = Boolean(failedCovers[game.id]);
+
+            return (
+              <button
+                key={game.id}
+                type="button"
+                className="game-card"
+                onClick={() => selectGame(game.id)}
+                style={{
+                  padding: 0,
+                  overflow: 'hidden',
+                  border: '1px solid rgba(212, 175, 55, 0.34)',
+                  background: 'linear-gradient(165deg, #172434 0%, #0B1220 100%)',
+                }}
+              >
                 <div
                   style={{
-                    fontSize: '0.92rem',
-                    fontWeight: 700,
-                    color: 'var(--text)',
-                    lineHeight: 1.25,
-                  }}
-                >
-                  {game.title}
-                </div>
-                <div
-                  className="muted"
-                  style={{
-                    fontSize: '0.75rem',
-                    lineHeight: 1.35,
-                    marginTop: 4,
-                    display: '-webkit-box',
-                    WebkitLineClamp: 2,
-                    WebkitBoxOrient: 'vertical',
+                    position: 'relative',
+                    width: '100%',
+                    aspectRatio: '16 / 9',
+                    background:
+                      'radial-gradient(circle at 75% 25%, rgba(0, 230, 255, 0.16), transparent 60%), linear-gradient(145deg, #2C3E50, #0B1220)',
                     overflow: 'hidden',
                   }}
                 >
-                  {game.description}
+                  {!hasCoverError ? (
+                    <img
+                      src={getGameCoverUrl(game.id)}
+                      alt={game.title}
+                      loading="lazy"
+                      onError={() => handleCoverError(game.id)}
+                      style={{
+                        width: '100%',
+                        height: '100%',
+                        objectFit: 'cover',
+                        display: 'block',
+                      }}
+                    />
+                  ) : (
+                    <div
+                      style={{
+                        width: '100%',
+                        height: '100%',
+                        display: 'grid',
+                        placeItems: 'center',
+                        color: fallbackColor,
+                      }}
+                    >
+                      {renderGameIcon(game.category)}
+                    </div>
+                  )}
+                  <div
+                    aria-hidden="true"
+                    style={{
+                      position: 'absolute',
+                      inset: 0,
+                      background:
+                        'linear-gradient(180deg, rgba(11, 18, 32, 0.08) 0%, rgba(11, 18, 32, 0.72) 100%)',
+                    }}
+                  />
+                  <span
+                    className={catClass}
+                    style={{
+                      position: 'absolute',
+                      top: 6,
+                      left: 6,
+                      fontSize: '0.6rem',
+                      padding: '2px 7px',
+                    }}
+                  >
+                    {renderGameIcon(game.category)}
+                    <span>{game.categoryLabel}</span>
+                  </span>
                 </div>
-              </div>
-            </button>
-          ))}
+
+                <div style={{ padding: '8px 10px 10px', textAlign: 'left', width: '100%' }}>
+                  <div
+                    style={{
+                      fontSize: '0.9rem',
+                      fontWeight: 700,
+                      color: '#E2E8F0',
+                      lineHeight: 1.25,
+                    }}
+                  >
+                    {game.title}
+                  </div>
+                  <div
+                    className="muted"
+                    style={{
+                      fontSize: '0.73rem',
+                      lineHeight: 1.35,
+                      marginTop: 4,
+                      display: '-webkit-box',
+                      WebkitLineClamp: 2,
+                      WebkitBoxOrient: 'vertical',
+                      overflow: 'hidden',
+                    }}
+                  >
+                    {game.description}
+                  </div>
+                </div>
+              </button>
+            );
+          })}
         </div>
       </section>
     </div>

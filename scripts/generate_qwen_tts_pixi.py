@@ -27,19 +27,11 @@ MODEL_PATH = (
 REPO_ROOT = pathlib.Path("/Users/francesco/Developer/projects/bdsanta")
 VU_JSON = REPO_ROOT / "src/data/vuPhrases.json"
 ZEN_JSON = REPO_ROOT / "src/data/zenSessions.json"
+MANIFEST_JSON = REPO_ROOT / "scripts/tts_pronunciation_manifest.json"
 AUDIO_ROOT = REPO_ROOT / "public/audio"
 
 VU_SEED = 424242
-VU_INSTRUCT = (
-    "Voce maschile italiana giovane, brillante, espressiva e simpaticamente ironica "
-    "da speaker radiofonico. Ritmo spedito, vivace e continuo senza pause a metà frase."
-)
-
 ZEN_SEED = 909101
-ZEN_INSTRUCT = (
-    "Voce femminile italiana dolce, vellutata, calda e serena da guida rilassante. "
-    "Parlato naturale, morbido e scorrevole senza pause lunghe o interruzioni."
-)
 
 
 @dataclass(frozen=True)
@@ -168,23 +160,29 @@ def encode_m4a(wav_path: pathlib.Path, m4a_path: pathlib.Path) -> None:
 
 
 def load_all_clips(only: str) -> list[ClipSpec]:
+    manifest: dict[str, dict[str, str]] = json.loads(
+        MANIFEST_JSON.read_text(encoding="utf-8")
+    )
     clips: list[ClipSpec] = []
     if only in ("all", "vu"):
         vu_data = json.loads(VU_JSON.read_text(encoding="utf-8"))
         for item in vu_data:
+            cid = str(item["id"])
+            if cid not in manifest:
+                raise KeyError(f"Missing {cid} in {MANIFEST_JSON}")
             rel = str(item["audioFile"])
             if rel.endswith(".mp3"):
                 rel = rel[:-4] + ".m4a"
             clips.append(
                 ClipSpec(
-                    clip_id=str(item["id"]),
+                    clip_id=cid,
                     group="vu",
-                    text=str(item["text"]),
+                    text=str(manifest[cid]["ttsText"]),
                     rel_m4a=rel,
                     seed=VU_SEED,
-                    instruct=VU_INSTRUCT,
-                    max_pause_ms=170,
-                    target_pause_ms=130,
+                    instruct=str(manifest[cid]["ttsInstruct"]),
+                    max_pause_ms=440,
+                    target_pause_ms=260,
                 )
             )
 
@@ -193,19 +191,22 @@ def load_all_clips(only: str) -> list[ClipSpec]:
         for session in zen_data:
             for slot_name in ("open", "mid", "end"):
                 for variant in session["slots"][slot_name]["variants"]:
+                    cid = str(variant["id"])
+                    if cid not in manifest:
+                        raise KeyError(f"Missing {cid} in {MANIFEST_JSON}")
                     rel = str(variant["audioFile"])
                     if rel.endswith(".mp3"):
                         rel = rel[:-4] + ".m4a"
                     clips.append(
                         ClipSpec(
-                            clip_id=str(variant["id"]),
+                            clip_id=cid,
                             group="zen",
-                            text=str(variant["text"]),
+                            text=str(manifest[cid]["ttsText"]),
                             rel_m4a=rel,
                             seed=ZEN_SEED,
-                            instruct=ZEN_INSTRUCT,
-                            max_pause_ms=260,
-                            target_pause_ms=200,
+                            instruct=str(manifest[cid]["ttsInstruct"]),
+                            max_pause_ms=520,
+                            target_pause_ms=320,
                         )
                     )
     return clips
@@ -243,7 +244,7 @@ def main() -> int:
 
             mx.random.seed(clip.seed)
             t_start = time.time()
-            prompt_text = normalize_tts_text(clip.text)
+            prompt_text = clip.text
             results = list(
                 model.generate_voice_design(
                     text=prompt_text,

@@ -459,7 +459,7 @@ export function PromptArkanoidGame() {
     let hudAccum = 0;
 
     const tick = (now: number) => {
-      const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
+      const dt = Math.min(0.035, Math.max(0.001, (now - lastTs) / 1000));
       lastTs = now;
 
       const s = simRef.current;
@@ -799,39 +799,53 @@ export function PromptArkanoidGame() {
         ctx.lineWidth = 1.6;
         ctx.strokeRect(4, 4, CANVAS_W - 8, CANVAS_H - 8);
 
-        // 3D Neon-glass Bricks
+        // 3D Beveled Optical Glass Prisms (Bricks)
         for (const b of s.bricks) {
-          const baseColor = b.hitFlash > 0 ? '#ffffff' : b.color;
+          const baseColor = b.hitFlash > 0 ? '#FFFFFF' : b.color;
           ctx.save();
           ctx.shadowColor = baseColor;
-          ctx.shadowBlur = b.hp > 1 ? 9 : 5;
+          ctx.shadowBlur = b.hp > 1 ? 10 : 6;
 
-          // Glass body gradient
-          const grad = ctx.createLinearGradient(b.x, b.y, b.x, b.y + b.h);
-          grad.addColorStop(0, b.hp > 1 ? 'rgba(51, 65, 85, 0.94)' : 'rgba(19, 30, 48, 0.94)');
-          grad.addColorStop(1, 'rgba(9, 14, 26, 0.96)');
+          const grad = ctx.createLinearGradient(b.x, b.y, b.x + b.w, b.y + b.h);
+          grad.addColorStop(0, b.hp > 1 ? 'rgba(44, 62, 80, 0.94)' : 'rgba(23, 36, 52, 0.94)');
+          grad.addColorStop(0.55, 'rgba(11, 18, 32, 0.96)');
+          grad.addColorStop(1, 'rgba(6, 10, 19, 0.98)');
           ctx.fillStyle = grad;
           ctx.beginPath();
-          ctx.roundRect(b.x, b.y, b.w, b.h, 3);
+          ctx.roundRect(b.x, b.y, b.w, b.h, 3.5);
           ctx.fill();
 
-          // Outer neon edge
           ctx.strokeStyle = baseColor;
           ctx.lineWidth = b.hp > 1 ? 2 : 1.3;
           ctx.stroke();
           ctx.shadowBlur = 0;
 
-          // Top 3D glass highlight strip
-          ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
-          ctx.fillRect(b.x + 2, b.y + 1.5, b.w - 4, 3);
+          // Beveled optical prism top & left highlights
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.24)';
+          ctx.beginPath();
+          ctx.moveTo(b.x + 2, b.y + 1.5);
+          ctx.lineTo(b.x + b.w - 2, b.y + 1.5);
+          ctx.lineTo(b.x + b.w - 5, b.y + 4.5);
+          ctx.lineTo(b.x + 5, b.y + 4.5);
+          ctx.closePath();
+          ctx.fill();
+
+          // Diagonal glass sheen across prism
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.09)';
+          ctx.beginPath();
+          ctx.moveTo(b.x + 4, b.y + 2);
+          ctx.lineTo(b.x + b.w * 0.45, b.y + 2);
+          ctx.lineTo(b.x + b.w * 0.22, b.y + b.h - 2);
+          ctx.lineTo(b.x + 4, b.y + b.h - 2);
+          ctx.closePath();
+          ctx.fill();
 
           // Bottom 3D bevel shadow
-          ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
-          ctx.fillRect(b.x + 2, b.y + b.h - 3.5, b.w - 4, 2);
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+          ctx.fillRect(b.x + 2, b.y + b.h - 3.5, b.w - 4, 2.2);
 
-          // Label + armor HP indicator
           ctx.font = b.kind === 'Halluc. Core' ? '800 8.5px JetBrains Mono, monospace' : '700 7.2px JetBrains Mono, monospace';
-          ctx.fillStyle = b.hitFlash > 0 ? '#0f172a' : baseColor;
+          ctx.fillStyle = b.hitFlash > 0 ? '#0B1220' : baseColor;
           ctx.textAlign = 'center';
           const shortLabel =
             b.kind === 'Allucinazione' && b.w < 54
@@ -842,7 +856,7 @@ export function PromptArkanoidGame() {
           ctx.fillText(shortLabel, b.x + b.w / 2, b.y + b.h / 2 + 3);
 
           if (b.hp > 1) {
-            ctx.fillStyle = '#f8fafc';
+            ctx.fillStyle = '#F6E29C';
             ctx.font = '800 6.5px JetBrains Mono, monospace';
             ctx.textAlign = 'right';
             ctx.fillText(`×${b.hp}`, b.x + b.w - 3, b.y + 8);
@@ -889,7 +903,7 @@ export function PromptArkanoidGame() {
         }
         ctx.globalAlpha = 1;
 
-        // TRUTH balls + luminous trails
+        // 3D #00E6FF Sphere (Champagne Gold during FINE-TUNE) + Specular Highlight
         const isGolden = s.fineTuneTimer > 0;
         for (const ball of s.balls) {
           ball.trail.forEach((pt, idx) => {
@@ -897,39 +911,58 @@ export function PromptArkanoidGame() {
             ctx.beginPath();
             ctx.arc(pt.x, pt.y, BALL_R * (0.4 + frac * 0.5), 0, Math.PI * 2);
             ctx.fillStyle = isGolden
-              ? `rgba(251, 191, 36, ${frac * 0.45})`
-              : `rgba(34, 211, 238, ${frac * 0.4})`;
+              ? `rgba(212, 175, 55, ${frac * 0.45})`
+              : `rgba(0, 230, 255, ${frac * 0.42})`;
             ctx.fill();
           });
 
           ctx.save();
+          const ballGrad = ctx.createRadialGradient(
+            ball.x - 2,
+            ball.y - 2,
+            1,
+            ball.x,
+            ball.y,
+            BALL_R + 1,
+          );
+          if (isGolden) {
+            ballGrad.addColorStop(0, '#FFFFFF');
+            ballGrad.addColorStop(0.45, '#F6E29C');
+            ballGrad.addColorStop(1, '#8F6F1A');
+          } else {
+            ballGrad.addColorStop(0, '#FFFFFF');
+            ballGrad.addColorStop(0.45, '#00E6FF');
+            ballGrad.addColorStop(1, '#08677E');
+          }
           ctx.beginPath();
           ctx.arc(ball.x, ball.y, BALL_R, 0, Math.PI * 2);
-          ctx.fillStyle = isGolden ? '#fde047' : '#ffffff';
-          ctx.shadowColor = isGolden ? '#f59e0b' : '#22d3ee';
-          ctx.shadowBlur = isGolden ? 14 : 11;
+          ctx.fillStyle = ballGrad;
+          ctx.shadowColor = isGolden ? '#D4AF37' : '#00E6FF';
+          ctx.shadowBlur = isGolden ? 14 : 12;
           ctx.fill();
           ctx.restore();
 
           ctx.font = '700 7px JetBrains Mono, monospace';
-          ctx.fillStyle = isGolden ? '#fde68a' : '#a5f3fc';
+          ctx.fillStyle = isGolden ? '#F6E29C' : '#A5F3FC';
           ctx.textAlign = 'center';
           ctx.fillText('TRUTH', ball.x, ball.y - 9);
         }
 
-        // SYSTEM PROMPT paddle (with 3D bevel + edge laser emitters)
+        // Brushed Champagne Gold #D4AF37 Paddle
         ctx.save();
         const pLeft = s.paddleX - paddleW / 2;
         const pTop = PADDLE_Y - PADDLE_H / 2;
         const pGrad = ctx.createLinearGradient(pLeft, pTop, pLeft, pTop + PADDLE_H);
-        pGrad.addColorStop(0, s.ragTimer > 0 ? '#0891b2' : '#155e75');
-        pGrad.addColorStop(1, '#082f49');
+        pGrad.addColorStop(0, '#FFF2B8');
+        pGrad.addColorStop(0.35, '#D4AF37');
+        pGrad.addColorStop(0.75, '#A68221');
+        pGrad.addColorStop(1, '#6D5210');
         ctx.fillStyle = pGrad;
         ctx.strokeStyle =
-          s.tempLaserTimer > 0 ? '#fb923c' : s.ragTimer > 0 ? '#67e8f9' : '#22d3ee';
-        ctx.shadowColor = s.tempLaserTimer > 0 ? '#f97316' : '#22d3ee';
-        ctx.shadowBlur = 9;
-        ctx.lineWidth = 2;
+          s.tempLaserTimer > 0 ? '#00E6FF' : s.ragTimer > 0 ? '#67E8F9' : '#FFF2B8';
+        ctx.shadowColor = s.tempLaserTimer > 0 ? '#00E6FF' : '#D4AF37';
+        ctx.shadowBlur = 10;
+        ctx.lineWidth = 1.6;
         ctx.beginPath();
         ctx.roundRect(pLeft, pTop, paddleW, PADDLE_H, 5);
         ctx.fill();
@@ -937,12 +970,12 @@ export function PromptArkanoidGame() {
         ctx.shadowBlur = 0;
 
         // Edge laser emitters
-        ctx.fillStyle = s.tempLaserTimer > 0 ? '#fb923c' : '#38bdf8';
+        ctx.fillStyle = s.tempLaserTimer > 0 ? '#00E6FF' : '#E2E8F0';
         ctx.fillRect(pLeft + 4, pTop - 3, 4, 4);
         ctx.fillRect(pLeft + paddleW - 8, pTop - 3, 4, 4);
 
-        ctx.font = '800 7.8px JetBrains Mono, monospace';
-        ctx.fillStyle = '#e0f2fe';
+        ctx.font = '800 7.6px JetBrains Mono, monospace';
+        ctx.fillStyle = '#0B1220';
         ctx.textAlign = 'center';
         ctx.fillText('SYSTEM PROMPT', s.paddleX, PADDLE_Y + 3);
         ctx.restore();
@@ -1083,7 +1116,13 @@ export function PromptArkanoidGame() {
           </span>
         </div>
 
-        <div className="game-canvas-box">
+        <div
+          className="game-canvas-box"
+          style={{
+            borderColor: 'rgba(212, 175, 55, 0.58)',
+            background: 'linear-gradient(145deg, #172434, #0B1220)',
+          }}
+        >
           <canvas
             ref={canvasRef}
             width={CANVAS_W * DPR}

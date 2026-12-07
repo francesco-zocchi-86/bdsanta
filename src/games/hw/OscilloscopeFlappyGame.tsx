@@ -22,49 +22,49 @@ interface GainStage {
 const GAIN_STAGES: readonly GainStage[] = [
   {
     stage: 1,
-    label: 'STAGE 1 · GREEN',
+    label: 'STAGE 1 · CYAN',
     gainDb: '+6dB',
     minScore: 0,
-    phosphor: '#4ade80',
-    glow: 'rgba(74, 222, 128, 0.75)',
-    railColor: '#22c55e',
-    bgTint: 'rgba(34, 197, 94, 0.08)',
+    phosphor: '#00E6FF',
+    glow: 'rgba(0, 230, 255, 0.82)',
+    railColor: '#D4AF37',
+    bgTint: 'rgba(0, 230, 255, 0.05)',
     speed: 112,
     gap: 112,
   },
   {
     stage: 2,
-    label: 'STAGE 2 · CYAN',
+    label: 'STAGE 2 · EMERALD',
     gainDb: '+12dB',
     minScore: 5,
-    phosphor: '#22d3ee',
-    glow: 'rgba(34, 211, 238, 0.78)',
-    railColor: '#06b6d4',
-    bgTint: 'rgba(34, 211, 238, 0.08)',
+    phosphor: '#10B981',
+    glow: 'rgba(16, 185, 129, 0.8)',
+    railColor: '#D4AF37',
+    bgTint: 'rgba(16, 185, 129, 0.06)',
     speed: 126,
     gap: 106,
   },
   {
     stage: 3,
-    label: 'STAGE 3 · AMBER',
+    label: 'STAGE 3 · GOLD',
     gainDb: '+18dB',
     minScore: 10,
-    phosphor: '#fbbf24',
-    glow: 'rgba(251, 191, 36, 0.78)',
-    railColor: '#f59e0b',
-    bgTint: 'rgba(245, 158, 11, 0.08)',
+    phosphor: '#F6E29C',
+    glow: 'rgba(212, 175, 55, 0.82)',
+    railColor: '#D4AF37',
+    bgTint: 'rgba(212, 175, 55, 0.07)',
     speed: 140,
     gap: 100,
   },
   {
     stage: 4,
-    label: 'STAGE 4 · VIOLET',
+    label: 'STAGE 4 · OPTICAL',
     gainDb: '+24dB',
     minScore: 16,
-    phosphor: '#c084fc',
-    glow: 'rgba(192, 132, 252, 0.8)',
-    railColor: '#a855f7',
-    bgTint: 'rgba(168, 85, 247, 0.09)',
+    phosphor: '#38BDF8',
+    glow: 'rgba(56, 189, 248, 0.82)',
+    railColor: '#D4AF37',
+    bgTint: 'rgba(0, 230, 255, 0.08)',
     speed: 152,
     gap: 95,
   },
@@ -73,10 +73,10 @@ const GAIN_STAGES: readonly GainStage[] = [
     label: 'STAGE 5 · MASTER',
     gainDb: 'MASTER',
     minScore: 23,
-    phosphor: '#f472b6',
-    glow: 'rgba(244, 114, 182, 0.85)',
-    railColor: '#38bdf8',
-    bgTint: 'rgba(244, 114, 182, 0.1)',
+    phosphor: '#00E6FF',
+    glow: 'rgba(0, 230, 255, 0.9)',
+    railColor: '#D4AF37',
+    bgTint: 'rgba(212, 175, 55, 0.09)',
     speed: 164,
     gap: 90,
   },
@@ -288,7 +288,7 @@ export function OscilloscopeFlappyGame() {
     };
 
     const tick = (now: number) => {
-      const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
+      const dt = Math.min(0.035, Math.max(0.001, (now - lastTs) / 1000));
       lastTs = now;
       const s = simRef.current;
       s.time += dt;
@@ -413,8 +413,19 @@ export function OscilloscopeFlappyGame() {
         ctx.save();
         ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
 
-        // Deep CRT phosphor screen background
-        ctx.fillStyle = '#040a0e';
+        // Curved CRT Oscilloscope Tube with Anti-Glare Optical Glass
+        const tubeGrad = ctx.createRadialGradient(
+          CANVAS_W * 0.5,
+          CANVAS_H * 0.5,
+          24,
+          CANVAS_W * 0.5,
+          CANVAS_H * 0.5,
+          CANVAS_W * 0.72,
+        );
+        tubeGrad.addColorStop(0, '#132236');
+        tubeGrad.addColorStop(0.65, '#0B1220');
+        tubeGrad.addColorStop(1, '#040810');
+        ctx.fillStyle = tubeGrad;
         ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
         ctx.fillStyle = stageDef.bgTint;
         ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
@@ -454,33 +465,43 @@ export function OscilloscopeFlappyGame() {
         ctx.lineTo(CANVAS_W, CANVAS_H - 8);
         ctx.stroke();
 
-        // +VDD / -VDD Rail Barriers
+        // Metallic Gold #D4AF37 +VDD / -VDD Electrodes
         for (const rail of s.rails) {
           const topH = rail.gapCenterY - rail.gapH / 2;
           const botY = rail.gapCenterY + rail.gapH / 2;
 
-          // Top +VDD Rail
-          ctx.fillStyle = 'rgba(12, 22, 34, 0.92)';
+          const electrodeGrad = ctx.createLinearGradient(rail.x, 0, rail.x + rail.w, 0);
+          electrodeGrad.addColorStop(0, '#8F6F1A');
+          electrodeGrad.addColorStop(0.35, '#D4AF37');
+          electrodeGrad.addColorStop(0.65, '#F6E29C');
+          electrodeGrad.addColorStop(1, '#6D5210');
+
+          // Top +VDD Metallic Gold Electrode
+          ctx.fillStyle = electrodeGrad;
           ctx.fillRect(rail.x, 8, rail.w, Math.max(0, topH - 8));
-          ctx.strokeStyle = stageDef.railColor;
-          ctx.lineWidth = 1.6;
+          ctx.strokeStyle = '#FFF2B8';
+          ctx.lineWidth = 1.2;
           ctx.strokeRect(rail.x, 8, rail.w, Math.max(0, topH - 8));
-          // Glowing rail cap
-          ctx.fillStyle = stageDef.phosphor;
+          // Glowing electrode tip cap
+          ctx.fillStyle = '#0B1220';
           ctx.fillRect(rail.x - 2, topH - 6, rail.w + 4, 6);
+          ctx.strokeStyle = '#D4AF37';
+          ctx.strokeRect(rail.x - 2, topH - 6, rail.w + 4, 6);
           ctx.font = '800 7px JetBrains Mono, monospace';
-          ctx.fillStyle = '#e2e8f0';
+          ctx.fillStyle = '#0B1220';
           ctx.fillText('+VDD', rail.x + 5, Math.max(20, topH - 12));
 
-          // Bottom -VDD Rail
+          // Bottom -VDD Metallic Gold Electrode
           const botH = Math.max(0, CANVAS_H - 8 - botY);
-          ctx.fillStyle = 'rgba(12, 22, 34, 0.92)';
+          ctx.fillStyle = electrodeGrad;
           ctx.fillRect(rail.x, botY, rail.w, botH);
-          ctx.strokeStyle = stageDef.railColor;
+          ctx.strokeStyle = '#FFF2B8';
           ctx.strokeRect(rail.x, botY, rail.w, botH);
-          ctx.fillStyle = stageDef.phosphor;
+          ctx.fillStyle = '#0B1220';
           ctx.fillRect(rail.x - 2, botY, rail.w + 4, 6);
-          ctx.fillStyle = '#e2e8f0';
+          ctx.strokeStyle = '#D4AF37';
+          ctx.strokeRect(rail.x - 2, botY, rail.w + 4, 6);
+          ctx.fillStyle = '#0B1220';
           ctx.fillText('-VDD', rail.x + 5, Math.min(CANVAS_H - 14, botY + 18));
 
           // 6dB Collectible Coin
@@ -502,7 +523,22 @@ export function OscilloscopeFlappyGame() {
             ctx.fillStyle = '#fde68a';
             ctx.textAlign = 'center';
             ctx.fillText('6dB', cx, cy + 2.8);
-            ctx.restore();
+            // Anti-glare curved CRT glass reflection + gold rounded rim
+        const sheen = ctx.createLinearGradient(0, 0, CANVAS_W * 0.8, CANVAS_H);
+        sheen.addColorStop(0, 'rgba(255, 255, 255, 0.08)');
+        sheen.addColorStop(0.28, 'rgba(255, 255, 255, 0.02)');
+        sheen.addColorStop(0.32, 'rgba(255, 255, 255, 0)');
+        sheen.addColorStop(1, 'rgba(0, 0, 0, 0.32)');
+        ctx.fillStyle = sheen;
+        ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+
+        ctx.strokeStyle = 'rgba(212, 175, 55, 0.62)';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.roundRect(2, 2, CANVAS_W - 4, CANVAS_H - 4, 16);
+        ctx.stroke();
+
+        ctx.restore();
           }
         }
 
@@ -526,7 +562,22 @@ export function OscilloscopeFlappyGame() {
           ctx.lineCap = 'round';
           ctx.lineJoin = 'round';
           ctx.stroke();
-          ctx.restore();
+          // Anti-glare curved CRT glass reflection + gold rounded rim
+        const sheen = ctx.createLinearGradient(0, 0, CANVAS_W * 0.8, CANVAS_H);
+        sheen.addColorStop(0, 'rgba(255, 255, 255, 0.08)');
+        sheen.addColorStop(0.28, 'rgba(255, 255, 255, 0.02)');
+        sheen.addColorStop(0.32, 'rgba(255, 255, 255, 0)');
+        sheen.addColorStop(1, 'rgba(0, 0, 0, 0.32)');
+        ctx.fillStyle = sheen;
+        ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+
+        ctx.strokeStyle = 'rgba(212, 175, 55, 0.62)';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.roundRect(2, 2, CANVAS_W - 4, CANVAS_H - 4, 16);
+        ctx.stroke();
+
+        ctx.restore();
         }
 
         // V_sig Head Node + Damping Aura
@@ -550,6 +601,21 @@ export function OscilloscopeFlappyGame() {
         ctx.strokeStyle = s.phase === 'clipped' ? '#fca5a5' : stageDef.phosphor;
         ctx.lineWidth = 2.5;
         ctx.stroke();
+        // Anti-glare curved CRT glass reflection + gold rounded rim
+        const sheen = ctx.createLinearGradient(0, 0, CANVAS_W * 0.8, CANVAS_H);
+        sheen.addColorStop(0, 'rgba(255, 255, 255, 0.08)');
+        sheen.addColorStop(0.28, 'rgba(255, 255, 255, 0.02)');
+        sheen.addColorStop(0.32, 'rgba(255, 255, 255, 0)');
+        sheen.addColorStop(1, 'rgba(0, 0, 0, 0.32)');
+        ctx.fillStyle = sheen;
+        ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+
+        ctx.strokeStyle = 'rgba(212, 175, 55, 0.62)';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.roundRect(2, 2, CANVAS_W - 4, CANVAS_H - 4, 16);
+        ctx.stroke();
+
         ctx.restore();
 
         // V_sig Callout Label
@@ -587,7 +653,22 @@ export function OscilloscopeFlappyGame() {
           ctx.fillStyle = stageDef.phosphor;
           ctx.textAlign = 'center';
           ctx.fillText(s.bannerText, CANVAS_W / 2, 46);
-          ctx.restore();
+          // Anti-glare curved CRT glass reflection + gold rounded rim
+        const sheen = ctx.createLinearGradient(0, 0, CANVAS_W * 0.8, CANVAS_H);
+        sheen.addColorStop(0, 'rgba(255, 255, 255, 0.08)');
+        sheen.addColorStop(0.28, 'rgba(255, 255, 255, 0.02)');
+        sheen.addColorStop(0.32, 'rgba(255, 255, 255, 0)');
+        sheen.addColorStop(1, 'rgba(0, 0, 0, 0.32)');
+        ctx.fillStyle = sheen;
+        ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+
+        ctx.strokeStyle = 'rgba(212, 175, 55, 0.62)';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.roundRect(2, 2, CANVAS_W - 4, CANVAS_H - 4, 16);
+        ctx.stroke();
+
+        ctx.restore();
         }
 
         // Safe Start Ready Prompt
@@ -630,6 +711,21 @@ export function OscilloscopeFlappyGame() {
           ctx.fillText('Tocca schermo o PULSE per Riprovare', CANVAS_W / 2, CANVAS_H / 2 + 30);
           ctx.textAlign = 'left';
         }
+
+        // Anti-glare curved CRT glass reflection + gold rounded rim
+        const sheen = ctx.createLinearGradient(0, 0, CANVAS_W * 0.8, CANVAS_H);
+        sheen.addColorStop(0, 'rgba(255, 255, 255, 0.08)');
+        sheen.addColorStop(0.28, 'rgba(255, 255, 255, 0.02)');
+        sheen.addColorStop(0.32, 'rgba(255, 255, 255, 0)');
+        sheen.addColorStop(1, 'rgba(0, 0, 0, 0.32)');
+        ctx.fillStyle = sheen;
+        ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+
+        ctx.strokeStyle = 'rgba(212, 175, 55, 0.62)';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.roundRect(2, 2, CANVAS_W - 4, CANVAS_H - 4, 16);
+        ctx.stroke();
 
         ctx.restore();
       }
@@ -714,7 +810,15 @@ export function OscilloscopeFlappyGame() {
           </span>
         </div>
 
-        <div className="game-canvas-box">
+        <div
+          className="game-canvas-box"
+          style={{
+            borderRadius: 18,
+            border: '2px solid rgba(212, 175, 55, 0.68)',
+            background: 'linear-gradient(145deg, #2C3E50, #172434, #0B1220)',
+            boxShadow: 'inset 0 1px 0 rgba(246, 226, 156, 0.28), 0 8px 22px rgba(0,0,0,0.5)',
+          }}
+        >
           <canvas
             ref={canvasRef}
             width={CANVAS_W * DPR}

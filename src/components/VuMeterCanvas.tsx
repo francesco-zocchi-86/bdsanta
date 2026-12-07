@@ -27,20 +27,40 @@ function dbToRatio(db: number): number {
   return (clamped - DB_MIN) / (DB_MAX - DB_MIN);
 }
 
-function getSegmentColor(segDb: number): { active: string; dim: string } {
+function getSegmentColor(segDb: number): { active: string; dim: string; glow: string } {
   if (segDb >= -6) {
-    return { active: '#ef4444', dim: 'rgba(239, 68, 68, 0.16)' };
+    return {
+      active: '#EF4444',
+      dim: 'rgba(239, 68, 68, 0.14)',
+      glow: 'rgba(239, 68, 68, 0.55)',
+    };
   }
   if (segDb >= -14) {
-    return { active: '#f97316', dim: 'rgba(249, 115, 22, 0.16)' };
+    return {
+      active: '#F97316',
+      dim: 'rgba(249, 115, 22, 0.14)',
+      glow: 'rgba(249, 115, 22, 0.45)',
+    };
   }
   if (segDb >= -20) {
-    return { active: '#eab308', dim: 'rgba(234, 179, 8, 0.16)' };
+    return {
+      active: '#D4AF37',
+      dim: 'rgba(212, 175, 55, 0.15)',
+      glow: 'rgba(212, 175, 55, 0.45)',
+    };
   }
   if (segDb >= -28) {
-    return { active: '#84cc16', dim: 'rgba(132, 204, 22, 0.15)' };
+    return {
+      active: '#00E6FF',
+      dim: 'rgba(0, 230, 255, 0.13)',
+      glow: 'rgba(0, 230, 255, 0.42)',
+    };
   }
-  return { active: '#22c55e', dim: 'rgba(34, 197, 94, 0.15)' };
+  return {
+    active: '#10B981',
+    dim: 'rgba(16, 185, 129, 0.14)',
+    glow: 'rgba(16, 185, 129, 0.4)',
+  };
 }
 
 export function VuMeterCanvas({
@@ -139,6 +159,15 @@ export function VuMeterCanvas({
     const height = size.height;
     ctx.clearRect(0, 0, width, height);
 
+    // Subtle hardware faceplate backdrop
+    const plateGrad = ctx.createLinearGradient(0, 0, 0, height);
+    plateGrad.addColorStop(0, '#101B2E');
+    plateGrad.addColorStop(1, '#080E1A');
+    ctx.fillStyle = plateGrad;
+    ctx.beginPath();
+    ctx.roundRect(0, 0, width, height, 8);
+    ctx.fill();
+
     const padX = 14;
     const meterX = padX;
     const meterW = width - padX * 2;
@@ -163,51 +192,63 @@ export function VuMeterCanvas({
       ? '700 10px ui-monospace, SFMono-Regular, Menlo, monospace'
       : '700 11px ui-monospace, SFMono-Regular, Menlo, monospace';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#8ea3ba';
+    ctx.fillStyle = '#CBD5E1';
     ctx.textAlign = 'left';
-    const titleText = isNarrow ? 'VU HEADROOM' : 'VU / HEADROOM METER (dBFS rel.)';
+    const titleText = isNarrow ? 'DSP · VU HEADROOM' : 'ANDREA DSP · HEADROOM METER (dBFS rel.)';
     const titleMaxW = Math.max(40, leftMostBadgeX - 8 - meterX);
     ctx.fillText(titleText, meterX, 16, titleMaxW);
 
     // CLIPPING indicator
     ctx.fillStyle = isClipping
       ? clipBlinkOn
-        ? '#ef4444'
-        : 'rgba(239, 68, 68, 0.35)'
-      : 'rgba(36, 52, 71, 0.45)';
+        ? '#EF4444'
+        : 'rgba(239, 68, 68, 0.32)'
+      : 'rgba(23, 36, 52, 0.9)';
     ctx.beginPath();
     ctx.roundRect(clipX, clipY, clipWidth, clipH, 5);
     ctx.fill();
 
-    ctx.strokeStyle = isClipping ? '#fca5a5' : '#243447';
+    ctx.strokeStyle = isClipping ? '#FCA5A5' : '#2C3E50';
     ctx.lineWidth = 1;
     ctx.stroke();
 
-    ctx.fillStyle = isClipping ? '#ffffff' : '#647991';
+    ctx.fillStyle = isClipping ? '#FFFFFF' : '#64748B';
     ctx.textAlign = 'center';
     ctx.fillText('CLIPPING', clipX + clipWidth / 2, clipY + clipH / 2 + 0.5);
 
-    // [SIMULAZIONE] badge
+    // [SIMULAZIONE] badge in champagne gold
     if (isSimulation) {
       const simX = leftMostBadgeX;
-      ctx.fillStyle = 'rgba(245, 158, 11, 0.22)';
+      ctx.fillStyle = 'rgba(212, 175, 55, 0.16)';
       ctx.beginPath();
       ctx.roundRect(simX, clipY, simWidth, clipH, 5);
       ctx.fill();
-      ctx.strokeStyle = '#f59e0b';
+      ctx.strokeStyle = '#D4AF37';
       ctx.stroke();
-      ctx.fillStyle = '#fbbf24';
+      ctx.fillStyle = '#F6E29C';
       ctx.fillText('[SIMULAZIONE]', simX + simWidth / 2, clipY + clipH / 2 + 0.5);
     }
 
-    // Meter housing
-    ctx.fillStyle = '#070b10';
+    // Recessed meter housing with champagne gold hairline border
+    const housingGrad = ctx.createLinearGradient(0, meterY - 4, 0, meterY + meterH + 4);
+    housingGrad.addColorStop(0, '#070B14');
+    housingGrad.addColorStop(1, '#0D1626');
+    ctx.fillStyle = housingGrad;
     ctx.beginPath();
     ctx.roundRect(meterX - 4, meterY - 4, meterW + 8, meterH + 8, 8);
     ctx.fill();
-    ctx.strokeStyle = '#243447';
+    ctx.strokeStyle = 'rgba(212, 175, 55, 0.36)';
     ctx.lineWidth = 1;
     ctx.stroke();
+
+    // Subtle glass reflection across top of meter window
+    const glassGrad = ctx.createLinearGradient(0, meterY, 0, meterY + meterH * 0.45);
+    glassGrad.addColorStop(0, 'rgba(226, 232, 240, 0.05)');
+    glassGrad.addColorStop(1, 'rgba(226, 232, 240, 0)');
+    ctx.fillStyle = glassGrad;
+    ctx.beginPath();
+    ctx.roundRect(meterX - 2, meterY - 2, meterW + 4, meterH * 0.45, 6);
+    ctx.fill();
 
     // LED segments
     const gap = 3;
@@ -223,60 +264,71 @@ export function VuMeterCanvas({
       const isLit = segStartRatio < activeThresholdRatio && smoothedDb > DB_MIN + 0.3;
 
       const x = meterX + i * (segW + gap);
+      ctx.save();
+      if (isLit) {
+        ctx.shadowColor = colors.glow;
+        ctx.shadowBlur = 6;
+      }
       ctx.fillStyle = isLit ? colors.active : colors.dim;
       ctx.beginPath();
       ctx.roundRect(x, meterY + 4, segW, meterH - 8, 2);
       ctx.fill();
+      ctx.restore();
     }
 
     // Peak hold bar
     if (peakHoldDb > DB_MIN + 0.3) {
       const peakX = meterX + dbToRatio(peakHoldDb) * meterW;
-      ctx.fillStyle = peakHoldDb >= thresholdDb ? '#fef08a' : '#e6eef7';
-      ctx.fillRect(Math.max(meterX, Math.min(meterX + meterW - 3, peakX - 1.5)), meterY + 2, 3, meterH - 4);
+      const clampedPeakX = Math.max(meterX, Math.min(meterX + meterW - 3, peakX - 1.5));
+      ctx.save();
+      ctx.shadowColor = peakHoldDb >= thresholdDb ? '#D4AF37' : '#00E6FF';
+      ctx.shadowBlur = 7;
+      ctx.fillStyle = peakHoldDb >= thresholdDb ? '#F6E29C' : '#00E6FF';
+      ctx.fillRect(clampedPeakX, meterY + 2, 3, meterH - 4);
+      ctx.restore();
     }
 
-    // Baseline marker (cyan)
+    // Baseline marker (#00E6FF cyan)
     const baseX = meterX + dbToRatio(baselineDb) * meterW;
-    ctx.strokeStyle = '#22d3ee';
+    ctx.strokeStyle = '#00E6FF';
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(baseX, meterY - 7);
     ctx.lineTo(baseX, meterY + meterH + 7);
     ctx.stroke();
 
-    ctx.fillStyle = '#22d3ee';
+    ctx.fillStyle = '#00E6FF';
     ctx.font = '700 10px ui-monospace, SFMono-Regular, Menlo, monospace';
     ctx.textAlign = baseX < meterX + 40 ? 'left' : baseX > meterX + meterW - 40 ? 'right' : 'center';
     ctx.fillText(`BASE ${baselineDb.toFixed(0)}`, baseX, meterY - 12);
 
-    // Threshold marker (amber)
+    // Threshold marker (#D4AF37 champagne gold)
     const thrX = meterX + dbToRatio(thresholdDb) * meterW;
-    ctx.strokeStyle = '#f59e0b';
+    ctx.strokeStyle = '#D4AF37';
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(thrX, meterY - 7);
     ctx.lineTo(thrX, meterY + meterH + 7);
     ctx.stroke();
 
-    ctx.fillStyle = '#fbbf24';
+    ctx.fillStyle = '#F6E29C';
     ctx.textAlign = thrX < meterX + 40 ? 'left' : thrX > meterX + meterW - 40 ? 'right' : 'center';
     ctx.fillText(`THR ${thresholdDb.toFixed(0)}`, thrX, meterY + meterH + 16);
 
     // Scale ticks (-60 .. 0)
     const scaleY = meterY + meterH + 34;
     ctx.font = '500 10px ui-monospace, SFMono-Regular, Menlo, monospace';
-    ctx.fillStyle = '#8ea3ba';
 
     for (const tick of SCALE_TICKS) {
       const tx = meterX + dbToRatio(tick) * meterW;
-      ctx.strokeStyle = '#334963';
+      ctx.strokeStyle = tick === 0 ? 'rgba(239, 68, 68, 0.7)' : 'rgba(212, 175, 55, 0.4)';
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(tx, meterY + meterH + 4);
       ctx.lineTo(tx, meterY + meterH + 9);
       ctx.stroke();
 
+      ctx.fillStyle = tick === 0 ? '#FCA5A5' : '#94A3B8';
       ctx.textAlign = tick === -60 ? 'left' : tick === 0 ? 'right' : 'center';
       ctx.fillText(`${tick}`, tx, scaleY);
     }

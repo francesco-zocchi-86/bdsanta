@@ -16,8 +16,8 @@ interface BlockDef {
 const BLOCK_DEFS: Record<BlockId, BlockDef> = {
   INT8: {
     id: 'INT8',
-    color: '#22d3ee',
-    glow: 'rgba(34, 211, 238, 0.75)',
+    color: '#00E6FF',
+    glow: 'rgba(0, 230, 255, 0.72)',
     matrix: [
       [0, 0, 0, 0],
       [1, 1, 1, 1],
@@ -27,8 +27,8 @@ const BLOCK_DEFS: Record<BlockId, BlockDef> = {
   },
   FLOAT32: {
     id: 'FLOAT32',
-    color: '#fbbf24',
-    glow: 'rgba(251, 191, 36, 0.75)',
+    color: '#D4AF37',
+    glow: 'rgba(212, 175, 55, 0.75)',
     matrix: [
       [1, 1],
       [1, 1],
@@ -36,8 +36,8 @@ const BLOCK_DEFS: Record<BlockId, BlockDef> = {
   },
   DMA: {
     id: 'DMA',
-    color: '#c084fc',
-    glow: 'rgba(192, 132, 252, 0.75)',
+    color: '#A855F7',
+    glow: 'rgba(168, 85, 247, 0.72)',
     matrix: [
       [0, 1, 0],
       [1, 1, 1],
@@ -46,8 +46,8 @@ const BLOCK_DEFS: Record<BlockId, BlockDef> = {
   },
   STRUCT: {
     id: 'STRUCT',
-    color: '#4ade80',
-    glow: 'rgba(74, 222, 128, 0.75)',
+    color: '#10B981',
+    glow: 'rgba(16, 185, 129, 0.72)',
     matrix: [
       [0, 1, 1],
       [1, 1, 0],
@@ -56,8 +56,8 @@ const BLOCK_DEFS: Record<BlockId, BlockDef> = {
   },
   FIFO: {
     id: 'FIFO',
-    color: '#60a5fa',
-    glow: 'rgba(96, 165, 250, 0.75)',
+    color: '#38BDF8',
+    glow: 'rgba(56, 189, 248, 0.72)',
     matrix: [
       [1, 0, 0],
       [1, 1, 1],
@@ -66,8 +66,8 @@ const BLOCK_DEFS: Record<BlockId, BlockDef> = {
   },
   HEAP: {
     id: 'HEAP',
-    color: '#fb7185',
-    glow: 'rgba(251, 113, 133, 0.75)',
+    color: '#F472B6',
+    glow: 'rgba(244, 114, 182, 0.72)',
     matrix: [
       [1, 1, 0],
       [0, 1, 1],
@@ -76,8 +76,8 @@ const BLOCK_DEFS: Record<BlockId, BlockDef> = {
   },
   STACK: {
     id: 'STACK',
-    color: '#fde047',
-    glow: 'rgba(253, 224, 71, 0.75)',
+    color: '#F6E29C',
+    glow: 'rgba(246, 226, 156, 0.72)',
     matrix: [
       [0, 0, 1],
       [1, 1, 1],
@@ -534,22 +534,48 @@ export function MemoryStackGame() {
       color: string,
       glow: string,
     ) => {
+      const x = px + 1.2;
+      const y = py + 1.2;
+      const s = CELL - 2.4;
       ctx.save();
       ctx.shadowColor = glow;
       ctx.shadowBlur = 7;
-      ctx.fillStyle = color;
-      ctx.fillRect(px + 1.5, py + 1.5, CELL - 3, CELL - 3);
+
+      // 3D beveled glass/metal module gradient
+      const modGrad = ctx.createLinearGradient(x, y, x + s, y + s);
+      modGrad.addColorStop(0, color);
+      modGrad.addColorStop(0.65, '#172434');
+      modGrad.addColorStop(1, '#0B1220');
+      ctx.fillStyle = modGrad;
+      ctx.beginPath();
+      ctx.roundRect(x, y, s, s, 3);
+      ctx.fill();
+
       ctx.shadowBlur = 0;
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
-      ctx.fillRect(px + 2.5, py + 2.5, CELL - 5, 3);
-      ctx.strokeStyle = 'rgba(8, 14, 24, 0.7)';
-      ctx.lineWidth = 1;
-      ctx.strokeRect(px + 1.5, py + 1.5, CELL - 3, CELL - 3);
+      // Top-left metallic/glass chamfer highlight
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.34)';
+      ctx.beginPath();
+      ctx.moveTo(x + 2, y + 1);
+      ctx.lineTo(x + s - 2, y + 1);
+      ctx.lineTo(x + s - 4, y + 4);
+      ctx.lineTo(x + 4, y + 4);
+      ctx.closePath();
+      ctx.fill();
+
+      // Inner colored glass core
+      ctx.fillStyle = color;
+      ctx.globalAlpha = 0.68;
+      ctx.fillRect(x + 3.5, y + 4.5, s - 7, s - 8);
+      ctx.globalAlpha = 1;
+
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.1;
+      ctx.strokeRect(x, y, s, s);
       ctx.restore();
     };
 
     const tick = (now: number) => {
-      const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
+      const dt = Math.min(0.035, Math.max(0.001, (now - lastTs) / 1000));
       lastTs = now;
       const s = simRef.current;
       s.pulseTime += dt;
@@ -608,15 +634,18 @@ export function MemoryStackGame() {
         ctx.save();
         ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
 
-        // Background RAM silicon substrate
-        ctx.fillStyle = '#060c14';
+        // Background Wafer Chamber Chassis
+        ctx.fillStyle = '#0B1220';
         ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
-        // RAM Memory Grid Background
-        ctx.fillStyle = '#09121e';
+        // Wafer Memory Grid Chamber
+        const chamberGrad = ctx.createLinearGradient(GRID_X, GRID_Y, GRID_X, GRID_Y + GRID_H);
+        chamberGrad.addColorStop(0, '#111C2D');
+        chamberGrad.addColorStop(1, '#080E1A');
+        ctx.fillStyle = chamberGrad;
         ctx.fillRect(GRID_X, GRID_Y, GRID_W, GRID_H);
 
-        ctx.strokeStyle = 'rgba(34, 211, 238, 0.08)';
+        ctx.strokeStyle = 'rgba(212, 175, 55, 0.08)';
         ctx.lineWidth = 1;
         for (let c = 0; c <= COLS; c += 1) {
           ctx.beginPath();
@@ -642,9 +671,9 @@ export function MemoryStackGame() {
         }
         ctx.textAlign = 'left';
 
-        // RAM frame border
-        ctx.strokeStyle = 'rgba(34, 211, 238, 0.45)';
-        ctx.lineWidth = 1.6;
+        // Champagne Gold #D4AF37 Wafer Chamber Frame
+        ctx.strokeStyle = 'rgba(212, 175, 55, 0.78)';
+        ctx.lineWidth = 2;
         ctx.strokeRect(GRID_X, GRID_Y, GRID_W, GRID_H);
 
         // Placed blocks in RAM
@@ -893,7 +922,13 @@ export function MemoryStackGame() {
           </span>
         </div>
 
-        <div className="game-canvas-box">
+        <div
+          className="game-canvas-box"
+          style={{
+            borderColor: 'rgba(212, 175, 55, 0.58)',
+            background: 'linear-gradient(145deg, #172434, #0B1220)',
+          }}
+        >
           <canvas
             ref={canvasRef}
             width={CANVAS_W * DPR}

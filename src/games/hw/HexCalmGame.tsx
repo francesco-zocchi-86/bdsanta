@@ -33,39 +33,39 @@ interface WorldTheme {
 const WORLDS: Record<WorldId, WorldTheme> = {
   1: {
     id: 1,
-    name: 'Mondo 1 · Phosphor Green',
+    name: 'Mondo 1 · Emerald Precision',
     track: 'hex-calm',
     trackLabel: 'HEX-CALM',
-    primary: '#4ade80',
-    primarySoft: 'rgba(34, 197, 94, 0.16)',
-    border: 'rgba(34, 197, 94, 0.65)',
-    glow: 'rgba(34, 197, 94, 0.28)',
-    ledBgOn: 'linear-gradient(180deg, rgba(34, 197, 94, 0.28), rgba(10, 32, 20, 0.94))',
-    badgeText: '#86efac',
+    primary: '#10B981',
+    primarySoft: 'rgba(16, 185, 129, 0.16)',
+    border: 'rgba(212, 175, 55, 0.65)',
+    glow: 'rgba(16, 185, 129, 0.28)',
+    ledBgOn: 'linear-gradient(180deg, rgba(16, 185, 129, 0.25), rgba(11, 18, 32, 0.96))',
+    badgeText: '#6EE7B7',
   },
   2: {
     id: 2,
-    name: 'Mondo 2 · Cyber Cyan',
+    name: 'Mondo 2 · Optical Cyan',
     track: 'hex-groove',
     trackLabel: 'HEX-GROOVE',
-    primary: '#22d3ee',
-    primarySoft: 'rgba(34, 211, 238, 0.16)',
-    border: 'rgba(34, 211, 238, 0.65)',
-    glow: 'rgba(34, 211, 238, 0.28)',
-    ledBgOn: 'linear-gradient(180deg, rgba(34, 211, 238, 0.26), rgba(11, 28, 44, 0.94))',
-    badgeText: '#67e8f9',
+    primary: '#00E6FF',
+    primarySoft: 'rgba(0, 230, 255, 0.16)',
+    border: 'rgba(0, 230, 255, 0.62)',
+    glow: 'rgba(0, 230, 255, 0.28)',
+    ledBgOn: 'linear-gradient(180deg, rgba(0, 230, 255, 0.24), rgba(11, 18, 32, 0.96))',
+    badgeText: '#A5F3FC',
   },
   3: {
     id: 3,
-    name: 'Mondo 3 · Amber Gold',
+    name: 'Mondo 3 · Champagne Gold',
     track: 'hex-boss',
     trackLabel: 'HEX-BOSS',
-    primary: '#fbbf24',
-    primarySoft: 'rgba(245, 158, 11, 0.18)',
-    border: 'rgba(245, 158, 11, 0.72)',
-    glow: 'rgba(245, 158, 11, 0.28)',
-    ledBgOn: 'linear-gradient(180deg, rgba(245, 158, 11, 0.28), rgba(38, 24, 8, 0.94))',
-    badgeText: '#fde68a',
+    primary: '#D4AF37',
+    primarySoft: 'rgba(212, 175, 55, 0.2)',
+    border: 'rgba(212, 175, 55, 0.78)',
+    glow: 'rgba(212, 175, 55, 0.3)',
+    ledBgOn: 'linear-gradient(180deg, rgba(212, 175, 55, 0.28), rgba(11, 18, 32, 0.96))',
+    badgeText: '#F6E29C',
   },
 };
 
@@ -485,12 +485,12 @@ export function HexCalmGame() {
         className="panel stack"
         style={{
           gap: 10,
-          border: `2px solid ${isMatched ? '#22c55e' : world.border}`,
+          border: `2px solid ${isMatched ? '#10B981' : 'rgba(212, 175, 55, 0.72)'}`,
           boxShadow: isMatched
-            ? '0 0 26px rgba(34, 197, 94, 0.28), inset 0 0 22px rgba(34, 197, 94, 0.09)'
-            : `0 0 24px ${world.glow}, inset 0 0 20px rgba(8, 15, 24, 0.75)`,
+            ? '0 0 26px rgba(16, 185, 129, 0.28), inset 0 1px 0 rgba(255,255,255,0.12)'
+            : '0 12px 30px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(246, 226, 156, 0.22)',
           background:
-            'radial-gradient(circle at 50% 0%, rgba(20, 35, 52, 0.55), transparent 60%), linear-gradient(180deg, rgba(13, 21, 32, 0.99) 0%, rgba(7, 11, 17, 1) 100%)',
+            'repeating-linear-gradient(90deg, rgba(255,255,255,0.014) 0px, rgba(255,255,255,0.014) 1px, transparent 1px, transparent 3px), linear-gradient(155deg, #213247 0%, #172434 52%, #0B1220 100%)',
         }}
       >
         {/* Top Console Header + Audio Controls */}
@@ -738,23 +738,50 @@ export function HexCalmGame() {
           </div>
         </div>
 
-        {/* 8 Tactile Retro LEDs */}
+        {/* Anodized Aluminum #172434 Deck with Gold #D4AF37 Screws & 8 Domed 3D Glass LEDs */}
         <div
           style={{
-            background: '#05090f',
-            border: `2px solid ${isMatched ? 'rgba(34, 197, 94, 0.85)' : world.border}`,
+            position: 'relative',
+            background:
+              'linear-gradient(160deg, #1E2E42 0%, #172434 50%, #0B1220 100%)',
+            border: `2px solid ${isMatched ? 'rgba(16, 185, 129, 0.88)' : 'rgba(212, 175, 55, 0.75)'}`,
             boxShadow: isMatched
-              ? '0 0 18px rgba(34, 197, 94, 0.25)'
-              : `inset 0 0 16px rgba(0, 0, 0, 0.85), 0 0 14px ${world.glow}`,
+              ? '0 0 18px rgba(16, 185, 129, 0.28), inset 0 1px 0 rgba(255,255,255,0.14)'
+              : 'inset 0 2px 12px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(246, 226, 156, 0.25)',
             borderRadius: 12,
-            padding: '10px 7px',
+            padding: '12px 9px',
           }}
         >
-          <div className="row-between" style={{ marginBottom: 8, gap: 6 }}>
-            <span className="mono" style={{ fontSize: '0.69rem', color: world.badgeText }}>
-              8-BIT LED REGISTER {level.lockedBit !== undefined ? `(b${level.lockedBit} LOCKED)` : '(tap LED)'}
+          {/* 4 Champagne Gold Corner Screws */}
+          {(
+            [
+              { top: 5, left: 5 },
+              { top: 5, right: 5 },
+              { bottom: 5, left: 5 },
+              { bottom: 5, right: 5 },
+            ] as const
+          ).map((pos, i) => (
+            <span
+              key={i}
+              aria-hidden="true"
+              style={{
+                position: 'absolute',
+                ...pos,
+                width: 7,
+                height: 7,
+                borderRadius: '50%',
+                background: 'radial-gradient(circle at 32% 32%, #FFF2B8, #D4AF37 60%, #6D5210)',
+                boxShadow: '0 1px 2px rgba(0,0,0,0.75)',
+                pointerEvents: 'none',
+              }}
+            />
+          ))}
+
+          <div className="row-between" style={{ marginBottom: 8, gap: 6, padding: '0 8px' }}>
+            <span className="mono" style={{ fontSize: '0.69rem', color: '#F6E29C', fontWeight: 700 }}>
+              8-BIT OPTICAL LED BANK {level.lockedBit !== undefined ? `(b${level.lockedBit} LOCKED)` : '(tap LED)'}
             </span>
-            <span className="mono" style={{ fontSize: '0.69rem', color: 'var(--muted)' }}>
+            <span className="mono" style={{ fontSize: '0.69rem', color: '#94A3B8' }}>
               {formatBin(level.target)} ({diffCount} diff)
             </span>
           </div>
@@ -819,18 +846,53 @@ export function HexCalmGame() {
                       }}
                     />
                   )}
+                  {/* 3D Domed Optical Glass LED Lens with Specular White Highlight */}
                   <span
                     style={{
-                      width: 14,
-                      height: 14,
-                      borderRadius: 999,
-                      background: isOn ? (isMatched ? '#22c55e' : world.primary) : '#1e293b',
-                      boxShadow: isOn
-                        ? `0 0 11px ${isMatched ? '#22c55e' : world.primary}`
-                        : 'none',
-                      border: '1px solid rgba(255,255,255,0.22)',
+                      position: 'relative',
+                      width: 20,
+                      height: 20,
+                      borderRadius: '50%',
+                      padding: 2,
+                      background: 'linear-gradient(145deg, #D4AF37, #6D5210)',
+                      boxShadow: 'inset 0 1px 2px rgba(0,0,0,0.7), 0 1px 2px rgba(0,0,0,0.6)',
+                      display: 'grid',
+                      placeItems: 'center',
                     }}
-                  />
+                  >
+                    <span
+                      style={{
+                        position: 'relative',
+                        width: 15,
+                        height: 15,
+                        borderRadius: '50%',
+                        background: isOn
+                          ? isMatched
+                            ? 'radial-gradient(circle at 38% 35%, #FFFFFF 0%, #34D399 40%, #059669 82%, #064E3B 100%)'
+                            : `radial-gradient(circle at 38% 35%, #FFFFFF 0%, ${world.primary} 46%, #0B1220 100%)`
+                          : 'radial-gradient(circle at 38% 35%, #475569 0%, #1E293B 50%, #0B1220 100%)',
+                        boxShadow: isOn
+                          ? `0 0 12px ${isMatched ? '#10B981' : world.primary}, inset 0 -2px 3px rgba(0,0,0,0.45)`
+                          : 'inset 0 2px 4px rgba(0,0,0,0.85)',
+                        overflow: 'hidden',
+                      }}
+                    >
+                      {/* Specular white glass dome highlight */}
+                      <span
+                        aria-hidden="true"
+                        style={{
+                          position: 'absolute',
+                          top: 2,
+                          left: 2.5,
+                          width: 6,
+                          height: 3.5,
+                          borderRadius: '50%',
+                          background: 'rgba(255, 255, 255, 0.78)',
+                          transform: 'rotate(-28deg)',
+                        }}
+                      />
+                    </span>
+                  </span>
                   <span className="mono" style={{ fontSize: '0.84rem', fontWeight: 800 }}>
                     {isOn ? '1' : '0'}
                   </span>

@@ -2,7 +2,7 @@ export type EscalationLevel = 1 | 2 | 3 | 4 | 5;
 
 export type VuBand = 'warn' | 'clip' | 'red';
 
-export type ViewId = 'vu' | 'zen' | 'reset';
+export type ViewId = 'home' | 'vu' | 'zen' | 'reset';
 
 export type AppRoute = {
   view: ViewId;

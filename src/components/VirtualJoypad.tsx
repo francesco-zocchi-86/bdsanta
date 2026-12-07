@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { PointerEvent as ReactPointerEvent } from 'react';
 
 export type DPadDirection = 'up' | 'down' | 'left' | 'right';
 
@@ -16,8 +17,8 @@ export interface JoypadState {
 }
 
 export interface VirtualJoypadProps {
-  /** '4way' (full D-Pad/thumbstick) or '2way' (left/right only) */
-  mode?: '4way' | '2way';
+  /** '4way' (full D-Pad/thumbstick), '2way' (left/right only), or '8way' (precision 8-sector dial) */
+  mode?: '4way' | '2way' | '8way';
   labelA?: string;
   labelB?: string;
   toneA?: 'amber' | 'cyan' | 'green' | 'danger';
@@ -29,30 +30,117 @@ export interface VirtualJoypadProps {
   onDirectionTap?: (dir: DPadDirection) => void;
 }
 
-const TONE_COLORS: Record<'amber' | 'cyan' | 'green' | 'danger', { border: string; glow: string; bg: string; text: string }> = {
+type Sector8 = 'N' | 'NE' | 'E' | 'SE' | 'S' | 'SW' | 'W' | 'NW';
+
+const SECTOR_8_LABELS: ReadonlyArray<{
+  sector: Sector8;
+  label: string;
+  angleDeg: number;
+  posStyle: Record<string, string | number>;
+}> = [
+  {
+    sector: 'N',
+    label: '↑ AMP+',
+    angleDeg: -90,
+    posStyle: { top: 0, left: '50%', transform: 'translateX(-50%)' },
+  },
+  {
+    sector: 'NE',
+    label: '↗ FAS+',
+    angleDeg: -45,
+    posStyle: { top: 20, right: 0 },
+  },
+  {
+    sector: 'E',
+    label: '→ FRQ+',
+    angleDeg: 0,
+    posStyle: { right: 0, top: '50%', transform: 'translateY(-50%)' },
+  },
+  {
+    sector: 'SE',
+    label: '↘ HRM-',
+    angleDeg: 45,
+    posStyle: { bottom: 20, right: 0 },
+  },
+  {
+    sector: 'S',
+    label: '↓ AMP-',
+    angleDeg: 90,
+    posStyle: { bottom: 0, left: '50%', transform: 'translateX(-50%)' },
+  },
+  {
+    sector: 'SW',
+    label: '↙ FAS-',
+    angleDeg: 135,
+    posStyle: { bottom: 20, left: 0 },
+  },
+  {
+    sector: 'W',
+    label: '← FRQ-',
+    angleDeg: 180,
+    posStyle: { left: 0, top: '50%', transform: 'translateY(-50%)' },
+  },
+  {
+    sector: 'NW',
+    label: '↖ HRM+',
+    angleDeg: -135,
+    posStyle: { top: 20, left: 0 },
+  },
+];
+
+function resolveActiveSector8(x: number, y: number): Sector8 | null {
+  if (Math.hypot(x, y) < 0.16) {
+    return null;
+  }
+  const deg = (Math.atan2(y, x) * 180) / Math.PI;
+  const octant = Math.round(deg / 45);
+  switch (octant) {
+    case 0:
+      return 'E';
+    case -1:
+      return 'NE';
+    case -2:
+      return 'N';
+    case -3:
+      return 'NW';
+    case 1:
+      return 'SE';
+    case 2:
+      return 'S';
+    case 3:
+      return 'SW';
+    default:
+      return 'W';
+  }
+}
+
+const TONE_COLORS: Record<
+  'amber' | 'cyan' | 'green' | 'danger',
+  { border: string; glow: string; bg: string; text: string }
+> = {
   amber: {
-    border: 'rgba(245, 158, 11, 0.85)',
-    glow: '0 0 18px rgba(245, 158, 11, 0.42)',
-    bg: 'rgba(245, 158, 11, 0.16)',
-    text: '#fde68a',
+    border: 'rgba(212, 175, 55, 0.88)',
+    glow: '0 0 16px rgba(212, 175, 55, 0.36)',
+    bg: 'rgba(212, 175, 55, 0.16)',
+    text: '#F6E29C',
   },
   cyan: {
-    border: 'rgba(34, 211, 238, 0.85)',
-    glow: '0 0 18px rgba(34, 211, 238, 0.42)',
-    bg: 'rgba(34, 211, 238, 0.16)',
-    text: '#cffafe',
+    border: 'rgba(0, 230, 255, 0.88)',
+    glow: '0 0 16px rgba(0, 230, 255, 0.38)',
+    bg: 'rgba(0, 230, 255, 0.15)',
+    text: '#D8FCFF',
   },
   green: {
-    border: 'rgba(34, 197, 94, 0.85)',
-    glow: '0 0 18px rgba(34, 197, 94, 0.42)',
-    bg: 'rgba(34, 197, 94, 0.16)',
-    text: '#dcfce7',
+    border: 'rgba(16, 185, 129, 0.88)',
+    glow: '0 0 16px rgba(16, 185, 129, 0.38)',
+    bg: 'rgba(16, 185, 129, 0.16)',
+    text: '#A7F3D0',
   },
   danger: {
-    border: 'rgba(239, 68, 68, 0.85)',
-    glow: '0 0 18px rgba(239, 68, 68, 0.42)',
+    border: 'rgba(239, 68, 68, 0.88)',
+    glow: '0 0 16px rgba(239, 68, 68, 0.4)',
     bg: 'rgba(239, 68, 68, 0.16)',
-    text: '#fee2e2',
+    text: '#FEE2E2',
   },
 };
 
@@ -106,7 +194,7 @@ export function VirtualJoypad({
       const rect = el.getBoundingClientRect();
       const cx = rect.left + rect.width / 2;
       const cy = rect.top + rect.height / 2;
-      const maxR = Math.max(16, rect.width * 0.38);
+      const maxR = Math.max(16, rect.width * (mode === '8way' ? 0.44 : 0.38));
 
       let dx = (clientX - cx) / maxR;
       let dy = mode === '2way' ? 0 : (clientY - cy) / maxR;
@@ -116,14 +204,24 @@ export function VirtualJoypad({
         dy /= mag;
       }
 
-      const dead = 0.22;
-      const nx = Math.abs(dx) < dead ? 0 : dx;
-      const ny = Math.abs(dy) < dead ? 0 : dy;
+      const dead = mode === '8way' ? 0.16 : 0.22;
+      let nx = 0;
+      let ny = 0;
+      if (mode === '8way') {
+        if (mag >= dead) {
+          nx = dx;
+          ny = dy;
+        }
+      } else {
+        nx = Math.abs(dx) < dead ? 0 : dx;
+        ny = Math.abs(dy) < dead ? 0 : dy;
+      }
 
+      const verticalEnabled = mode !== '2way';
       const left = nx < -0.35;
       const right = nx > 0.35;
-      const up = mode === '4way' && ny < -0.35;
-      const down = mode === '4way' && ny > 0.35;
+      const up = verticalEnabled && ny < -0.35;
+      const down = verticalEnabled && ny > 0.35;
 
       let dominant: DPadDirection | null = null;
       if (Math.abs(nx) >= Math.abs(ny)) {
@@ -220,18 +318,23 @@ export function VirtualJoypad({
       if (isDown) keys.add(key);
       else keys.delete(key);
 
+      const verticalEnabled = mode !== '2way';
       const left = keys.has('arrowleft') || keys.has('a');
       const right = keys.has('arrowright') || keys.has('d');
-      const up = mode === '4way' && (keys.has('arrowup') || keys.has('w'));
-      const down = mode === '4way' && (keys.has('arrowdown') || keys.has('s'));
+      const up = verticalEnabled && (keys.has('arrowup') || keys.has('w'));
+      const down = verticalEnabled && (keys.has('arrowdown') || keys.has('s'));
       const actionA = keys.has(' ') || keys.has('z');
       const actionB = keys.has('x');
 
       if (isDown && !wasDown) {
         if (key === 'arrowleft' || key === 'a') onDirectionTapRef.current?.('left');
         if (key === 'arrowright' || key === 'd') onDirectionTapRef.current?.('right');
-        if (mode === '4way' && (key === 'arrowup' || key === 'w')) onDirectionTapRef.current?.('up');
-        if (mode === '4way' && (key === 'arrowdown' || key === 's')) onDirectionTapRef.current?.('down');
+        if (verticalEnabled && (key === 'arrowup' || key === 'w')) {
+          onDirectionTapRef.current?.('up');
+        }
+        if (verticalEnabled && (key === 'arrowdown' || key === 's')) {
+          onDirectionTapRef.current?.('down');
+        }
         if (key === ' ' || key === 'z') onPressARef.current?.();
         if (key === 'x') onPressBRef.current?.();
       }
@@ -261,6 +364,33 @@ export function VirtualJoypad({
 
   const styleA = TONE_COLORS[toneA];
   const styleB = TONE_COLORS[toneB];
+  const is8Way = mode === '8way';
+  const activeSector = is8Way ? resolveActiveSector8(uiState.x, uiState.y) : null;
+  const stickTravelPx = is8Way ? 20 : 25;
+  const isStickActive = uiState.x !== 0 || uiState.y !== 0;
+  const btnSize = is8Way ? 56 : 64;
+
+  const stickHandlers = {
+    onPointerDown: (e: ReactPointerEvent<HTMLDivElement>) => {
+      e.preventDefault();
+      e.currentTarget.setPointerCapture(e.pointerId);
+      activePadPointerRef.current = e.pointerId;
+      updateStickFromPointer(e.clientX, e.clientY);
+    },
+    onPointerMove: (e: ReactPointerEvent<HTMLDivElement>) => {
+      if (activePadPointerRef.current !== e.pointerId) return;
+      e.preventDefault();
+      updateStickFromPointer(e.clientX, e.clientY);
+    },
+    onPointerUp: (e: ReactPointerEvent<HTMLDivElement>) => {
+      if (activePadPointerRef.current !== e.pointerId) return;
+      releaseStick();
+    },
+    onPointerCancel: (e: ReactPointerEvent<HTMLDivElement>) => {
+      if (activePadPointerRef.current !== e.pointerId) return;
+      releaseStick();
+    },
+  };
 
   return (
     <div
@@ -269,140 +399,271 @@ export function VirtualJoypad({
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
-        gap: 12,
-        padding: '12px 14px',
+        gap: is8Way ? 8 : 12,
+        padding: is8Way ? '10px 10px' : '12px 14px',
         borderRadius: 16,
-        background: 'linear-gradient(180deg, rgba(20, 31, 44, 0.92), rgba(11, 16, 22, 0.96))',
-        border: '1px solid rgba(56, 189, 248, 0.22)',
+        background: 'linear-gradient(175deg, rgba(23, 36, 52, 0.96) 0%, rgba(11, 18, 32, 0.99) 100%)',
+        border: '1px solid rgba(212, 175, 55, 0.34)',
+        boxShadow:
+          '0 10px 26px rgba(3, 7, 16, 0.45), inset 0 1px 0 rgba(246, 226, 156, 0.1)',
         userSelect: 'none',
         WebkitUserSelect: 'none',
         touchAction: 'none',
+        maxWidth: '100%',
       }}
     >
-      {/* Left Thumbstick / D-Pad */}
-      <div
-        ref={padRef}
-        role="group"
-        aria-label="Joypad direzionale"
-        onPointerDown={(e) => {
-          e.preventDefault();
-          e.currentTarget.setPointerCapture(e.pointerId);
-          activePadPointerRef.current = e.pointerId;
-          updateStickFromPointer(e.clientX, e.clientY);
-        }}
-        onPointerMove={(e) => {
-          if (activePadPointerRef.current !== e.pointerId) return;
-          e.preventDefault();
-          updateStickFromPointer(e.clientX, e.clientY);
-        }}
-        onPointerUp={(e) => {
-          if (activePadPointerRef.current !== e.pointerId) return;
-          releaseStick();
-        }}
-        onPointerCancel={(e) => {
-          if (activePadPointerRef.current !== e.pointerId) return;
-          releaseStick();
-        }}
-        style={{
-          position: 'relative',
-          width: mode === '2way' ? 132 : 114,
-          height: mode === '2way' ? 76 : 114,
-          borderRadius: mode === '2way' ? 999 : '50%',
-          background: 'radial-gradient(circle at 50% 45%, rgba(34, 211, 238, 0.14), rgba(15, 23, 34, 0.92))',
-          border: '1.5px solid rgba(148, 163, 184, 0.3)',
-          boxShadow: 'inset 0 2px 12px rgba(0,0,0,0.65)',
-          touchAction: 'none',
-          flexShrink: 0,
-        }}
-      >
-        {mode === '4way' && (
-          <>
-            <span
-              style={{
-                position: 'absolute',
-                top: 7,
-                left: '50%',
-                transform: 'translateX(-50%)',
-                fontSize: 11,
-                color: uiState.up ? '#22d3ee' : 'rgba(148, 163, 184, 0.55)',
-                pointerEvents: 'none',
-              }}
-            >
-              ▲
-            </span>
-            <span
-              style={{
-                position: 'absolute',
-                bottom: 7,
-                left: '50%',
-                transform: 'translateX(-50%)',
-                fontSize: 11,
-                color: uiState.down ? '#22d3ee' : 'rgba(148, 163, 184, 0.55)',
-                pointerEvents: 'none',
-              }}
-            >
-              ▼
-            </span>
-          </>
-        )}
-        <span
-          style={{
-            position: 'absolute',
-            left: 9,
-            top: '50%',
-            transform: 'translateY(-50%)',
-            fontSize: 11,
-            color: uiState.left ? '#22d3ee' : 'rgba(148, 163, 184, 0.55)',
-            pointerEvents: 'none',
-          }}
-        >
-          ◀
-        </span>
-        <span
-          style={{
-            position: 'absolute',
-            right: 9,
-            top: '50%',
-            transform: 'translateY(-50%)',
-            fontSize: 11,
-            color: uiState.right ? '#22d3ee' : 'rgba(148, 163, 184, 0.55)',
-            pointerEvents: 'none',
-          }}
-        >
-          ▶
-        </span>
-
-        {/* Movable glass thumb knob */}
+      {/* Left Thumbstick / Luxury Hardware Dial */}
+      {is8Way ? (
         <div
+          role="group"
+          aria-label="Joypad direzionale 8 vie"
+          {...stickHandlers}
           style={{
-            position: 'absolute',
-            left: '50%',
-            top: '50%',
-            width: 44,
-            height: 44,
-            borderRadius: '50%',
-            transform: `translate(calc(-50% + ${uiState.x * 26}px), calc(-50% + ${uiState.y * 26}px))`,
-            background:
-              uiState.x !== 0 || uiState.y !== 0
-                ? 'radial-gradient(circle at 35% 30%, rgba(165, 243, 252, 0.5), rgba(34, 211, 238, 0.25))'
-                : 'radial-gradient(circle at 35% 30%, rgba(148, 163, 184, 0.35), rgba(30, 41, 59, 0.85))',
-            border: '1.5px solid rgba(207, 250, 254, 0.45)',
-            boxShadow:
-              uiState.x !== 0 || uiState.y !== 0
-                ? '0 0 14px rgba(34, 211, 238, 0.45)'
-                : '0 2px 8px rgba(0, 0, 0, 0.5)',
-            pointerEvents: 'none',
-            transition: activePadPointerRef.current === null ? 'transform 110ms ease-out' : 'none',
+            position: 'relative',
+            width: 162,
+            height: 150,
+            flexShrink: 0,
+            touchAction: 'none',
           }}
-        />
-      </div>
+        >
+          {SECTOR_8_LABELS.map((item) => {
+            const active = activeSector === item.sector;
+            return (
+              <span
+                key={item.sector}
+                className="mono"
+                style={{
+                  position: 'absolute',
+                  ...item.posStyle,
+                  fontSize: '0.57rem',
+                  fontWeight: active ? 800 : 700,
+                  letterSpacing: '0.01em',
+                  lineHeight: 1,
+                  padding: '2px 4px',
+                  borderRadius: 4,
+                  background: active ? 'rgba(0, 230, 255, 0.16)' : 'rgba(11, 18, 32, 0.72)',
+                  border: active
+                    ? '1px solid rgba(0, 230, 255, 0.55)'
+                    : '1px solid rgba(212, 175, 55, 0.2)',
+                  color: active ? '#00E6FF' : '#CBD5E1',
+                  boxShadow: active ? '0 0 8px rgba(0, 230, 255, 0.25)' : 'none',
+                  pointerEvents: 'none',
+                  whiteSpace: 'nowrap',
+                  transition: 'color 80ms ease, border-color 80ms ease',
+                }}
+              >
+                {item.label}
+              </span>
+            );
+          })}
 
-      {/* Right Arcade Action Buttons */}
+          {/* Centered Champagne-Gold Bezel & Dark Glass Socket */}
+          <div
+            ref={padRef}
+            style={{
+              position: 'absolute',
+              left: '50%',
+              top: '50%',
+              width: 82,
+              height: 82,
+              transform: 'translate(-50%, -50%)',
+              borderRadius: '50%',
+              background:
+                'radial-gradient(circle at 50% 40%, rgba(0, 230, 255, 0.13), #172434 56%, #09101D 100%)',
+              border: '2px solid rgba(212, 175, 55, 0.72)',
+              boxShadow:
+                '0 0 14px rgba(212, 175, 55, 0.14), inset 0 3px 12px rgba(0, 0, 0, 0.72)',
+              pointerEvents: 'none',
+            }}
+          >
+            {/* 8 radial notches around the gold ring */}
+            {SECTOR_8_LABELS.map((item) => {
+              const active = activeSector === item.sector;
+              return (
+                <span
+                  key={`tick-${item.sector}`}
+                  style={{
+                    position: 'absolute',
+                    left: '50%',
+                    top: '50%',
+                    width: 6,
+                    height: 2,
+                    borderRadius: 1,
+                    background: active ? '#00E6FF' : 'rgba(212, 175, 55, 0.55)',
+                    boxShadow: active ? '0 0 6px #00E6FF' : 'none',
+                    transformOrigin: '0 50%',
+                    transform: `rotate(${item.angleDeg}deg) translate(33px, -50%)`,
+                  }}
+                />
+              );
+            })}
+
+            {/* Movable dark glass & #00E6FF illuminated knob */}
+            <div
+              style={{
+                position: 'absolute',
+                left: '50%',
+                top: '50%',
+                width: 36,
+                height: 36,
+                borderRadius: '50%',
+                transform: `translate(calc(-50% + ${uiState.x * stickTravelPx}px), calc(-50% + ${uiState.y * stickTravelPx}px))`,
+                background: isStickActive
+                  ? 'radial-gradient(circle at 38% 32%, rgba(0, 230, 255, 0.65), rgba(23, 36, 52, 0.95) 68%)'
+                  : 'radial-gradient(circle at 35% 30%, rgba(203, 213, 225, 0.25), #172434 65%, #0B1220 100%)',
+                border: isStickActive
+                  ? '1.5px solid #00E6FF'
+                  : '1.5px solid rgba(212, 175, 55, 0.58)',
+                boxShadow: isStickActive
+                  ? '0 0 16px rgba(0, 230, 255, 0.52), inset 0 0 8px rgba(0, 230, 255, 0.35)'
+                  : '0 0 8px rgba(0, 230, 255, 0.16), 0 3px 8px rgba(0, 0, 0, 0.6)',
+                pointerEvents: 'none',
+                transition:
+                  activePadPointerRef.current === null ? 'transform 110ms ease-out' : 'none',
+              }}
+            >
+              <span
+                style={{
+                  position: 'absolute',
+                  left: '50%',
+                  top: '50%',
+                  width: 8,
+                  height: 8,
+                  borderRadius: '50%',
+                  transform: 'translate(-50%, -50%)',
+                  background: '#00E6FF',
+                  opacity: isStickActive ? 1 : 0.55,
+                  boxShadow: '0 0 8px #00E6FF',
+                }}
+              />
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div
+          ref={padRef}
+          role="group"
+          aria-label="Joypad direzionale"
+          {...stickHandlers}
+          style={{
+            position: 'relative',
+            width: mode === '2way' ? 132 : 114,
+            height: mode === '2way' ? 76 : 114,
+            borderRadius: mode === '2way' ? 999 : '50%',
+            background:
+              'radial-gradient(circle at 50% 42%, rgba(0, 230, 255, 0.12), #172434 58%, #09101D 100%)',
+            border: '2px solid rgba(212, 175, 55, 0.62)',
+            boxShadow:
+              '0 0 14px rgba(212, 175, 55, 0.12), inset 0 3px 12px rgba(0, 0, 0, 0.72)',
+            touchAction: 'none',
+            flexShrink: 0,
+          }}
+        >
+          {mode === '4way' && (
+            <>
+              <span
+                style={{
+                  position: 'absolute',
+                  top: 7,
+                  left: '50%',
+                  transform: 'translateX(-50%)',
+                  fontSize: 11,
+                  color: uiState.up ? '#00E6FF' : 'rgba(212, 175, 55, 0.62)',
+                  pointerEvents: 'none',
+                }}
+              >
+                ▲
+              </span>
+              <span
+                style={{
+                  position: 'absolute',
+                  bottom: 7,
+                  left: '50%',
+                  transform: 'translateX(-50%)',
+                  fontSize: 11,
+                  color: uiState.down ? '#00E6FF' : 'rgba(212, 175, 55, 0.62)',
+                  pointerEvents: 'none',
+                }}
+              >
+                ▼
+              </span>
+            </>
+          )}
+          <span
+            style={{
+              position: 'absolute',
+              left: 9,
+              top: '50%',
+              transform: 'translateY(-50%)',
+              fontSize: 11,
+              color: uiState.left ? '#00E6FF' : 'rgba(212, 175, 55, 0.62)',
+              pointerEvents: 'none',
+            }}
+          >
+            ◀
+          </span>
+          <span
+            style={{
+              position: 'absolute',
+              right: 9,
+              top: '50%',
+              transform: 'translateY(-50%)',
+              fontSize: 11,
+              color: uiState.right ? '#00E6FF' : 'rgba(212, 175, 55, 0.62)',
+              pointerEvents: 'none',
+            }}
+          >
+            ▶
+          </span>
+
+          {/* Movable luxury smoked-glass thumb knob with #00E6FF pilot core */}
+          <div
+            style={{
+              position: 'absolute',
+              left: '50%',
+              top: '50%',
+              width: 44,
+              height: 44,
+              borderRadius: '50%',
+              transform: `translate(calc(-50% + ${uiState.x * stickTravelPx}px), calc(-50% + ${uiState.y * stickTravelPx}px))`,
+              background: isStickActive
+                ? 'radial-gradient(circle at 38% 32%, rgba(0, 230, 255, 0.62), rgba(23, 36, 52, 0.96) 68%)'
+                : 'radial-gradient(circle at 35% 30%, rgba(203, 213, 225, 0.25), #172434 65%, #0B1220 100%)',
+              border: isStickActive
+                ? '1.5px solid #00E6FF'
+                : '1.5px solid rgba(212, 175, 55, 0.56)',
+              boxShadow: isStickActive
+                ? '0 0 16px rgba(0, 230, 255, 0.48)'
+                : '0 0 8px rgba(0, 230, 255, 0.14), 0 3px 8px rgba(0, 0, 0, 0.55)',
+              pointerEvents: 'none',
+              transition:
+                activePadPointerRef.current === null ? 'transform 110ms ease-out' : 'none',
+            }}
+          >
+            <span
+              style={{
+                position: 'absolute',
+                left: '50%',
+                top: '50%',
+                width: 9,
+                height: 9,
+                borderRadius: '50%',
+                transform: 'translate(-50%, -50%)',
+                background: '#00E6FF',
+                opacity: isStickActive ? 1 : 0.52,
+                boxShadow: '0 0 8px #00E6FF',
+              }}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Right Hardware Action Buttons */}
       <div
         style={{
           display: 'flex',
           alignItems: 'center',
-          gap: 12,
+          gap: is8Way ? 8 : 11,
           flexShrink: 0,
         }}
       >
@@ -416,21 +677,23 @@ export function VirtualJoypad({
           onPointerUp={() => setAction('A', false)}
           onPointerCancel={() => setAction('A', false)}
           style={{
-            width: 66,
-            height: 66,
+            width: btnSize,
+            height: btnSize,
             borderRadius: '50%',
             border: `2px solid ${styleA.border}`,
             background: uiState.actionA ? styleA.border : styleA.bg,
-            color: uiState.actionA ? '#0b1016' : styleA.text,
-            boxShadow: uiState.actionA ? `${styleA.glow}, inset 0 0 10px rgba(255,255,255,0.4)` : styleA.glow,
+            color: uiState.actionA ? '#0B1220' : styleA.text,
+            boxShadow: uiState.actionA
+              ? `${styleA.glow}, inset 0 0 10px rgba(255,255,255,0.4)`
+              : styleA.glow,
             fontWeight: 800,
-            fontSize: '0.78rem',
-            letterSpacing: '0.04em',
+            fontSize: is8Way ? '0.72rem' : '0.78rem',
+            letterSpacing: '0.03em',
             cursor: 'pointer',
             touchAction: 'none',
             transform: uiState.actionA ? 'scale(0.94)' : 'scale(1)',
             transition: 'transform 70ms ease',
-            marginTop: showB ? 18 : 0,
+            marginTop: showB ? (is8Way ? 14 : 18) : 0,
           }}
         >
           {labelA}
@@ -447,21 +710,23 @@ export function VirtualJoypad({
             onPointerUp={() => setAction('B', false)}
             onPointerCancel={() => setAction('B', false)}
             style={{
-              width: 66,
-              height: 66,
+              width: btnSize,
+              height: btnSize,
               borderRadius: '50%',
               border: `2px solid ${styleB.border}`,
               background: uiState.actionB ? styleB.border : styleB.bg,
-              color: uiState.actionB ? '#0b1016' : styleB.text,
-              boxShadow: uiState.actionB ? `${styleB.glow}, inset 0 0 10px rgba(255,255,255,0.4)` : styleB.glow,
+              color: uiState.actionB ? '#0B1220' : styleB.text,
+              boxShadow: uiState.actionB
+                ? `${styleB.glow}, inset 0 0 10px rgba(255,255,255,0.4)`
+                : styleB.glow,
               fontWeight: 800,
-              fontSize: '0.78rem',
-              letterSpacing: '0.04em',
+              fontSize: is8Way ? '0.66rem' : '0.74rem',
+              letterSpacing: '0.02em',
               cursor: 'pointer',
               touchAction: 'none',
               transform: uiState.actionB ? 'scale(0.94)' : 'scale(1)',
               transition: 'transform 70ms ease',
-              marginBottom: 18,
+              marginBottom: is8Way ? 14 : 18,
             }}
           >
             {labelB}

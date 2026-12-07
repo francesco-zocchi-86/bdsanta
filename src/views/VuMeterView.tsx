@@ -137,8 +137,10 @@ export function VuMeterView({ onNavigate }: VuMeterViewProps) {
       <section className="panel stack">
         <div className="panel-header" style={{ marginBottom: 0 }}>
           <div>
-            <h2 className="panel-title">VU Meter</h2>
-            <p className="panel-subtitle">Vocal Unstability Meter</p>
+            <h2 className="panel-title">VU Meter · Vocal Unstability</h2>
+            <p className="panel-subtitle">
+              ANDREA DSP™ AGC Monitor · {VU_PHRASES.length} cue vocali
+            </p>
           </div>
           <LevelBadge level={metrics.level} compact />
         </div>
@@ -155,7 +157,7 @@ export function VuMeterView({ onNavigate }: VuMeterViewProps) {
         <div className="vu-metrics-bar">
           <div className="vu-metric-cell">
             <span className="vu-metric-label">dBFS rel.</span>
-            <span className="vu-metric-value">
+            <span className="vu-metric-value" style={{ color: '#00E6FF' }}>
               {metrics.smoothedDb <= DB_FLOOR + 0.2
                 ? '-∞'
                 : `${metrics.smoothedDb.toFixed(1)} dB`}
@@ -163,8 +165,8 @@ export function VuMeterView({ onNavigate }: VuMeterViewProps) {
           </div>
 
           <div className="vu-metric-cell">
-            <span className="vu-metric-label">Peak</span>
-            <span className="vu-metric-value">
+            <span className="vu-metric-label">Peak Hold</span>
+            <span className="vu-metric-value" style={{ color: '#F6E29C' }}>
               {metrics.peakHoldDb <= DB_FLOOR + 0.2
                 ? '-∞'
                 : `${metrics.peakHoldDb.toFixed(1)} dB`}
@@ -247,7 +249,9 @@ export function VuMeterView({ onNavigate }: VuMeterViewProps) {
           <div className="stack" style={{ gap: 6 }}>
             <div className="row-between" style={{ fontSize: '0.78rem' }}>
               <span className="muted">Calibrazione rumore ambiente (3s)...</span>
-              <span className="mono">{Math.round(metrics.calibrationProgress * 100)}%</span>
+              <span className="mono" style={{ color: '#00E6FF' }}>
+                {Math.round(metrics.calibrationProgress * 100)}%
+              </span>
             </div>
             <div className="progress-bar">
               <div
@@ -267,7 +271,7 @@ export function VuMeterView({ onNavigate }: VuMeterViewProps) {
         {ENABLE_SIM_MODE && status === 'simulation' && (
           <div className="sim-panel stack" style={{ gap: 10 }}>
             <div className="row-between">
-              <span className="badge badge-amber mono">[SIMULAZIONE TEST]</span>
+              <span className="badge badge-gold mono">[SIMULAZIONE TEST]</span>
               <button
                 type="button"
                 className={simWaveEnabled ? 'chip chip-active' : 'chip'}
@@ -281,7 +285,9 @@ export function VuMeterView({ onNavigate }: VuMeterViewProps) {
             <div className="slider-row">
               <div className="slider-row-head">
                 <label htmlFor="vu-sim-db">Livello simulato</label>
-                <span className="mono">{simDb.toFixed(1)} dBFS</span>
+                <span className="mono" style={{ color: '#00E6FF' }}>
+                  {simDb.toFixed(1)} dBFS
+                </span>
               </div>
               <input
                 id="vu-sim-db"
@@ -323,9 +329,9 @@ export function VuMeterView({ onNavigate }: VuMeterViewProps) {
             onClick={() => setShowParams((prev) => !prev)}
           >
             <span className="row" style={{ gap: 8 }}>
-              <SlidersHorizontal size={15} aria-hidden="true" />
+              <SlidersHorizontal size={15} style={{ color: '#D4AF37' }} aria-hidden="true" />
               <span>
-                Parametri VU (Soglia {config.thresholdDb.toFixed(0)} dBFS)
+                Parametri DSP (Soglia {config.thresholdDb.toFixed(0)} dBFS)
               </span>
             </span>
             {showParams ? (
@@ -340,7 +346,9 @@ export function VuMeterView({ onNavigate }: VuMeterViewProps) {
               <div className="slider-row">
                 <div className="slider-row-head">
                   <label htmlFor="vu-threshold">Threshold</label>
-                  <span className="mono">{config.thresholdDb.toFixed(1)} dBFS</span>
+                  <span className="mono" style={{ color: '#F6E29C' }}>
+                    {config.thresholdDb.toFixed(1)} dBFS
+                  </span>
                 </div>
                 <input
                   id="vu-threshold"
@@ -425,7 +433,7 @@ export function VuMeterView({ onNavigate }: VuMeterViewProps) {
         {lastPhrase && (
           <div className="alert-toast stack" style={{ gap: 8 }}>
             <div className="row-between">
-              <span className="badge badge-amber mono">
+              <span className="badge badge-gold mono">
                 CUE · {bandLabel(lastPhrase.band)}
               </span>
               {metrics.cooldownRemainingSec > 0 && (

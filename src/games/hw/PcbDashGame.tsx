@@ -212,6 +212,7 @@ export function PcbDashGame() {
     score: 0,
     collected: 0,
     status: 'playing' as BoardStatus,
+    waitingStart: true,
     dir: 'right' as DPadDirection,
     dirQueue: [] as DPadDirection[],
     trail: [
@@ -298,6 +299,7 @@ export function PcbDashGame() {
       }
       s.collected = 0;
       s.status = 'playing';
+      s.waitingStart = true;
       s.dir = 'right';
       s.dirQueue = [];
       s.trail = [
@@ -346,6 +348,14 @@ export function PcbDashGame() {
   const handleDirectionTap = useCallback((dir: DPadDirection) => {
     const s = simRef.current;
     if (s.status !== 'playing') return;
+    if (s.waitingStart) {
+      if (!isOpposite(dir, s.dir)) {
+        s.dir = dir;
+        s.waitingStart = false;
+        s.stepAccum = 0;
+      }
+      return;
+    }
     const lastPlanned = s.dirQueue.length > 0 ? s.dirQueue[s.dirQueue.length - 1] : s.dir;
     if (dir !== lastPlanned && !isOpposite(dir, lastPlanned) && s.dirQueue.length < 2) {
       s.dirQueue.push(dir);
@@ -354,10 +364,22 @@ export function PcbDashGame() {
 
   const handleJoypadChange = useCallback((state: JoypadState) => {
     boostHeldRef.current = state.actionA;
-  }, []);
+    const s = simRef.current;
+    if (s.status === 'playing' && s.waitingStart) {
+      if (state.up) handleDirectionTap('up');
+      else if (state.down) handleDirectionTap('down');
+      else if (state.right) handleDirectionTap('right');
+      else if (state.left) handleDirectionTap('left');
+    }
+  }, [handleDirectionTap]);
 
   const handlePressBoost = useCallback(() => {
-    simRef.current.boostFlash = 0.35;
+    const s = simRef.current;
+    if (s.status === 'playing' && s.waitingStart) {
+      s.waitingStart = false;
+      s.stepAccum = 0;
+    }
+    s.boostFlash = 0.35;
   }, []);
 
   const handlePressReset = useCallback(() => {
@@ -376,7 +398,7 @@ export function PcbDashGame() {
     let lastSlowSec = 0;
 
     const tick = (now: number) => {
-      const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
+      const dt = Math.min(0.035, Math.max(0.001, (now - lastTs) / 1000));
       lastTs = now;
       const s = simRef.current;
       s.pulseTime += dt;
@@ -404,7 +426,7 @@ export function PcbDashGame() {
           .filter((sp) => sp.life > 0);
       }
 
-      if (s.status === 'playing') {
+      if (s.status === 'playing' && !s.waitingStart) {
         const baseStepInterval = Math.max(0.11, 0.205 - (s.level - 1) * 0.018);
         let stepInterval = baseStepInterval;
         if (s.slowTimer > 0) stepInterval *= 1.65;
@@ -536,7 +558,7 @@ export function PcbDashGame() {
         ctx.save();
         ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
 
-        // Deep emerald solder mask substrate
+        // Matte Midnight-Navy #0B1220 PCB Substrate + 24k ENIG Gold #D4AF37 Traces
         const bgGrad = ctx.createRadialGradient(
           CANVAS_W * 0.5,
           CANVAS_H * 0.45,
@@ -545,13 +567,14 @@ export function PcbDashGame() {
           CANVAS_H * 0.5,
           CANVAS_W * 0.72,
         );
-        bgGrad.addColorStop(0, '#0a2b20');
-        bgGrad.addColorStop(1, '#041610');
+        bgGrad.addColorStop(0, '#172434');
+        bgGrad.addColorStop(0.6, '#0B1220');
+        bgGrad.addColorStop(1, '#060B15');
         ctx.fillStyle = bgGrad;
         ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
-        // Subtle copper routing grid & ground plane vias
-        ctx.strokeStyle = 'rgba(52, 211, 153, 0.08)';
+        // Subtle ENIG gold routing grid
+        ctx.strokeStyle = 'rgba(212, 175, 55, 0.08)';
         ctx.lineWidth = 1;
         for (let c = 0; c <= COLS; c += 1) {
           ctx.beginPath();
@@ -566,7 +589,7 @@ export function PcbDashGame() {
           ctx.stroke();
         }
 
-        // ENIG Gold Corner Fiducials & Mounting Holes
+        // ENIG Gold 24k Corner Fiducials & Mounting Holes
         const fiducials: GridPt[] = [
           { x: 10, y: 10 },
           { x: CANVAS_W - 10, y: 10 },
@@ -574,61 +597,74 @@ export function PcbDashGame() {
           { x: CANVAS_W - 10, y: CANVAS_H - 10 },
         ];
         for (const f of fiducials) {
+          const fg = ctx.createRadialGradient(f.x - 1.5, f.y - 1.5, 0.5, f.x, f.y, 5.5);
+          fg.addColorStop(0, '#FFF2B8');
+          fg.addColorStop(0.6, '#D4AF37');
+          fg.addColorStop(1, '#8F6F1A');
           ctx.beginPath();
           ctx.arc(f.x, f.y, 5, 0, Math.PI * 2);
-          ctx.fillStyle = '#d97706';
+          ctx.fillStyle = fg;
           ctx.fill();
           ctx.beginPath();
-          ctx.arc(f.x, f.y, 2.2, 0, Math.PI * 2);
-          ctx.fillStyle = '#041610';
+          ctx.arc(f.x, f.y, 2.1, 0, Math.PI * 2);
+          ctx.fillStyle = '#0B1220';
           ctx.fill();
         }
 
-        // Silkscreened IC Chips (DSP, FPGA, PLL) on PCB substrate
+        // Realistic 3D IC Chips (DSP, FPGA, PLL) with Gold ENIG Leads & Epoxy Bevel
         for (const ic of cfg.ics) {
           const ix = ic.gx * CELL + 2;
           const iy = ic.gy * CELL + 2;
           const iw = ic.gw * CELL - 4;
           const ih = ic.gh * CELL - 4;
 
-          // Silver gull-wing leads
-          ctx.fillStyle = 'rgba(203, 213, 225, 0.45)';
+          // Gold ENIG gull-wing leads
+          ctx.fillStyle = '#D4AF37';
           const pinCountX = Math.max(3, ic.gw * 2);
           for (let i = 0; i < pinCountX; i += 1) {
             const px = ix + 4 + (i * (iw - 8)) / Math.max(1, pinCountX - 1);
-            ctx.fillRect(px - 1.2, iy - 2.5, 2.4, 3);
-            ctx.fillRect(px - 1.2, iy + ih - 0.5, 2.4, 3);
+            ctx.fillRect(px - 1.2, iy - 3, 2.4, 3.5);
+            ctx.fillRect(px - 1.2, iy + ih - 0.5, 2.4, 3.5);
           }
 
-          // Epoxy package & white silkscreen frame
-          ctx.fillStyle = 'rgba(12, 18, 26, 0.72)';
+          // 3D beveled epoxy package
+          const icGrad = ctx.createLinearGradient(ix, iy, ix + iw, iy + ih);
+          icGrad.addColorStop(0, '#2C3E50');
+          icGrad.addColorStop(0.5, '#172434');
+          icGrad.addColorStop(1, '#0B1220');
+          ctx.fillStyle = icGrad;
           ctx.fillRect(ix, iy, iw, ih);
-          ctx.strokeStyle = 'rgba(248, 250, 252, 0.42)';
-          ctx.lineWidth = 1;
+
+          ctx.strokeStyle = 'rgba(212, 175, 55, 0.65)';
+          ctx.lineWidth = 1.1;
           ctx.strokeRect(ix, iy, iw, ih);
 
-          // Pin-1 silkscreen dot
+          // Top chamfer highlight
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+          ctx.fillRect(ix + 1, iy + 1, iw - 2, 2.5);
+
+          // Pin-1 gold marker
           ctx.beginPath();
-          ctx.arc(ix + 5, iy + 5, 1.5, 0, Math.PI * 2);
-          ctx.fillStyle = 'rgba(248, 250, 252, 0.65)';
+          ctx.arc(ix + 5, iy + 5, 1.7, 0, Math.PI * 2);
+          ctx.fillStyle = '#D4AF37';
           ctx.fill();
 
           ctx.font = '700 8px JetBrains Mono, monospace';
-          ctx.fillStyle = 'rgba(241, 245, 249, 0.68)';
+          ctx.fillStyle = '#E2E8F0';
           ctx.textAlign = 'center';
           ctx.fillText(ic.label, ix + iw / 2, iy + ih / 2 + 3);
           ctx.textAlign = 'left';
         }
 
-        // White PCB Silkscreen Legend
+        // White/Gold PCB Silkscreen Legend
         ctx.font = '700 8.5px JetBrains Mono, monospace';
-        ctx.fillStyle = 'rgba(241, 245, 249, 0.45)';
+        ctx.fillStyle = 'rgba(246, 226, 156, 0.65)';
         ctx.fillText(`PCB:${cfg.code}`, 20, 13);
-        ctx.fillText('Z0=50Ω · ENIG', CANVAS_W - 88, 13);
+        ctx.fillText('Z0=50Ω · 24K ENIG', CANVAS_W - 102, 13);
         ctx.fillText(`REV_${s.level}.0/5`, 20, CANVAS_H - 6);
 
-        // ENIG Gold Board Keepout Frame
-        ctx.strokeStyle = 'rgba(245, 158, 11, 0.42)';
+        // 24k Gold Keepout Frame
+        ctx.strokeStyle = 'rgba(212, 175, 55, 0.58)';
         ctx.lineWidth = 2;
         ctx.strokeRect(1, 1, CANVAS_W - 2, CANVAS_H - 2);
 
@@ -718,7 +754,7 @@ export function PcbDashGame() {
           ctx.fillText('OUT', s.clkOut.x * CELL + 3, s.clkOut.y * CELL + 12.5);
         }
 
-        // Glowing Electric Copper Trace
+        // Glowing 24k Gold ENIG Trace + Cyan Clock Core
         if (s.trail.length > 1) {
           ctx.beginPath();
           s.trail.forEach((seg, idx) => {
@@ -731,26 +767,26 @@ export function PcbDashGame() {
           ctx.lineJoin = 'round';
 
           ctx.shadowColor = boostHeldRef.current
-            ? '#fbbf24'
+            ? '#D4AF37'
             : s.hasShield
-              ? '#38bdf8'
-              : '#34d399';
+              ? '#00E6FF'
+              : '#D4AF37';
           ctx.shadowBlur = 10;
           ctx.strokeStyle = boostHeldRef.current
-            ? '#f59e0b'
+            ? '#F6E29C'
             : s.slowTimer > 0
-              ? '#38bdf8'
-              : '#10b981';
+              ? '#00E6FF'
+              : '#D4AF37';
           ctx.lineWidth = 7.5;
           ctx.stroke();
 
           ctx.shadowBlur = 0;
-          ctx.strokeStyle = boostHeldRef.current ? '#fef3c7' : '#67e8f9';
+          ctx.strokeStyle = boostHeldRef.current ? '#FFF2B8' : '#00E6FF';
           ctx.lineWidth = 2.4;
           ctx.stroke();
         }
 
-        // Clock Pulse Head + Optional Shield Aura
+        // Cyan #00E6FF Clock Pulse Head
         const head = s.trail[0];
         const hx = head.x * CELL + CELL / 2;
         const hy = head.y * CELL + CELL / 2;
@@ -758,7 +794,7 @@ export function PcbDashGame() {
         if (s.hasShield) {
           ctx.beginPath();
           ctx.arc(hx, hy, 11 + Math.sin(s.pulseTime * 8) * 1.2, 0, Math.PI * 2);
-          ctx.strokeStyle = '#38bdf8';
+          ctx.strokeStyle = '#00E6FF';
           ctx.lineWidth = 2;
           ctx.stroke();
         }
@@ -767,13 +803,11 @@ export function PcbDashGame() {
         ctx.arc(hx, hy, 7, 0, Math.PI * 2);
         ctx.fillStyle =
           s.status === 'fault'
-            ? '#ef4444'
+            ? '#EF4444'
             : boostHeldRef.current
-              ? '#fbbf24'
-              : s.hasShield
-                ? '#38bdf8'
-                : '#22d3ee';
-        ctx.shadowColor = s.status === 'fault' ? '#ef4444' : '#22d3ee';
+              ? '#F6E29C'
+              : '#00E6FF';
+        ctx.shadowColor = s.status === 'fault' ? '#EF4444' : '#00E6FF';
         ctx.shadowBlur = 14;
         ctx.fill();
         ctx.shadowBlur = 0;
@@ -800,6 +834,20 @@ export function PcbDashGame() {
           ctx.fillText(s.bannerText, CANVAS_W / 2, 34);
           ctx.textAlign = 'left';
           ctx.globalAlpha = 1;
+        }
+
+        // Safe Start Prompt until first direction chosen
+        if (s.status === 'playing' && s.waitingStart) {
+          ctx.fillStyle = 'rgba(11, 18, 32, 0.86)';
+          ctx.fillRect(CANVAS_W / 2 - 134, CANVAS_H - 52, 268, 34);
+          ctx.strokeStyle = '#D4AF37';
+          ctx.lineWidth = 1.4;
+          ctx.strokeRect(CANVAS_W / 2 - 134, CANVAS_H - 52, 268, 34);
+          ctx.font = '800 9.5px JetBrains Mono, monospace';
+          ctx.fillStyle = '#00E6FF';
+          ctx.textAlign = 'center';
+          ctx.fillText('SCEGLI DIREZIONE PER AVVIARE IL CLOCK', CANVAS_W / 2, CANVAS_H - 31);
+          ctx.textAlign = 'left';
         }
 
         // End Overlays

@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Activity, Gamepad2, Volume2, VolumeX, Wind } from 'lucide-react';
+import { Activity, Gamepad2, Home, Volume2, VolumeX, Wind } from 'lucide-react';
 import type { AppRoute, ViewId } from '../types';
 import {
   isGlobalAudioMuted,
@@ -7,6 +7,7 @@ import {
   toggleGlobalAudioMuted,
 } from '../utils/audioSettings';
 import { setMusicMuted } from '../utils/musicPlayer';
+import { BrandLogo } from './BrandLogo';
 
 export interface NavShellProps {
   activeView: ViewId;
@@ -19,6 +20,7 @@ const TOP_TABS: ReadonlyArray<{
   label: string;
   icon: typeof Activity;
 }> = [
+  { view: 'home', label: 'Home', icon: Home },
   { view: 'vu', label: 'VU Meter', icon: Activity },
   { view: 'zen', label: 'Zen', icon: Wind },
   { view: 'reset', label: 'Reset', icon: Gamepad2 },
@@ -59,41 +61,48 @@ export function NavShell({ activeView, onNavigate, children }: NavShellProps) {
       <header className="top-header">
         <div className="top-header-inner">
           <div className="top-brand-row">
-            <div className="top-brand-left">
-              <h1 className="top-brand-title">
-                <span className="brand-dot" aria-hidden="true" />
-                <span>ANDREACALM™</span>
-              </h1>
-              <span className="top-brand-sub">BDSanta 2026</span>
-            </div>
+            <button
+              type="button"
+              className="top-brand-left"
+              onClick={() => onNavigate({ view: 'home' })}
+              aria-label="Torna alla Home di ANDREA DSP"
+              style={{
+                border: 'none',
+                background: 'transparent',
+                padding: 0,
+                textAlign: 'left',
+                cursor: 'pointer',
+              }}
+            >
+              <BrandLogo size={32} />
+              <div className="top-brand-copy">
+                <h1 className="top-brand-title">
+                  <span>ANDREA DSP</span>
+                  <span className="top-brand-tm">™</span>
+                </h1>
+                <span className="top-brand-sub">
+                  Digital Serenity Processor · BdSanta 2026
+                </span>
+              </div>
+            </button>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <div className="top-actions">
               <button
                 type="button"
+                className={globalMuted ? 'top-audio-pill muted-state' : 'top-audio-pill'}
                 onClick={handleToggleGlobalMute}
-                aria-label={globalMuted ? 'Attiva audio giochi' : 'Silenzia audio giochi'}
-                title={globalMuted ? 'Audio giochi silenziato (tocca per attivare)' : 'Audio giochi attivo (tocca per mutare)'}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 4,
-                  height: 30,
-                  padding: '0 9px',
-                  borderRadius: 999,
-                  border: globalMuted
-                    ? '1px solid rgba(239, 68, 68, 0.45)'
-                    : '1px solid rgba(34, 211, 238, 0.35)',
-                  background: globalMuted
-                    ? 'rgba(239, 68, 68, 0.14)'
-                    : 'rgba(34, 211, 238, 0.12)',
-                  color: globalMuted ? '#fca5a5' : '#cffafe',
-                  fontSize: '0.72rem',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                }}
+                aria-label={globalMuted ? 'Attiva audio globale' : 'Silenzia audio globale'}
+                title={
+                  globalMuted
+                    ? 'Audio silenziato (tocca per attivare)'
+                    : 'Audio attivo (tocca per mutare)'
+                }
               >
-                {globalMuted ? <VolumeX size={14} aria-hidden="true" /> : <Volume2 size={14} aria-hidden="true" />}
+                {globalMuted ? (
+                  <VolumeX size={14} aria-hidden="true" />
+                ) : (
+                  <Volume2 size={14} aria-hidden="true" />
+                )}
                 <span>{globalMuted ? 'Muto' : 'Audio'}</span>
               </button>
 
