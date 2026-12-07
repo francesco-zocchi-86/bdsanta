@@ -110,6 +110,52 @@ const DEFAULT_CARD_META: ZenCardMeta = {
   fallbackAccent: '#00E6FF',
 };
 
+type StageAmbience = {
+  background: string;
+  borderColor: string;
+  headerBorderColor: string;
+};
+
+const ZEN_STAGE_AMBIENCE: Record<string, StageAmbience> = {
+  'morning-boot': {
+    background:
+      'radial-gradient(ellipse 84% 58% at 50% 42%, rgba(212, 175, 55, 0.14), rgba(0, 230, 255, 0.08) 38%, rgba(23, 36, 52, 0.9) 66%, rgba(11, 18, 32, 0.99) 100%)',
+    borderColor: 'rgba(212, 175, 55, 0.36)',
+    headerBorderColor: 'rgba(212, 175, 55, 0.24)',
+  },
+  'pre-meeting-buffer': {
+    background:
+      'radial-gradient(ellipse 86% 58% at 50% 42%, rgba(0, 230, 255, 0.13), rgba(203, 213, 225, 0.06) 40%, rgba(23, 36, 52, 0.9) 66%, rgba(11, 18, 32, 0.99) 100%)',
+    borderColor: 'rgba(0, 230, 255, 0.32)',
+    headerBorderColor: 'rgba(212, 175, 55, 0.2)',
+  },
+  'emergency-cooling': {
+    background:
+      'radial-gradient(ellipse 88% 60% at 50% 42%, rgba(0, 230, 255, 0.14), rgba(20, 184, 166, 0.09) 42%, rgba(20, 35, 52, 0.9) 68%, rgba(11, 18, 32, 0.99) 100%)',
+    borderColor: 'rgba(45, 212, 191, 0.34)',
+    headerBorderColor: 'rgba(0, 230, 255, 0.2)',
+  },
+  'incremental-peace': {
+    background:
+      'radial-gradient(ellipse 86% 58% at 50% 42%, rgba(16, 185, 129, 0.14), rgba(212, 175, 55, 0.08) 42%, rgba(21, 36, 50, 0.9) 68%, rgba(11, 18, 32, 0.99) 100%)',
+    borderColor: 'rgba(16, 185, 129, 0.34)',
+    headerBorderColor: 'rgba(212, 175, 55, 0.24)',
+  },
+  'smart-working-reset': {
+    background:
+      'radial-gradient(ellipse 86% 58% at 50% 42%, rgba(167, 139, 250, 0.14), rgba(212, 175, 55, 0.07) 42%, rgba(22, 31, 56, 0.9) 68%, rgba(11, 18, 32, 0.99) 100%)',
+    borderColor: 'rgba(167, 139, 250, 0.34)',
+    headerBorderColor: 'rgba(212, 175, 55, 0.22)',
+  },
+};
+
+const DEFAULT_STAGE_AMBIENCE: StageAmbience = {
+  background:
+    'radial-gradient(ellipse 88% 58% at 50% 42%, rgba(0, 230, 255, 0.12), rgba(23, 36, 52, 0.88) 62%, rgba(11, 18, 32, 0.98) 100%)',
+  borderColor: 'rgba(212, 175, 55, 0.28)',
+  headerBorderColor: 'rgba(212, 175, 55, 0.2)',
+};
+
 function formatMmSs(totalSeconds: number): string {
   const clamped = Math.max(0, Math.floor(totalSeconds));
   const mins = Math.floor(clamped / 60);
@@ -697,6 +743,8 @@ export function ZenView({ initialSessionId, onSessionChange }: ZenViewProps) {
   const musicOn = !musicState.muted;
   const isFreshPreStart =
     !isCompleted && !activeCueText && elapsedSec <= 0.05;
+  const stageAmbience =
+    ZEN_STAGE_AMBIENCE[activeSession.id] ?? DEFAULT_STAGE_AMBIENCE;
 
   return (
     <section
@@ -705,10 +753,10 @@ export function ZenView({ initialSessionId, onSessionChange }: ZenViewProps) {
         position: 'relative',
         borderRadius: 22,
         padding: '8px 10px 16px',
-        border: '1px solid rgba(212, 175, 55, 0.28)',
-        background:
-          'radial-gradient(ellipse 88% 58% at 50% 42%, rgba(0, 230, 255, 0.12), rgba(23, 36, 52, 0.88) 62%, rgba(11, 18, 32, 0.98) 100%)',
-        boxShadow: '0 22px 52px rgba(2, 6, 14, 0.5)',
+        border: `1px solid ${stageAmbience.borderColor}`,
+        background: stageAmbience.background,
+        boxShadow:
+          '0 22px 52px rgba(2, 6, 14, 0.55), inset 0 1px 0 rgba(226, 232, 240, 0.08)',
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'space-between',
@@ -716,6 +764,7 @@ export function ZenView({ initialSessionId, onSessionChange }: ZenViewProps) {
         minHeight: 'min(560px, calc(100dvh - 154px))',
         overflow: 'hidden',
         minWidth: 0,
+        transition: 'background 0.4s ease, border-color 0.4s ease',
       }}
     >
       {/* Thin Top Bar: <- Modalità · Session Title · MM:SS / MM:SS */}
@@ -726,7 +775,7 @@ export function ZenView({ initialSessionId, onSessionChange }: ZenViewProps) {
           justifyContent: 'space-between',
           gap: 6,
           paddingBottom: 8,
-          borderBottom: '1px solid rgba(212, 175, 55, 0.2)',
+          borderBottom: `1px solid ${stageAmbience.headerBorderColor}`,
           minWidth: 0,
         }}
       >
@@ -809,6 +858,7 @@ export function ZenView({ initialSessionId, onSessionChange }: ZenViewProps) {
           running={running}
           elapsedSec={elapsedSec}
           onToggleRun={handleToggleRun}
+          theme={activeSession.id}
         />
       </div>
 

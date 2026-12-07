@@ -12,6 +12,7 @@ import { VirtualJoypad, type JoypadState } from '../components/VirtualJoypad';
 import { ChiptuneSynth } from '../utils/chiptune';
 
 type MissionId = 'docking' | 'miller' | 'mann' | 'slingshot';
+type MissionLevel = 1 | 2 | 3;
 type MissionPhase = 'briefing' | 'playing' | 'won' | 'lost';
 type Tone = 'cyan' | 'amber' | 'green' | 'danger' | 'neutral';
 type JoypadTone = 'amber' | 'cyan' | 'green' | 'danger';
@@ -24,6 +25,8 @@ interface HudMetric {
 
 interface HudSnapshot {
   phase: MissionPhase;
+  level: MissionLevel;
+  levelBadge: string;
   metrics: [HudMetric, HudMetric, HudMetric];
   pillText: string;
   pillTone: Tone;
@@ -49,15 +52,74 @@ interface MissionMeta {
   loseBody: string;
 }
 
+interface DockingLevelSpec {
+  level: MissionLevel;
+  label: string;
+  targetRpm: number;
+  startRpm: number;
+  rpmTol: number;
+  distTol: number;
+  centrifMult: number;
+  lockRate: number;
+  joke: string;
+}
+
+interface MillerLevelSpec {
+  level: MissionLevel;
+  label: string;
+  waveHeightLabel: string;
+  waveHeightFactor: number;
+  gravity: number;
+  itemSpeedMult: number;
+  progressMult: number;
+  wavePushOffset: number;
+  joke: string;
+}
+
+interface MannLevelSpec {
+  level: MissionLevel;
+  label: string;
+  stormName: string;
+  targetBlocks: number;
+  maxConcurrent: number;
+  spawnBase: number;
+  spawnMin: number;
+  fallSpeedBase: number;
+  iceGravity: number;
+  heavyMod: number;
+  dualChance: number;
+  joke: string;
+}
+
+interface SlingshotBuoy {
+  rx: number;
+  ry: number;
+  collected: boolean;
+  label: string;
+}
+
+interface HoleSpec {
+  name: string;
+  launchDx: number;
+  launchDy: number;
+  defaultAngle: number;
+  defaultPower: number;
+  previewSteps: number;
+  buoys: ReadonlyArray<{ rx: number; ry: number; label: string }>;
+  joke: string;
+}
+
 interface ImageAsset {
   img: HTMLImageElement | null;
   feathered: HTMLCanvasElement | null;
   ready: boolean;
 }
 
-interface Star2D {
+interface Star3D {
   nx: number;
   ny: number;
+  z: number;
+  prevZ: number;
   size: number;
   alpha: number;
   tint: string;
@@ -80,6 +142,32 @@ interface Particle {
   maxLife: number;
   size: number;
   color: string;
+}
+
+interface VaporPuff {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  radius: number;
+  growRate: number;
+  life: number;
+  maxLife: number;
+  tint: 'steam' | 'plasma';
+}
+
+interface IceShard {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  rot: number;
+  vRot: number;
+  size: number;
+  life: number;
+  maxLife: number;
+  poly: Array<{ x: number; y: number }>;
+  tint: string;
 }
 
 interface FloatingTag {
@@ -142,24 +230,9 @@ interface LaserBolt {
   overdrive: boolean;
 }
 
-interface SlingshotBuoy {
-  rx: number;
-  ry: number;
-  collected: boolean;
-  label: string;
-}
-
-interface HoleSpec {
-  name: string;
-  launchDx: number;
-  launchDy: number;
-  defaultAngle: number;
-  defaultPower: number;
-  buoys: ReadonlyArray<{ rx: number; ry: number; label: string }>;
-}
-
 interface SimState {
   mission: MissionId;
+  level: MissionLevel;
   phase: MissionPhase;
   time: number;
   stageW: number;
@@ -169,7 +242,7 @@ interface SimState {
   tags: FloatingTag[];
   loseReasonOverride: string | null;
 
-  // M1: 67 RPM Docking
+  // M1: Docking (Lv.1 38 RPM -> Lv.2 54 RPM -> Lv.3 67 RPM)
   rangerRpm: number;
   rpmVel: number;
   enduranceAngle: number;
@@ -179,10 +252,12 @@ interface SimState {
   crosshairVy: number;
   lockProgress: number;
   lockReadyChimed: boolean;
+  m1Approach: number;
+  m1GraceTimer: number;
   m1Hull: number;
   m1Invuln: number;
 
-  // M2: Miller's Wave Escape
+  // M2: Miller's Wave Escape (Lv.1 400m -> Lv.2 800m -> Lv.3 1.2 km)
   m2X: number;
   m2Y: number;
   m2Vx: number;
@@ -198,13 +273,16 @@ interface SimState {
   m2WaveX: number;
   m2Items: MillerItem[];
   m2SpawnTimer: number;
+  m2Vapor: VaporPuff[];
 
-  // M3: Mann's Ice Fall
+  // M3: Mann's Ice Fall (Lv.1 Grandine -> Lv.2 Valanga -> Lv.3 Tempesta di Archimede)
   m3TurretAngle: number;
   m3FireCooldown: number;
+  m3MuzzleFlash: number;
   m3OverdriveTimer: number;
   m3OverdriveCharge: number;
   m3Blocks: IceBlock[];
+  m3IceShards: IceShard[];
   m3CloudCracks: CloudCrack[];
   m3SkyFlash: number;
   m3Bolts: LaserBolt[];
@@ -214,10 +292,8 @@ interface SimState {
   m3SpawnTimer: number;
   m3LabelCursor: number;
 
-  // M4: Black Hole Slingshot
-  m4Hole: 1 | 2 | 3;
-  m4SubState: 'aiming' | 'flying' | 'holeClear';
-  m4HoleClearTimer: number;
+  // M4: Black Hole Slingshot (Lv.1 -> Lv.2 -> Lv.3)
+  m4SubState: 'aiming' | 'flying';
   m4AngleDeg: number;
   m4Power: number;
   m4ShotsUsed: number;
@@ -242,81 +318,120 @@ const GARGANTUA_BH_NORM_X = 889.5 / 1376;
 const GARGANTUA_BH_NORM_Y = 381.5 / 768;
 const GARGANTUA_HORIZON_NORM_H = 164.5 / 768;
 
-const MISSIONS: readonly [MissionMeta, MissionMeta, MissionMeta, MissionMeta] = [
+const DOCKING_LEVELS: readonly [DockingLevelSpec, DockingLevelSpec, DockingLevelSpec] = [
   {
-    id: 'docking',
-    shortLabel: '1·67 RPM',
-    title: 'M1 · 67 RPM DOCKING',
-    line1: '← → regola il roll fino a 67.0 RPM (B: STAB frena la rotazione).',
-    line2: '↑ ↓ centra il mirino sul mozzo; quando il Lock è verde premi A: DOCK!',
-    joke: 'A 67 RPM su 64m di diametro i moduli esterni subiscono 160 g: nel film nessuno sviene, qui sì!',
-    joypadMode: '4way',
-    labelA: 'DOCK',
-    labelB: 'STAB',
-    toneA: 'green',
-    toneB: 'cyan',
-    winTitle: 'DOCKED ✓ — It’s Necessary!',
-    winBody:
-      'Aggancio perfetto a 67.0 RPM! Peccato che a 160,8 g i tuoi astronauti siano diventati marmellata relativistica ancora prima della musica epica.',
-    loseTitle: 'COLLARE TRANCATO A 160 G',
-    loseBody:
-      'Senza sincronia esatta a 67 RPM la forza centrifuga ti scaraventa contro il bordo dell’Endurance.',
+    level: 1,
+    label: 'Lv.1 · 38 RPM',
+    targetRpm: 38.0,
+    startRpm: 16.0,
+    rpmTol: 4.2,
+    distTol: 19,
+    centrifMult: 0.72,
+    lockRate: 0.78,
+    joke: 'Livello 1: a 38 RPM siamo "solo" a 51.7 g — i piloti vedono già i colori al contrario, ma il collare regge!',
   },
   {
-    id: 'miller',
-    shortLabel: '2·Miller',
-    title: 'M2 · MILLER’S WAVE ESCAPE',
-    line1: 'Tieni A: BURN per salire contro 1.3g · ← → schiva detriti e prendi celle Δv.',
-    line2: 'Sotto il 50% fuel premi B: STAGE per sganciare il 1° stadio verso l’orbita!',
-    joke: 'Onda da 1.2 km su acqua alle ginocchia e Ranger SSTO che decolla da 1.3g come un taxi: qui serve uno stage vero!',
-    joypadMode: '4way',
-    labelA: 'BURN',
-    labelB: 'STAGE',
-    toneA: 'amber',
-    toneB: 'cyan',
-    winTitle: 'ORBITA ENDURANCE ✓',
-    winBody:
-      'Fuga riuscita con staging vero! Sulla Terra intanto sono passati decenni mentre Hollywood usava un serbatoio magico SSTO.',
-    loseTitle: 'TRAVOLTO DALL’ONDA MAREALE',
-    loseBody:
-      'La parete d’acqua da 1 km (impossibile su oceano basso senza frangere) ha raggiunto il Ranger prima dell’uscita orbitale.',
+    level: 2,
+    label: 'Lv.2 · 54 RPM',
+    targetRpm: 54.0,
+    startRpm: 20.0,
+    rpmTol: 3.6,
+    distTol: 17.5,
+    centrifMult: 0.96,
+    lockRate: 0.72,
+    joke: 'Livello 2: 54 RPM superano i 104 g — la centrifuga di addestramento NASA si è arresa 95 g fa.',
   },
   {
-    id: 'mann',
-    shortLabel: '3·Mann',
-    title: 'M3 · MANN’S ICE FALL',
-    line1: '← → (o tocca lo schermo) ruota la torretta laser del Ranger.',
-    line2: 'A: LASER · B: RAPID overdrive! Distruggi 14 ghiacci prima che rompano i 3 scudi.',
-    joke: 'Le famose “nuvole di ghiaccio solido” (917 kg/m³ in aria da 1.5 kg/m³) obbediscono finalmente ad Archimede e ti cascano in testa!',
-    joypadMode: '2way',
-    labelA: 'LASER',
-    labelB: 'RAPID',
-    toneA: 'cyan',
-    toneB: 'amber',
-    winTitle: 'ARCHIMEDE VENDICATO ✓',
-    winBody:
-      '14/14 blocchi sublimati! Il ghiaccio a 917 kg/m³ non galleggia nell’aria nemmeno con il budget IMAX di Nolan.',
-    loseTitle: 'SCUDI SFONDATI DAL GHIACCIO',
-    loseBody:
-      'Il principio di Archimede ha presentato il conto: le “nuvole solide” pesano tonnellate e non perdonano.',
+    level: 3,
+    label: 'Lv.3 · 67 RPM Endurance',
+    targetRpm: 67.0,
+    startRpm: 24.0,
+    rpmTol: 3.1,
+    distTol: 16.5,
+    centrifMult: 1.16,
+    lockRate: 0.68,
+    joke: 'Livello 3 Finale: a 67.0 RPM su 64m di diametro i moduli esterni subiscono 160,8 g — marmellata relativistica!',
+  },
+];
+
+const MILLER_LEVELS: readonly [MillerLevelSpec, MillerLevelSpec, MillerLevelSpec] = [
+  {
+    level: 1,
+    label: 'Lv.1 · Onda 400m',
+    waveHeightLabel: '400m',
+    waveHeightFactor: 0.62,
+    gravity: 160,
+    itemSpeedMult: 0.88,
+    progressMult: 1.15,
+    wavePushOffset: -14,
+    joke: 'Livello 1: onda "modesta" da 400 metri in acqua alle caviglie — un’altra violazione idrodinamica certificata!',
   },
   {
-    id: 'slingshot',
-    shortLabel: '4·Slingshot',
-    title: 'M4 · BLACK HOLE SLINGSHOT',
-    line1: '← → Angolo, ↑ ↓ Potenza (o trascina sul canvas) seguendo l’arco tratteggiato.',
-    line2: 'A: LAUNCH lancia la sonda per prendere 3 boe in 3 orbite (B: RESET richiama).',
-    joke: 'Fionda gravitazionale reale (Paczyński-Wiita): se entri nell’orizzonte degli eventi nessuna libreria 5D ti salva!',
-    joypadMode: '4way',
-    labelA: 'LAUNCH',
-    labelB: 'RESET',
-    toneA: 'amber',
-    toneB: 'cyan',
-    winTitle: 'MAESTRO DELLE FIONDE ✓',
-    winBody:
-      'Tutte e 3 le orbite completate sfruttando la curvatura relativistica di Gargantua senza nemmeno un tesseract!',
-    loseTitle: 'ORIZZONTE SUPERATO',
-    loseBody: 'Nessuna libreria 5D trovata: solo spaghettificazione!',
+    level: 2,
+    label: 'Lv.2 · Onda 800m',
+    waveHeightLabel: '800m',
+    waveHeightFactor: 0.82,
+    gravity: 182,
+    itemSpeedMult: 1.02,
+    progressMult: 1.0,
+    wavePushOffset: 0,
+    joke: 'Livello 2: muro d’acqua da 800m in rimonta! Sulla Terra intanto hanno finito il sequel.',
+  },
+  {
+    level: 3,
+    label: 'Lv.3 · Onda 1.2 km',
+    waveHeightLabel: '1.2 km',
+    waveHeightFactor: 1.0,
+    gravity: 200,
+    itemSpeedMult: 1.18,
+    progressMult: 0.9,
+    wavePushOffset: 14,
+    joke: 'Livello 3 Finale: parete oceanica da 1,2 km! Un Ranger SSTO non decollerebbe mai da 1.3g senza stage vero!',
+  },
+];
+
+const MANN_LEVELS: readonly [MannLevelSpec, MannLevelSpec, MannLevelSpec] = [
+  {
+    level: 1,
+    label: 'Lv.1 · Grandine',
+    stormName: 'GRANDINE',
+    targetBlocks: 10,
+    maxConcurrent: 3,
+    spawnBase: 1.18,
+    spawnMin: 0.78,
+    fallSpeedBase: 26,
+    iceGravity: 20,
+    heavyMod: 5,
+    dualChance: 0,
+    joke: 'Livello 1: prime schegge di “nuvola solida” che scoprono la gravità terrestre.',
+  },
+  {
+    level: 2,
+    label: 'Lv.2 · Valanga',
+    stormName: 'VALANGA',
+    targetBlocks: 14,
+    maxConcurrent: 4,
+    spawnBase: 1.02,
+    spawnMin: 0.62,
+    fallSpeedBase: 32,
+    iceGravity: 25,
+    heavyMod: 3,
+    dualChance: 0.22,
+    joke: 'Livello 2: blocchi da 917 kg/m³ in aria da 1,5 kg/m³ — Archimede prepara la denuncia!',
+  },
+  {
+    level: 3,
+    label: 'Lv.3 · Tempesta di Archimede',
+    stormName: 'TEMPESTA DI ARCHIMEDE',
+    targetBlocks: 18,
+    maxConcurrent: 5,
+    spawnBase: 0.88,
+    spawnMin: 0.52,
+    fallSpeedBase: 38,
+    iceGravity: 31,
+    heavyMod: 2,
+    dualChance: 0.38,
+    joke: 'Livello 3 Finale: collasso totale delle nuvole solide! Nemmeno il budget IMAX le tiene sospese.',
   },
 ];
 
@@ -327,11 +442,13 @@ const SLINGSHOT_HOLES: readonly [HoleSpec, HoleSpec, HoleSpec] = [
     launchDy: 0.28,
     defaultAngle: -42,
     defaultPower: 52,
+    previewSteps: 145,
     buoys: [
       { rx: -0.24, ry: -0.02, label: 'B1' },
       { rx: 0.04, ry: -0.17, label: 'B2' },
       { rx: 0.34, ry: -0.09, label: 'B3' },
     ],
+    joke: 'Orbita 1/3: fionda gravitazionale classica (Paczyński-Wiita) attorno all’anello fotonico di Gargantua.',
   },
   {
     name: 'ORBITA RETROGRADA',
@@ -339,11 +456,13 @@ const SLINGSHOT_HOLES: readonly [HoleSpec, HoleSpec, HoleSpec] = [
     launchDy: -0.25,
     defaultAngle: 36,
     defaultPower: 64,
+    previewSteps: 130,
     buoys: [
       { rx: -0.22, ry: 0.06, label: 'B1' },
       { rx: 0.08, ry: 0.21, label: 'B2' },
       { rx: 0.36, ry: 0.22, label: 'B3' },
     ],
+    joke: 'Orbita 2/3: ingresso inverso nel pozzo relativistico — sfiora l’orizzonte senza farti spaghettificare!',
   },
   {
     name: 'DOPPLER HAIRPIN',
@@ -351,11 +470,92 @@ const SLINGSHOT_HOLES: readonly [HoleSpec, HoleSpec, HoleSpec] = [
     launchDy: 0.28,
     defaultAngle: -46,
     defaultPower: 58,
+    previewSteps: 115,
     buoys: [
-      { rx: -0.05, ry: -0.16, label: 'B1' },
-      { rx: 0.2, ry: -0.03, label: 'B2' },
-      { rx: 0.3, ry: 0.16, label: 'B3' },
+      { rx: -0.24, ry: 0.02, label: 'B1' },
+      { rx: 0.04, ry: -0.15, label: 'B2' },
+      { rx: 0.26, ry: 0.02, label: 'B3' },
+      { rx: 0.31, ry: 0.2, label: 'B4' },
     ],
+    joke: 'Orbita 3/3 Finale: tornante estremo con 4 boe attorno al bordo fotonico — zero librerie 5D ammesse!',
+  },
+];
+
+const MISSIONS: readonly [MissionMeta, MissionMeta, MissionMeta, MissionMeta] = [
+  {
+    id: 'docking',
+    shortLabel: '1·Docking',
+    title: 'M1 · RANGER DOCKING',
+    line1: '← → regola il roll verso il target RPM (B: STAB frena la rotazione).',
+    line2: '↑ ↓ centra il mirino sul mozzo; quando il Lock è verde premi A: DOCK!',
+    joke: 'Tre fasi progressive (38 → 54 → 67 RPM): più sale la velocità, più l’abitacolo urla sotto i g!',
+    joypadMode: '4way',
+    labelA: 'DOCK',
+    labelB: 'STAB',
+    toneA: 'green',
+    toneB: 'cyan',
+    winTitle: 'DOCKED ✓ — It’s Necessary!',
+    winBody:
+      'Aggancio perfetto! Peccato che alle alte rotazioni i tuoi astronauti siano diventati marmellata relativistica prima ancora dell’organo epico.',
+    loseTitle: 'COLLARE TRANCATO',
+    loseBody:
+      'Senza sincronia esatta la forza centrifuga scaraventa il Ranger contro il bordo dell’Endurance.',
+  },
+  {
+    id: 'miller',
+    shortLabel: '2·Miller',
+    title: 'M2 · MILLER’S WAVE ESCAPE',
+    line1: 'Tieni A: BURN per salire contro 1.3g · ← → schiva detriti e prendi celle Δv.',
+    line2: 'Sotto il 50% fuel premi B: STAGE per sganciare il 1° stadio verso l’orbita!',
+    joke: 'Onda da 400m fino a 1.2 km su acqua alle ginocchia e Ranger SSTO: qui serve uno stage vero!',
+    joypadMode: '4way',
+    labelA: 'BURN',
+    labelB: 'STAGE',
+    toneA: 'amber',
+    toneB: 'cyan',
+    winTitle: 'ORBITA ENDURANCE ✓',
+    winBody:
+      'Fuga riuscita con staging vero! Sulla Terra intanto sono passati decenni mentre Hollywood usava un serbatoio magico SSTO.',
+    loseTitle: 'TRAVOLTO DALL’ONDA MAREALE',
+    loseBody:
+      'La parete d’acqua (impossibile su oceano basso senza frangere) ha raggiunto il Ranger prima dell’uscita orbitale.',
+  },
+  {
+    id: 'mann',
+    shortLabel: '3·Mann',
+    title: 'M3 · MANN’S ICE FALL',
+    line1: '← → (o tocca lo schermo) ruota la torretta dorsale sopra il Ranger.',
+    line2: 'A: LASER · B: RAPID overdrive! Sublima i ghiacci prima che sfondino i 3 scudi.',
+    joke: 'Le “nuvole di ghiaccio solido” (917 kg/m³) obbediscono finalmente ad Archimede e ti cascano in testa!',
+    joypadMode: '2way',
+    labelA: 'LASER',
+    labelB: 'RAPID',
+    toneA: 'cyan',
+    toneB: 'amber',
+    winTitle: 'ARCHIMEDE VENDICATO ✓',
+    winBody:
+      'Blocchi sublimati! Il ghiaccio a 917 kg/m³ non galleggia nell’aria nemmeno con il budget IMAX di Nolan.',
+    loseTitle: 'SCUDI SFONDATI DAL GHIACCIO',
+    loseBody:
+      'Il principio di Archimede ha presentato il conto: le “nuvole solide” pesano tonnellate e non perdonano.',
+  },
+  {
+    id: 'slingshot',
+    shortLabel: '4·Slingshot',
+    title: 'M4 · BLACK HOLE SLINGSHOT',
+    line1: '← → Angolo, ↑ ↓ Potenza (o trascina sul canvas) seguendo la curva tratteggiata.',
+    line2: 'A: LAUNCH lancia la sonda scientifica verso tutte le boe (B: RESET richiama).',
+    joke: 'Fionda gravitazionale reale (Paczyński-Wiita): se entri nell’orizzonte degli eventi nessuna libreria 5D ti salva!',
+    joypadMode: '4way',
+    labelA: 'LAUNCH',
+    labelB: 'RESET',
+    toneA: 'amber',
+    toneB: 'cyan',
+    winTitle: 'FIONDA RELATIVISTICA ✓',
+    winBody:
+      'Traiettoria completata sfruttando la curvatura gravitazionale di Gargantua senza nemmeno un tesseract!',
+    loseTitle: 'ORIZZONTE SUPERATO',
+    loseBody: 'Nessuna libreria 5D trovata: solo spaghettificazione!',
   },
 ];
 
@@ -400,16 +600,19 @@ function createSeededRng(initialSeed: number): () => number {
   };
 }
 
-function createStars(count: number): Star2D[] {
+function createStars3D(count: number): Star3D[] {
   const tints = ['#E2E8F0', '#BAE6FD', '#F6E29C', '#CBD5E1'];
-  const list: Star2D[] = [];
+  const list: Star3D[] = [];
   const rand = createSeededRng(48271);
   for (let i = 0; i < count; i += 1) {
+    const z = 0.12 + rand() * 0.88;
     list.push({
       nx: rand(),
       ny: rand(),
-      size: 0.65 + rand() * 1.35,
-      alpha: 0.25 + rand() * 0.65,
+      z,
+      prevZ: z,
+      size: 0.7 + rand() * 1.4,
+      alpha: 0.28 + rand() * 0.66,
       tint: tints[Math.floor(rand() * tints.length)] ?? '#E2E8F0',
     });
   }
@@ -421,7 +624,7 @@ function createDiskMotes(count: number): DiskMote[] {
   const rand = createSeededRng(91823);
   for (let i = 0; i < count; i += 1) {
     motes.push({
-      orbitR: 1.15 + rand() * 1.9,
+      orbitR: 1.12 + rand() * 1.9,
       angle: rand() * Math.PI * 2,
       speed: 0.28 + rand() * 0.62,
       size: 0.8 + rand() * 1.7,
@@ -431,12 +634,11 @@ function createDiskMotes(count: number): DiskMote[] {
   return motes;
 }
 
-function makeIcePoly(r: number, seedVal: number): Array<{ x: number; y: number }> {
+function makeIcePoly(r: number, seedVal: number, sides = 7): Array<{ x: number; y: number }> {
   const pts: Array<{ x: number; y: number }> = [];
-  const sides = 7;
   for (let i = 0; i < sides; i += 1) {
     const a = (i / sides) * Math.PI * 2;
-    const jitter = 0.74 + 0.26 * Math.abs(Math.sin(seedVal * 3.1 + i * 2.3));
+    const jitter = 0.72 + 0.28 * Math.abs(Math.sin(seedVal * 3.1 + i * 2.3));
     pts.push({
       x: Math.cos(a) * r * jitter,
       y: Math.sin(a) * r * jitter * 0.86,
@@ -459,7 +661,6 @@ function createFeatheredImageCanvas(img: HTMLImageElement): HTMLCanvasElement | 
 
   ctx.drawImage(img, 0, 0, w, h);
 
-  // Softly feather all four outer borders so M4 accretion disk & space blend seamlessly
   ctx.globalCompositeOperation = 'destination-in';
 
   const horizMask = ctx.createLinearGradient(0, 0, w, 0);
@@ -528,12 +729,58 @@ function getSlingshotGeometry(w: number, h: number): {
   };
 }
 
-function setupSlingshotHole(sim: SimState, hole: 1 | 2 | 3): void {
-  const spec = SLINGSHOT_HOLES[hole - 1] ?? SLINGSHOT_HOLES[0];
+function getDockingSpec(level: MissionLevel): DockingLevelSpec {
+  return DOCKING_LEVELS[level - 1] ?? DOCKING_LEVELS[0];
+}
+
+function getMillerSpec(level: MissionLevel): MillerLevelSpec {
+  return MILLER_LEVELS[level - 1] ?? MILLER_LEVELS[0];
+}
+
+function getMannSpec(level: MissionLevel): MannLevelSpec {
+  return MANN_LEVELS[level - 1] ?? MANN_LEVELS[0];
+}
+
+function getHoleSpec(level: MissionLevel): HoleSpec {
+  return SLINGSHOT_HOLES[level - 1] ?? SLINGSHOT_HOLES[0];
+}
+
+function getMannTurretGeometry(
+  w: number,
+  h: number,
+  angleRad: number,
+): {
+  groundY: number;
+  rangerX: number;
+  rangerY: number;
+  pivotX: number;
+  pivotY: number;
+  barrelLen: number;
+  tipX: number;
+  tipY: number;
+} {
+  const groundY = h - 30;
+  const rangerX = w * 0.5;
+  const rangerY = groundY - 14;
+  const pivotX = rangerX - 2;
+  const pivotY = groundY - 26;
+  const barrelLen = 30;
+  return {
+    groundY,
+    rangerX,
+    rangerY,
+    pivotX,
+    pivotY,
+    barrelLen,
+    tipX: pivotX + Math.cos(angleRad) * barrelLen,
+    tipY: pivotY + Math.sin(angleRad) * barrelLen,
+  };
+}
+
+function setupSlingshotHole(sim: SimState, level: MissionLevel): void {
+  const spec = getHoleSpec(level);
   const geo = getSlingshotGeometry(sim.stageW, sim.stageH);
-  sim.m4Hole = hole;
   sim.m4SubState = 'aiming';
-  sim.m4HoleClearTimer = 0;
   sim.m4AngleDeg = spec.defaultAngle;
   sim.m4Power = spec.defaultPower;
   sim.m4ShotsUsed = 0;
@@ -558,13 +805,18 @@ function setupSlingshotHole(sim: SimState, hole: 1 | 2 | 3): void {
 
 function createSim(
   mission: MissionId,
+  level: MissionLevel,
   phase: MissionPhase,
   w: number,
   h: number,
 ): SimState {
   const geo = getSlingshotGeometry(w, h);
+  const dockSpec = getDockingSpec(level);
+  const holeSpec = getHoleSpec(level);
+
   const sim: SimState = {
     mission,
+    level,
     phase,
     time: 0,
     stageW: w,
@@ -574,23 +826,25 @@ function createSim(
     tags: [],
     loseReasonOverride: null,
 
-    rangerRpm: 24.0,
+    rangerRpm: dockSpec.startRpm,
     rpmVel: 0,
     enduranceAngle: 0,
     horizonRoll: 0,
     crosshairX: 0,
-    crosshairY: 28,
+    crosshairY: 16,
     crosshairVy: 0,
     lockProgress: 0,
     lockReadyChimed: false,
+    m1Approach: 0,
+    m1GraceTimer: 1.4,
     m1Hull: 3,
     m1Invuln: 0,
 
     m2X: w * 0.56,
-    m2Y: h * 0.64,
+    m2Y: h * 0.62,
     m2Vx: 0,
     m2Vy: 0,
-    m2GraceTimer: 1.5,
+    m2GraceTimer: 1.7,
     m2Fuel: 100,
     m2Staged: false,
     m2StageDrop: null,
@@ -602,9 +856,9 @@ function createSim(
     m2Items: [
       {
         x: w * 0.78,
-        y: h * 0.42,
-        vx: -90,
-        vy: 6,
+        y: h * 0.44,
+        vx: -88,
+        vy: 5,
         r: 12,
         rot: 0,
         vRot: 1.4,
@@ -612,41 +866,42 @@ function createSim(
       },
       {
         x: w * 0.94,
-        y: h * 0.28,
-        vx: -102,
-        vy: 8,
+        y: h * 0.3,
+        vx: -98,
+        vy: 7,
         r: 12,
         rot: 0.7,
         vRot: -1.6,
         kind: 'fuel',
       },
     ],
-    m2SpawnTimer: 0.85,
+    m2SpawnTimer: 0.9,
+    m2Vapor: [],
 
     m3TurretAngle: -Math.PI * 0.5,
     m3FireCooldown: 0,
+    m3MuzzleFlash: 0,
     m3OverdriveTimer: 0,
     m3OverdriveCharge: 100,
     m3Blocks: [],
+    m3IceShards: [],
     m3CloudCracks: [],
     m3SkyFlash: 0,
     m3Bolts: [],
     m3Destroyed: 0,
     m3Hull: 3,
     m3Invuln: 0,
-    m3SpawnTimer: 0.35,
+    m3SpawnTimer: 0.75,
     m3LabelCursor: 0,
 
-    m4Hole: 1,
     m4SubState: 'aiming',
-    m4HoleClearTimer: 0,
-    m4AngleDeg: -42,
-    m4Power: 52,
+    m4AngleDeg: holeSpec.defaultAngle,
+    m4Power: holeSpec.defaultPower,
     m4ShotsUsed: 0,
     m4MaxShots: 5,
     m4TotalShots: 0,
-    m4ProbeX: geo.bhX + SLINGSHOT_HOLES[0].launchDx * geo.unit,
-    m4ProbeY: geo.bhY + SLINGSHOT_HOLES[0].launchDy * geo.unit,
+    m4ProbeX: geo.bhX + holeSpec.launchDx * geo.unit,
+    m4ProbeY: geo.bhY + holeSpec.launchDy * geo.unit,
     m4ProbeVx: 0,
     m4ProbeVy: 0,
     m4Trail: [],
@@ -659,7 +914,7 @@ function createSim(
     m4Unit: geo.unit,
   };
 
-  setupSlingshotHole(sim, 1);
+  setupSlingshotHole(sim, level);
   return sim;
 }
 
@@ -667,35 +922,112 @@ function getMissionMeta(id: MissionId): MissionMeta {
   return MISSIONS.find((m) => m.id === id) ?? MISSIONS[0];
 }
 
+function getLevelDescription(mission: MissionId, level: MissionLevel): {
+  levelLabel: string;
+  joke: string;
+  winTitle: string;
+  winBody: string;
+} {
+  const meta = getMissionMeta(mission);
+  if (mission === 'docking') {
+    const spec = getDockingSpec(level);
+    return {
+      levelLabel: spec.label,
+      joke: spec.joke,
+      winTitle:
+        level < 3
+          ? `LV ${level}/3 · ${spec.targetRpm.toFixed(0)} RPM AGGANCIATO ✓`
+          : meta.winTitle,
+      winBody:
+        level < 3
+          ? `Sincronia esatta a ${spec.targetRpm.toFixed(1)} RPM! Preparati alla rampa centrifuga successiva.`
+          : meta.winBody,
+    };
+  }
+  if (mission === 'miller') {
+    const spec = getMillerSpec(level);
+    return {
+      levelLabel: spec.label,
+      joke: spec.joke,
+      winTitle:
+        level < 3
+          ? `LV ${level}/3 · ONDA ${spec.waveHeightLabel} SUPERATA ✓`
+          : meta.winTitle,
+      winBody:
+        level < 3
+          ? `Decollo orbitale completato davanti all’onda da ${spec.waveHeightLabel}! Prossima mareggiata ancora più alta.`
+          : meta.winBody,
+    };
+  }
+  if (mission === 'mann') {
+    const spec = getMannSpec(level);
+    return {
+      levelLabel: spec.label,
+      joke: spec.joke,
+      winTitle:
+        level < 3
+          ? `LV ${level}/3 · ${spec.stormName} RESPINTA ✓`
+          : meta.winTitle,
+      winBody:
+        level < 3
+          ? `Tutti i ${spec.targetBlocks} blocchi di ghiaccio sublimati! Le nuvole sopra il ghiacciaio si spaccano di nuovo.`
+          : meta.winBody,
+    };
+  }
+  const hole = getHoleSpec(level);
+  return {
+    levelLabel: `Lv.${level} · ${hole.name}`,
+    joke: hole.joke,
+    winTitle:
+      level < 3
+        ? `LV ${level}/3 · ${hole.name} COMPLETA ✓`
+        : 'MAESTRO DELLE FIONDE ✓',
+    winBody:
+      level < 3
+        ? `Tutte le boe dell’orbita ${level}/3 raccolte in ${SIM_SHOT_TOKEN} lanci!`
+        : `Tutte e 3 le orbite relativistiche completate (lanci totali: ${SIM_SHOT_TOKEN}) senza mai toccare il tesseract!`,
+  };
+}
+
+const SIM_SHOT_TOKEN = '__SHOTS__';
+
 function buildHudSnapshot(sim: SimState): HudSnapshot {
   const meta = getMissionMeta(sim.mission);
-  const outcomeTitle = sim.phase === 'won' ? meta.winTitle : meta.loseTitle;
+  const lvlInfo = getLevelDescription(sim.mission, sim.level);
+  const rawWinBody = lvlInfo.winBody.replace(
+    SIM_SHOT_TOKEN,
+    String(sim.level < 3 ? sim.m4ShotsUsed : sim.m4TotalShots),
+  );
+  const outcomeTitle = sim.phase === 'won' ? lvlInfo.winTitle : meta.loseTitle;
   const outcomeBody =
     sim.phase === 'lost' && sim.loseReasonOverride
       ? sim.loseReasonOverride
       : sim.phase === 'won'
-        ? sim.mission === 'slingshot'
-          ? `${meta.winBody} (Totale lanci: ${sim.m4TotalShots})`
-          : meta.winBody
+        ? rawWinBody
         : meta.loseBody;
 
+  const levelBadge = `LV ${sim.level}/3`;
+
   if (sim.mission === 'docking') {
-    const rpmDiff = Math.abs(67 - sim.rangerRpm);
+    const spec = getDockingSpec(sim.level);
+    const rpmDiff = Math.abs(spec.targetRpm - sim.rangerRpm);
     const gForce = Math.pow(sim.rangerRpm / 67, 2) * 160.8;
     const dist = Math.hypot(sim.crosshairX, sim.crosshairY);
     const lockPct = Math.round(sim.lockProgress * 100);
     return {
       phase: sim.phase,
+      level: sim.level,
+      levelBadge,
       metrics: [
         {
-          label: 'RPM',
+          label: `RPM/${spec.targetRpm.toFixed(0)}`,
           value: `${sim.rangerRpm.toFixed(1)}`,
-          tone: rpmDiff <= 3.2 ? 'green' : rpmDiff <= 10 ? 'amber' : 'cyan',
+          tone: rpmDiff <= spec.rpmTol ? 'green' : rpmDiff <= 10 ? 'amber' : 'cyan',
         },
         {
           label: 'ASSE',
-          value: dist <= 16 ? 'OK' : `${Math.round(dist)}m`,
-          tone: dist <= 16 ? 'green' : 'amber',
+          value: dist <= spec.distTol ? 'OK' : `${Math.round(dist)}m`,
+          tone: dist <= spec.distTol ? 'green' : 'amber',
         },
         {
           label: 'G',
@@ -719,9 +1051,12 @@ function buildHudSnapshot(sim: SimState): HudSnapshot {
   }
 
   if (sim.mission === 'miller') {
+    const spec = getMillerSpec(sim.level);
     const stageReady = sim.m2Fuel <= 50 && !sim.m2Staged;
     return {
       phase: sim.phase,
+      level: sim.level,
+      levelBadge,
       metrics: [
         {
           label: 'ORBITA',
@@ -742,7 +1077,7 @@ function buildHudSnapshot(sim: SimState): HudSnapshot {
       pillText: stageReady
         ? 'PREMI STAGE!'
         : sim.m2GraceTimer > 0
-          ? 'MOTORI OK'
+          ? `ONDA ${spec.waveHeightLabel}`
           : `SCUDO ${sim.m2Hull}/3`,
       pillTone: stageReady
         ? 'cyan'
@@ -757,14 +1092,17 @@ function buildHudSnapshot(sim: SimState): HudSnapshot {
   }
 
   if (sim.mission === 'mann') {
+    const spec = getMannSpec(sim.level);
     const overdriveActive = sim.m3OverdriveTimer > 0;
     return {
       phase: sim.phase,
+      level: sim.level,
+      levelBadge,
       metrics: [
         {
           label: 'GHIACCIO',
-          value: `${sim.m3Destroyed}/14`,
-          tone: sim.m3Destroyed >= 10 ? 'green' : 'cyan',
+          value: `${sim.m3Destroyed}/${spec.targetBlocks}`,
+          tone: sim.m3Destroyed >= spec.targetBlocks - 3 ? 'green' : 'cyan',
         },
         {
           label: 'SCUDI',
@@ -785,7 +1123,7 @@ function buildHudSnapshot(sim: SimState): HudSnapshot {
         ? 'OVERDRIVE!'
         : sim.m3OverdriveCharge >= 100
           ? 'B: RAPID OK'
-          : 'DIFESA ATTIVA',
+          : spec.stormName.split(' ')[0] ?? 'DIFESA',
       pillTone: overdriveActive ? 'amber' : sim.m3Hull <= 1 ? 'danger' : 'cyan',
       outcomeTitle,
       outcomeBody,
@@ -793,28 +1131,31 @@ function buildHudSnapshot(sim: SimState): HudSnapshot {
   }
 
   const collected = sim.m4Buoys.filter((b) => b.collected).length;
+  const totalBuoys = sim.m4Buoys.length || 3;
   return {
     phase: sim.phase,
+    level: sim.level,
+    levelBadge,
     metrics: [
       {
-        label: 'ORBITA',
-        value: `${sim.m4Hole}/3`,
+        label: 'BOE',
+        value: `${collected}/${totalBuoys}`,
+        tone: collected === totalBuoys ? 'green' : 'amber',
+      },
+      {
+        label: 'ANG',
+        value: `${Math.round(sim.m4AngleDeg)}°`,
         tone: 'cyan',
       },
       {
-        label: 'BOE',
-        value: `${collected}/3`,
-        tone: collected === 3 ? 'green' : 'amber',
-      },
-      {
-        label: 'TIRO',
-        value: `${Math.round(sim.m4AngleDeg)}°·${Math.round(sim.m4Power)}%`,
+        label: 'PWR',
+        value: `${Math.round(sim.m4Power)}%`,
         tone: 'neutral',
       },
     ],
     pillText:
       sim.m4SubState === 'flying'
-        ? `LANCI ${sim.m4ShotsUsed}/${sim.m4MaxShots}`
+        ? `LANCIO ${sim.m4ShotsUsed}/${sim.m4MaxShots}`
         : `COLPI ${sim.m4MaxShots - sim.m4ShotsUsed}`,
     pillTone:
       sim.m4MaxShots - sim.m4ShotsUsed <= 1
@@ -900,13 +1241,35 @@ function spawnBurst(
   }
 }
 
+function spawnIceShards(sim: SimState, x: number, y: number, count: number, power = 1): void {
+  const tints = ['#F0F9FF', '#BAE6FD', '#38BDF8', '#7DD3FC'];
+  for (let i = 0; i < count; i += 1) {
+    const a = -Math.PI * 0.1 - Math.random() * Math.PI * 0.8 + (Math.random() - 0.5) * 1.4;
+    const spd = (55 + Math.random() * 145) * power;
+    const sz = 4 + Math.random() * 6.5;
+    sim.m3IceShards.push({
+      x,
+      y,
+      vx: Math.cos(a) * spd + (Math.random() - 0.5) * 40,
+      vy: Math.sin(a) * spd - 35,
+      rot: Math.random() * Math.PI * 2,
+      vRot: (Math.random() - 0.5) * 12,
+      size: sz,
+      life: 0.55 + Math.random() * 0.45,
+      maxLife: 0.95,
+      poly: makeIcePoly(sz, i * 1.37 + Math.random(), 4),
+      tint: tints[i % tints.length] ?? '#BAE6FD',
+    });
+  }
+}
+
 function addTag(sim: SimState, x: number, y: number, text: string, color: string): void {
   sim.tags.push({ x, y, text, color, life: 0.95 });
 }
 
 function drawSpaceStarfield(
   ctx: CanvasRenderingContext2D,
-  stars: readonly Star2D[],
+  stars: readonly Star3D[],
   w: number,
   h: number,
   time: number,
@@ -931,6 +1294,59 @@ function drawSpaceStarfield(
     ctx.fill();
   }
   ctx.globalAlpha = 1;
+}
+
+function drawForwardStarstreaks(
+  ctx: CanvasRenderingContext2D,
+  stars: Star3D[],
+  cx: number,
+  cy: number,
+  w: number,
+  h: number,
+  rollRad: number,
+  speedScale: number,
+  dt: number,
+): void {
+  const span = Math.max(w, h) * 0.78;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(rollRad);
+
+  for (let i = 0; i < stars.length; i += 1) {
+    const s = stars[i];
+    if (!s) continue;
+    s.prevZ = s.z;
+    s.z -= dt * speedScale * (0.24 + (1 - s.z) * 0.36);
+    if (s.z <= 0.06) {
+      s.z = 0.98;
+      s.prevZ = 1.0;
+    }
+
+    const ox = s.nx - 0.5;
+    const oy = s.ny - 0.5;
+    const x1 = (ox / s.prevZ) * span;
+    const y1 = (oy / s.prevZ) * span;
+    const x2 = (ox / s.z) * span;
+    const y2 = (oy / s.z) * span;
+
+    if (Math.abs(x2) > w * 0.85 && Math.abs(y2) > h * 0.85) continue;
+
+    const depthAlpha = clamp((1 - s.z) * 1.15, 0.12, 0.95) * s.alpha;
+    ctx.globalAlpha = depthAlpha;
+    ctx.strokeStyle = s.tint;
+    ctx.lineWidth = clamp((1 - s.z) * 2.1 + 0.5, 0.7, 2.4);
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath();
+    ctx.arc(x2, y2, clamp((1 - s.z) * 1.45, 0.4, 1.8), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  ctx.restore();
 }
 
 function drawCoverAnchored(
@@ -976,7 +1392,7 @@ function drawCoverAnchored(
 
 function drawGargantuaFallback(
   ctx: CanvasRenderingContext2D,
-  stars: readonly Star2D[],
+  stars: readonly Star3D[],
   w: number,
   h: number,
   cx: number,
@@ -1042,7 +1458,7 @@ function drawGargantuaFallback(
   ctx.restore();
 }
 
-function drawDiskMotesAndLensing(
+function drawDynamicPhotonRing(
   ctx: CanvasRenderingContext2D,
   motes: readonly DiskMote[],
   cx: number,
@@ -1050,28 +1466,47 @@ function drawDiskMotesAndLensing(
   rs: number,
   time: number,
   tiltRad: number,
+  enhanced = false,
 ): void {
   ctx.save();
   ctx.translate(cx, cy);
   ctx.rotate(tiltRad);
 
-  const pulse = 0.74 + 0.26 * Math.sin(time * 2.6);
-  const ringGrad = ctx.createRadialGradient(0, 0, rs * 0.95, 0, 0, rs * 1.32);
+  const pulse = 0.76 + 0.24 * Math.sin(time * 2.8);
+  const ringGrad = ctx.createRadialGradient(0, 0, rs * 0.94, 0, 0, rs * 1.42);
   ringGrad.addColorStop(0, 'rgba(255, 255, 255, 0)');
-  ringGrad.addColorStop(0.32, `rgba(246, 226, 156, ${0.26 * pulse})`);
-  ringGrad.addColorStop(0.65, `rgba(0, 230, 255, ${0.15 * pulse})`);
+  ringGrad.addColorStop(0.26, `rgba(254, 243, 199, ${enhanced ? 0.36 * pulse : 0.24 * pulse})`);
+  ringGrad.addColorStop(0.54, `rgba(0, 230, 255, ${enhanced ? 0.22 * pulse : 0.14 * pulse})`);
   ringGrad.addColorStop(1, 'rgba(212, 175, 55, 0)');
   ctx.fillStyle = ringGrad;
   ctx.beginPath();
-  ctx.arc(0, 0, rs * 1.32, 0, Math.PI * 2);
+  ctx.arc(0, 0, rs * 1.42, 0, Math.PI * 2);
   ctx.fill();
 
-  // Thin bright inner photon sphere
-  ctx.strokeStyle = `rgba(254, 249, 224, ${0.42 * pulse})`;
-  ctx.lineWidth = 1.4;
+  // Thin crisp inner photon sphere
+  ctx.strokeStyle = `rgba(254, 249, 224, ${(enhanced ? 0.62 : 0.42) * pulse})`;
+  ctx.lineWidth = enhanced ? 1.8 : 1.3;
   ctx.beginPath();
-  ctx.arc(0, 0, rs, 0, Math.PI * 2);
+  ctx.arc(0, 0, rs * 1.01, 0, Math.PI * 2);
   ctx.stroke();
+
+  if (enhanced) {
+    // Relativistic Doppler-shifted photon arcs spinning around event horizon
+    for (let k = 0; k < 3; k += 1) {
+      const a0 = time * (0.95 + k * 0.35) + k * 2.1;
+      const arcR = rs * (1.03 + k * 0.045);
+      ctx.strokeStyle =
+        k === 0
+          ? 'rgba(186, 230, 253, 0.72)'
+          : k === 1
+            ? 'rgba(246, 226, 156, 0.65)'
+            : 'rgba(0, 230, 255, 0.48)';
+      ctx.lineWidth = 2 - k * 0.35;
+      ctx.beginPath();
+      ctx.arc(0, 0, arcR, a0, a0 + Math.PI * 0.62);
+      ctx.stroke();
+    }
+  }
 
   // Relativistic Doppler-beamed swirling disk particles
   for (let i = 0; i < motes.length; i += 1) {
@@ -1079,11 +1514,11 @@ function drawDiskMotesAndLensing(
     if (!m) continue;
     const ang = m.angle + time * m.speed;
     const rx = rs * m.orbitR * 1.55;
-    const ry = rs * m.orbitR * 0.26;
+    const ry = rs * m.orbitR * 0.25;
     const px = Math.cos(ang) * rx;
     const py = Math.sin(ang) * ry;
     const approaching = px < 0;
-    ctx.globalAlpha = m.alpha * (approaching ? 0.82 : 0.62);
+    ctx.globalAlpha = m.alpha * (approaching ? 0.85 : 0.62);
     ctx.fillStyle = approaching ? '#BAE6FD' : '#D4AF37';
     ctx.beginPath();
     ctx.arc(px, py, m.size, 0, Math.PI * 2);
@@ -1094,97 +1529,443 @@ function drawDiskMotesAndLensing(
   ctx.globalAlpha = 1;
 }
 
-function drawBrushedCockpitFrame(
+function drawRivet(ctx: CanvasRenderingContext2D, x: number, y: number, r = 2.4): void {
+  ctx.fillStyle = '#070C16';
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
+  ctx.lineWidth = 0.75;
+  ctx.stroke();
+
+  ctx.fillStyle = 'rgba(241, 245, 249, 0.62)';
+  ctx.beginPath();
+  ctx.arc(x - r * 0.28, y - r * 0.28, r * 0.36, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawRangerCockpit3D(
   ctx: CanvasRenderingContext2D,
   w: number,
   h: number,
+  sim: SimState,
+  targetRpm: number,
+  horizonTiltRad: number,
+  joy: JoypadState,
 ): void {
   ctx.save();
 
-  // Diagonal canopy glass reflection sheen across windshield
-  const glassGrad = ctx.createLinearGradient(0, 0, w, h);
-  glassGrad.addColorStop(0, 'rgba(226, 232, 240, 0.05)');
-  glassGrad.addColorStop(0.28, 'rgba(0, 230, 255, 0.03)');
-  glassGrad.addColorStop(0.42, 'rgba(255, 255, 255, 0.075)');
-  glassGrad.addColorStop(0.54, 'rgba(0, 230, 255, 0)');
+  // 1. Windshield glass condensation frost around inner gasket perimeter
+  const frost = ctx.createRadialGradient(
+    w * 0.5,
+    h * 0.42,
+    Math.min(w, h) * 0.26,
+    w * 0.5,
+    h * 0.46,
+    Math.max(w, h) * 0.76,
+  );
+  frost.addColorStop(0, 'rgba(186, 230, 253, 0)');
+  frost.addColorStop(0.76, 'rgba(148, 163, 184, 0.03)');
+  frost.addColorStop(1, 'rgba(186, 230, 253, 0.14)');
+  ctx.fillStyle = frost;
+  ctx.fillRect(0, 0, w, h);
+
+  // Diagonal canopy glass reflection glare
+  const glassGrad = ctx.createLinearGradient(0, 0, w, h * 0.85);
+  glassGrad.addColorStop(0, 'rgba(226, 232, 240, 0.06)');
+  glassGrad.addColorStop(0.24, 'rgba(0, 230, 255, 0.03)');
+  glassGrad.addColorStop(0.39, 'rgba(255, 255, 255, 0.085)');
+  glassGrad.addColorStop(0.51, 'rgba(0, 230, 255, 0)');
   glassGrad.addColorStop(1, 'rgba(212, 175, 55, 0.04)');
   ctx.fillStyle = glassGrad;
   ctx.fillRect(0, 0, w, h);
 
-  // Subtle curved inner canopy glare arc
-  ctx.strokeStyle = 'rgba(226, 232, 240, 0.09)';
-  ctx.lineWidth = 2;
+  // Curved upper windshield specular arcs + fine surface micro-scratches
+  ctx.strokeStyle = 'rgba(226, 232, 240, 0.11)';
+  ctx.lineWidth = 2.2;
   ctx.beginPath();
-  ctx.moveTo(w * 0.16, h * 0.04);
-  ctx.quadraticCurveTo(w * 0.5, h * 0.11, w * 0.84, h * 0.04);
+  ctx.moveTo(w * 0.18, h * 0.07);
+  ctx.quadraticCurveTo(w * 0.5, h * 0.14, w * 0.82, h * 0.07);
   ctx.stroke();
 
-  // Brushed 3D metallic canopy struts (outer shadow + brushed body + inner highlight)
-  const struts: ReadonlyArray<[number, number, number, number]> = [
-    [0, h * 0.26, w * 0.145, 0],
-    [w, h * 0.26, w * 0.855, 0],
-    [0, h * 0.76, w * 0.125, h],
-    [w, h * 0.76, w * 0.875, h],
+  ctx.strokeStyle = 'rgba(246, 226, 156, 0.07)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(w * 0.24, h * 0.11);
+  ctx.quadraticCurveTo(w * 0.5, h * 0.17, w * 0.76, h * 0.11);
+  ctx.stroke();
+
+  // Subtle hairline canopy micro-scratches in upper corners
+  ctx.strokeStyle = 'rgba(226, 232, 240, 0.09)';
+  ctx.lineWidth = 0.75;
+  ctx.beginPath();
+  ctx.moveTo(w * 0.16, h * 0.18);
+  ctx.lineTo(w * 0.21, h * 0.22);
+  ctx.moveTo(w * 0.175, h * 0.16);
+  ctx.lineTo(w * 0.2, h * 0.19);
+  ctx.moveTo(w * 0.82, h * 0.19);
+  ctx.lineTo(w * 0.77, h * 0.23);
+  ctx.stroke();
+
+  // 2. Active exterior RCS thruster flares near cockpit bow edges when steering
+  const drawRcsFlare = (fx: number, fy: number, dx: number, dy: number, active: boolean) => {
+    if (!active) return;
+    const pulse = 0.75 + 0.25 * Math.sin(sim.time * 42);
+    const rg = ctx.createRadialGradient(fx, fy, 1, fx + dx * 12, fy + dy * 12, 24);
+    rg.addColorStop(0, `rgba(236, 254, 255, ${0.9 * pulse})`);
+    rg.addColorStop(0.45, `rgba(0, 230, 255, ${0.55 * pulse})`);
+    rg.addColorStop(1, 'rgba(0, 230, 255, 0)');
+    ctx.fillStyle = rg;
+    ctx.beginPath();
+    ctx.arc(fx + dx * 6, fy + dy * 6, 22, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  drawRcsFlare(w * 0.13, h * 0.34, 1, 0.2, joy.x < -0.05 || joy.actionB);
+  drawRcsFlare(w * 0.87, h * 0.34, -1, 0.2, joy.x > 0.05 || joy.actionB);
+  drawRcsFlare(w * 0.5, h * 0.09, 0, 1, joy.y > 0.05 || joy.actionB);
+  drawRcsFlare(w * 0.5, h * 0.72, 0, -1, joy.y < -0.05 || joy.actionB);
+
+  // 3. Heavy 3D Armored Cockpit Canopy Frame (Left/Right A-pillars, Top Header, Lower Sills)
+  const browH = 18;
+  const dashTopY = h - 62;
+  const pillarTopIn = w * 0.13;
+  const pillarBotIn = w * 0.085;
+
+  // Ambient occlusion shadow around canopy window perimeter
+  ctx.strokeStyle = 'rgba(2, 6, 14, 0.72)';
+  ctx.lineWidth = 10;
+  ctx.beginPath();
+  ctx.moveTo(0, h * 0.28);
+  ctx.lineTo(pillarTopIn, browH);
+  ctx.lineTo(w - pillarTopIn, browH);
+  ctx.lineTo(w, h * 0.28);
+  ctx.stroke();
+
+  // Top canopy overhead bulkhead beam
+  const topMetal = ctx.createLinearGradient(0, 0, 0, browH + 4);
+  topMetal.addColorStop(0, '#0B1220');
+  topMetal.addColorStop(0.45, '#2A3B4F');
+  topMetal.addColorStop(0.82, '#1A2839');
+  topMetal.addColorStop(1, '#0F1827');
+  ctx.fillStyle = topMetal;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(w, 0);
+  ctx.lineTo(w, h * 0.22);
+  ctx.lineTo(w - pillarTopIn, browH);
+  ctx.lineTo(pillarTopIn, browH);
+  ctx.lineTo(0, h * 0.22);
+  ctx.closePath();
+  ctx.fill();
+
+  // Left & Right 3D angled A-pillar struts
+  const drawPillar3D = (side: -1 | 1) => {
+    const outerX = side < 0 ? 0 : w;
+    const topInnerX = side < 0 ? pillarTopIn : w - pillarTopIn;
+    const botInnerX = side < 0 ? pillarBotIn : w - pillarBotIn;
+    const grad = ctx.createLinearGradient(outerX, 0, topInnerX, 0);
+    grad.addColorStop(0, '#0C1422');
+    grad.addColorStop(0.48, '#364A61');
+    grad.addColorStop(0.84, '#243548');
+    grad.addColorStop(1, '#111C2D');
+
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(outerX, h * 0.14);
+    ctx.lineTo(topInnerX, browH);
+    ctx.lineTo(botInnerX, dashTopY + 8);
+    ctx.lineTo(outerX, h);
+    ctx.closePath();
+    ctx.fill();
+
+    // Inner champagne-gold & brushed specular bevel edge
+    ctx.strokeStyle = 'rgba(212, 175, 55, 0.44)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(topInnerX, browH);
+    ctx.lineTo(botInnerX, dashTopY + 8);
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(226, 232, 240, 0.24)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(topInnerX - side * 4, browH + 2);
+    ctx.lineTo(botInnerX - side * 4, dashTopY + 8);
+    ctx.stroke();
+
+    // Strut rivets
+    for (const t of [0.16, 0.42, 0.68, 0.9]) {
+      const rx = lerp(topInnerX - side * 8, botInnerX - side * 8, t);
+      const ry = lerp(browH + 6, dashTopY, t);
+      drawRivet(ctx, rx, ry, 2.1);
+    }
+  };
+
+  drawPillar3D(-1);
+  drawPillar3D(1);
+
+  // Upper header specular edge + overhead micro-rivets + center overhead status housing
+  ctx.strokeStyle = 'rgba(226, 232, 240, 0.28)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(pillarTopIn, browH);
+  ctx.lineTo(w - pillarTopIn, browH);
+  ctx.stroke();
+
+  const ohW = Math.min(136, w * 0.36);
+  const ohX = w * 0.5 - ohW * 0.5;
+  ctx.fillStyle = '#121E2E';
+  ctx.strokeStyle = 'rgba(212, 175, 55, 0.38)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.roundRect(ohX, 3, ohW, 18, 4);
+  ctx.fill();
+  ctx.stroke();
+
+  drawRivet(ctx, ohX + 7, 12, 1.8);
+  drawRivet(ctx, ohX + ohW - 7, 12, 1.8);
+  drawRivet(ctx, pillarTopIn + 14, 10, 1.9);
+  drawRivet(ctx, w - pillarTopIn - 14, 10, 1.9);
+
+  // Overhead warning status strip
+  const lockReady = sim.lockProgress >= 0.72;
+  ctx.fillStyle = lockReady ? '#10B981' : '#00E6FF';
+  ctx.fillRect(w * 0.5 - 24, 9, 48, 3);
+  ctx.font = '700 8px monospace';
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#CBD5E1';
+  ctx.fillText(`RANGER · TARGET ${targetRpm.toFixed(0)} RPM`, w * 0.5, 18.5);
+
+  // 4. Physical 3D Lower Instrument Dashboard Console
+  const dashGrad = ctx.createLinearGradient(0, dashTopY, 0, h);
+  dashGrad.addColorStop(0, '#2A3B4F');
+  dashGrad.addColorStop(0.14, '#182638');
+  dashGrad.addColorStop(0.55, '#0F1A2A');
+  dashGrad.addColorStop(1, '#070C16');
+  ctx.fillStyle = dashGrad;
+  ctx.beginPath();
+  ctx.moveTo(0, dashTopY + 12);
+  ctx.lineTo(w * 0.08, dashTopY);
+  ctx.lineTo(w * 0.92, dashTopY);
+  ctx.lineTo(w, dashTopY + 12);
+  ctx.lineTo(w, h);
+  ctx.lineTo(0, h);
+  ctx.closePath();
+  ctx.fill();
+
+  // Dashboard top glare lip & gold edge trim
+  ctx.strokeStyle = 'rgba(226, 232, 240, 0.34)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(0, dashTopY + 12);
+  ctx.lineTo(w * 0.08, dashTopY);
+  ctx.lineTo(w * 0.92, dashTopY);
+  ctx.lineTo(w, dashTopY + 12);
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(212, 175, 55, 0.35)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(w * 0.09, dashTopY + 3);
+  ctx.lineTo(w * 0.91, dashTopY + 3);
+  ctx.stroke();
+
+  const panelTop = dashTopY + 7;
+  const panelH = h - panelTop - 5;
+
+  // --- Instrument 1 (Left): Artificial Horizon Attitude Ball ---
+  const ahR = Math.min(22, panelH * 0.45);
+  const ahX = clamp(w * 0.16, ahR + 18, w * 0.22);
+  const ahY = panelTop + panelH * 0.5;
+
+  ctx.fillStyle = '#0B1220';
+  ctx.strokeStyle = '#475E76';
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.arc(ahX, ahY, ahR + 2.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(ahX, ahY, ahR, 0, Math.PI * 2);
+  ctx.clip();
+
+  ctx.translate(ahX, ahY);
+  ctx.rotate(horizonTiltRad);
+  const pitchOffset = clamp(sim.crosshairY * 0.2, -ahR * 0.55, ahR * 0.55);
+
+  ctx.fillStyle = '#15446E';
+  ctx.fillRect(-ahR * 1.5, -ahR * 1.6, ahR * 3, ahR * 1.6 + pitchOffset);
+  ctx.fillStyle = '#2A1D12';
+  ctx.fillRect(-ahR * 1.5, pitchOffset, ahR * 3, ahR * 1.6);
+
+  // Horizon line & pitch ladder
+  ctx.strokeStyle = '#E2E8F0';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(-ahR * 1.2, pitchOffset);
+  ctx.lineTo(ahR * 1.2, pitchOffset);
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(226, 232, 240, 0.6)';
+  ctx.lineWidth = 1;
+  for (const d of [-7, 7]) {
+    ctx.beginPath();
+    ctx.moveTo(-6, pitchOffset + d);
+    ctx.lineTo(6, pitchOffset + d);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // Fixed yellow/gold datum wings over artificial horizon + glass glint
+  ctx.strokeStyle = '#F6E29C';
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.moveTo(ahX - 10, ahY);
+  ctx.lineTo(ahX - 3, ahY);
+  ctx.lineTo(ahX, ahY + 3);
+  ctx.lineTo(ahX + 3, ahY);
+  ctx.lineTo(ahX + 10, ahY);
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.arc(ahX, ahY, ahR - 2, -Math.PI * 0.85, -Math.PI * 0.25);
+  ctx.stroke();
+
+  // --- Instrument 2 (Center): Analog/Digital RPM Dial + Docking Lock Console ---
+  const centerW = clamp(w * 0.44, 134, 210);
+  const centerX = w * 0.5 - centerW * 0.5;
+  ctx.fillStyle = '#09111E';
+  ctx.strokeStyle = lockReady ? 'rgba(16, 185, 129, 0.72)' : 'rgba(212, 175, 55, 0.44)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.roundRect(centerX, panelTop, centerW, panelH, 8);
+  ctx.fill();
+  ctx.stroke();
+
+  // Mini analog RPM dial on left side of center module
+  const dialR = Math.min(16, panelH * 0.36);
+  const dialX = centerX + dialR + 8;
+  const dialY = panelTop + panelH * 0.52;
+
+  ctx.strokeStyle = '#1E2E42';
+  ctx.lineWidth = 3.2;
+  ctx.beginPath();
+  ctx.arc(dialX, dialY, dialR, Math.PI * 0.8, Math.PI * 2.2);
+  ctx.stroke();
+
+  // Target green tick on dial
+  const rpmRatio = clamp(sim.rangerRpm / 90, 0, 1);
+  const targetRatio = clamp(targetRpm / 90, 0, 1);
+  const startA = Math.PI * 0.8;
+  const sweepA = Math.PI * 1.4;
+  const targetA = startA + sweepA * targetRatio;
+  const needleA = startA + sweepA * rpmRatio;
+
+  ctx.strokeStyle = '#10B981';
+  ctx.lineWidth = 3.5;
+  ctx.beginPath();
+  ctx.arc(dialX, dialY, dialR, targetA - 0.14, targetA + 0.14);
+  ctx.stroke();
+
+  ctx.strokeStyle = Math.abs(targetRpm - sim.rangerRpm) <= 4 ? '#10B981' : '#00E6FF';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(dialX, dialY);
+  ctx.lineTo(dialX + Math.cos(needleA) * (dialR - 2), dialY + Math.sin(needleA) * (dialR - 2));
+  ctx.stroke();
+
+  ctx.fillStyle = '#F6E29C';
+  ctx.beginPath();
+  ctx.arc(dialX, dialY, 2.2, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Digital RPM + Lock bar inside center module
+  const readoutX = dialX + dialR + 7;
+  const readoutW = centerX + centerW - readoutX - 7;
+  ctx.font = '800 9px monospace';
+  ctx.textAlign = 'left';
+  ctx.fillStyle = lockReady ? '#A7F3D0' : '#E2E8F0';
+  ctx.fillText(
+    lockReady ? 'A: DOCK NOW!' : `RPM ${sim.rangerRpm.toFixed(1)}/${targetRpm.toFixed(0)}`,
+    readoutX,
+    panelTop + 16,
+  );
+
+  const lockBarY = panelTop + panelH - 17;
+  ctx.fillStyle = '#172434';
+  ctx.beginPath();
+  ctx.roundRect(readoutX, lockBarY, readoutW, 8, 4);
+  ctx.fill();
+
+  const lockFill = readoutW * sim.lockProgress;
+  if (lockFill > 1) {
+    ctx.fillStyle = lockReady ? '#10B981' : sim.lockProgress >= 0.35 ? '#D4AF37' : '#00E6FF';
+    ctx.beginPath();
+    ctx.roundRect(readoutX, lockBarY, lockFill, 8, 4);
+    ctx.fill();
+  }
+  ctx.fillStyle = '#F6E29C';
+  ctx.fillRect(readoutX + readoutW * 0.72 - 1, lockBarY - 2, 2, 12);
+
+  // --- Instrument 3 (Right): Live RCS Thruster Annunciator Lamps ---
+  const rcsX = centerX + centerW + 7;
+  const rcsW = Math.max(54, w * 0.91 - rcsX);
+  ctx.fillStyle = '#09111E';
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.3)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.roundRect(rcsX, panelTop, rcsW, panelH, 7);
+  ctx.fill();
+  ctx.stroke();
+
+  const lamps: ReadonlyArray<{ label: string; active: boolean; col: string }> = [
+    { label: '◄L', active: joy.x < -0.05, col: '#00E6FF' },
+    { label: 'R►', active: joy.x > 0.05, col: '#00E6FF' },
+    { label: '▲U', active: joy.y < -0.05, col: '#00E6FF' },
+    { label: '▼D', active: joy.y > 0.05, col: '#00E6FF' },
+    { label: 'STAB', active: joy.actionB, col: '#F6E29C' },
   ];
 
-  for (let i = 0; i < struts.length; i += 1) {
-    const s = struts[i];
-    if (!s) continue;
-    const [x1, y1, x2, y2] = s;
+  const cols = 2;
+  const cellW = (rcsW - 10) / cols;
+  const cellH = (panelH - 12) / 3;
+  for (let i = 0; i < lamps.length; i += 1) {
+    const lamp = lamps[i];
+    if (!lamp) continue;
+    const isLast = i === 4;
+    const colIdx = isLast ? 0 : i % 2;
+    const rowIdx = Math.floor(i / 2);
+    const lx = rcsX + 4 + colIdx * (cellW + 2);
+    const ly = panelTop + 4 + rowIdx * (cellH + 2);
+    const lw = isLast ? rcsW - 8 : cellW;
 
-    // Outer dark drop shadow
-    ctx.strokeStyle = 'rgba(3, 7, 15, 0.72)';
-    ctx.lineWidth = 17;
-    ctx.lineCap = 'butt';
-    ctx.beginPath();
-    ctx.moveTo(x1, y1);
-    ctx.lineTo(x2, y2);
-    ctx.stroke();
-
-    // Brushed titanium/steel metallic core
-    const metalGrad = ctx.createLinearGradient(x1, y1, x2, y2);
-    metalGrad.addColorStop(0, '#172434');
-    metalGrad.addColorStop(0.38, '#3B4E64');
-    metalGrad.addColorStop(0.68, '#2C3E50');
-    metalGrad.addColorStop(1, '#111C2D');
-    ctx.strokeStyle = metalGrad;
-    ctx.lineWidth = 12;
-    ctx.beginPath();
-    ctx.moveTo(x1, y1);
-    ctx.lineTo(x2, y2);
-    ctx.stroke();
-
-    // Specular champagne-gold inner bevel edge
-    ctx.strokeStyle = 'rgba(212, 175, 55, 0.45)';
-    ctx.lineWidth = 1.4;
-    const insetSignX = x1 < w * 0.5 ? 5 : -5;
-    ctx.beginPath();
-    ctx.moveTo(x1 + insetSignX, y1);
-    ctx.lineTo(x2 + insetSignX, y2);
-    ctx.stroke();
-
-    // Rivet bolts along strut
-    for (const t of [0.28, 0.68]) {
-      const rx = lerp(x1, x2, t);
-      const ry = lerp(y1, y2, t);
-      ctx.fillStyle = '#0B1220';
-      ctx.beginPath();
-      ctx.arc(rx, ry, 2.2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = 'rgba(226, 232, 240, 0.55)';
-      ctx.beginPath();
-      ctx.arc(rx - 0.5, ry - 0.5, 0.9, 0, Math.PI * 2);
-      ctx.fill();
+    ctx.fillStyle = lamp.active ? lamp.col : '#162334';
+    if (lamp.active) {
+      ctx.shadowColor = lamp.col;
+      ctx.shadowBlur = 7;
     }
-  }
+    ctx.beginPath();
+    ctx.roundRect(lx, ly, lw, cellH, 3);
+    ctx.fill();
+    ctx.shadowBlur = 0;
 
-  // Brushed top dashboard brow & bottom cockpit cowl
-  const topBrow = ctx.createLinearGradient(0, 0, 0, 12);
-  topBrow.addColorStop(0, '#0B1220');
-  topBrow.addColorStop(0.6, '#172434');
-  topBrow.addColorStop(1, 'rgba(23, 36, 52, 0)');
-  ctx.fillStyle = topBrow;
-  ctx.fillRect(0, 0, w, 12);
+    ctx.font = '800 7.5px monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = lamp.active ? '#070C16' : '#64748B';
+    ctx.fillText(lamp.label, lx + lw * 0.5, ly + cellH * 0.5 + 0.5);
+  }
+  ctx.textBaseline = 'alphabetic';
+
+  // Panel corner screws
+  drawRivet(ctx, centerX + 5, panelTop + 5, 1.5);
+  drawRivet(ctx, centerX + centerW - 5, panelTop + 5, 1.5);
+  drawRivet(ctx, rcsX + rcsW - 5, panelTop + 5, 1.5);
 
   ctx.restore();
 }
@@ -1203,11 +1984,9 @@ function drawEnduranceStation(
   ctx.translate(cx, cy);
   ctx.rotate(angle);
 
-  // Outer drop shadow for 3D depth
   ctx.shadowColor = 'rgba(0, 0, 0, 0.72)';
   ctx.shadowBlur = 10;
 
-  // Metallic 3D ring hull
   const ringGrad = ctx.createLinearGradient(-ringR, -ringR, ringR, ringR);
   ringGrad.addColorStop(0, '#E2E8F0');
   ringGrad.addColorStop(0.5, '#94A3B8');
@@ -1219,7 +1998,6 @@ function drawEnduranceStation(
   ctx.stroke();
   ctx.shadowBlur = 0;
 
-  // 4 radial metallic struts
   for (let k = 0; k < 4; k += 1) {
     const a = (k * Math.PI) / 2;
     ctx.strokeStyle = '#64748B';
@@ -1237,8 +2015,7 @@ function drawEnduranceStation(
     ctx.stroke();
   }
 
-  // 12 faceted 3D orbital modules
-  const modScale = clamp(ringR / 90, 0.35, 1.1);
+  const modScale = clamp(ringR / 90, 0.35, 1.25);
   const mw = 20 * modScale;
   const mh = 13 * modScale;
   for (let m = 0; m < 12; m += 1) {
@@ -1264,18 +2041,15 @@ function drawEnduranceStation(
     ctx.stroke();
 
     ctx.shadowBlur = 0;
-    // Bevel specular top highlight
     ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
     ctx.fillRect(-mw * 0.4, -mh * 0.42, mw * 0.8, Math.max(1, 1.5 * modScale));
 
-    // Module telemetry window / gold or cyan band
     ctx.fillStyle = m === 0 ? '#00E6FF' : m % 2 === 0 ? '#D4AF37' : '#334155';
     ctx.fillRect(-mw * 0.26, -mh * 0.16, mw * 0.52, mh * 0.34);
     ctx.restore();
   }
 
-  // Central spinning docking collar target
-  const hubR = Math.max(7, ringR * 0.185);
+  const hubR = Math.max(7, ringR * 0.19);
   const hubGrad = ctx.createRadialGradient(-hubR * 0.25, -hubR * 0.25, 1, 0, 0, hubR);
   hubGrad.addColorStop(0, '#1E2E42');
   hubGrad.addColorStop(1, '#0B1220');
@@ -1312,17 +2086,14 @@ function drawFacetedIceBlock(
   ctx.shadowBlur = 10;
   ctx.shadowOffsetY = 4;
 
-  // Apex shifted slightly toward viewer's upper-left perspective for 3D crystal relief
   const apexX = -blk.r * 0.16;
   const apexY = -blk.r * 0.18;
 
-  // Rotate global top-left light vector (-0.65, -0.76) into local crystal space
   const cosR = Math.cos(-blk.rot);
   const sinR = Math.sin(-blk.rot);
   const lightX = cosR * -0.65 - sinR * -0.76;
   const lightY = sinR * -0.65 + cosR * -0.76;
 
-  // Fill outer silhouette first so shadow & crisp borders stay unified
   ctx.beginPath();
   for (let p = 0; p < blk.verts.length; p += 1) {
     const pt = blk.verts[p];
@@ -1336,7 +2107,6 @@ function drawFacetedIceBlock(
   ctx.shadowBlur = 0;
   ctx.shadowOffsetY = 0;
 
-  // Draw individual 3D crystal facets shaded by facet normal dot light vector
   const count = blk.verts.length;
   for (let p = 0; p < count; p += 1) {
     const v1 = blk.verts[p];
@@ -1368,8 +2138,7 @@ function drawFacetedIceBlock(
     ctx.closePath();
     ctx.fill();
 
-    // Subtle specular ridge between facets
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.34)';
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.36)';
     ctx.lineWidth = 0.85;
     ctx.beginPath();
     ctx.moveTo(apexX, apexY);
@@ -1377,7 +2146,6 @@ function drawFacetedIceBlock(
     ctx.stroke();
   }
 
-  // Outer crystal rim
   ctx.strokeStyle = blk.hp < blk.maxHp ? '#F6E29C' : '#E0F2FE';
   ctx.lineWidth = 1.7;
   ctx.beginPath();
@@ -1390,7 +2158,6 @@ function drawFacetedIceBlock(
   ctx.closePath();
   ctx.stroke();
 
-  // Cracks if damaged
   if (blk.hp < blk.maxHp) {
     ctx.strokeStyle = '#0B1220';
     ctx.lineWidth = 1.8;
@@ -1409,7 +2176,7 @@ function drawFacetedIceBlock(
   ctx.restore();
 }
 
-function drawRangerSprite(
+function drawRangerFlightSprite(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
@@ -1418,6 +2185,7 @@ function drawRangerSprite(
   thrusting: boolean,
   staged: boolean,
   invulnFlash: boolean,
+  time: number,
 ): void {
   if (invulnFlash) return;
   ctx.save();
@@ -1425,20 +2193,46 @@ function drawRangerSprite(
   ctx.rotate(angleRad);
   ctx.scale(scale, scale);
 
-  // Volumetric exhaust plume
+  // Volumetric multi-layer flame & plasma exhaust plume
   if (thrusting) {
-    const flameLen = (staged ? 26 : 19) + Math.random() * 8;
-    const grad = ctx.createLinearGradient(-15, 0, -15 - flameLen, 0);
-    grad.addColorStop(0, staged ? '#ECFEFF' : '#FEF3C7');
-    grad.addColorStop(0.4, staged ? '#00E6FF' : '#D4AF37');
-    grad.addColorStop(1, 'rgba(0, 230, 255, 0)');
-    ctx.fillStyle = grad;
+    const flicker = 0.85 + 0.3 * Math.sin(time * 54);
+    const flameLen = (staged ? 34 : 25) * flicker;
+    const outerGrad = ctx.createLinearGradient(-15, 0, -15 - flameLen * 1.25, 0);
+    outerGrad.addColorStop(0, staged ? 'rgba(0, 230, 255, 0.82)' : 'rgba(245, 158, 11, 0.78)');
+    outerGrad.addColorStop(0.55, staged ? 'rgba(56, 189, 248, 0.36)' : 'rgba(212, 175, 55, 0.32)');
+    outerGrad.addColorStop(1, 'rgba(0, 230, 255, 0)');
+    ctx.fillStyle = outerGrad;
     ctx.beginPath();
-    ctx.moveTo(-14, -5);
-    ctx.lineTo(-14 - flameLen, 0);
-    ctx.lineTo(-14, 5);
+    ctx.moveTo(-14, -7.5);
+    ctx.quadraticCurveTo(-18 - flameLen * 0.65, -4, -15 - flameLen * 1.25, 0);
+    ctx.quadraticCurveTo(-18 - flameLen * 0.65, 4, -14, 7.5);
     ctx.closePath();
     ctx.fill();
+
+    // Inner bright plasma core + Mach shock diamonds
+    const coreGrad = ctx.createLinearGradient(-14, 0, -14 - flameLen * 0.78, 0);
+    coreGrad.addColorStop(0, '#FFFFFF');
+    coreGrad.addColorStop(0.4, staged ? '#ECFEFF' : '#FEF3C7');
+    coreGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = coreGrad;
+    ctx.beginPath();
+    ctx.moveTo(-14, -3.6);
+    ctx.lineTo(-14 - flameLen * 0.78, 0);
+    ctx.lineTo(-14, 3.6);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+    for (let d = 1; d <= 2; d += 1) {
+      const dx = -16 - d * (flameLen * 0.25);
+      ctx.beginPath();
+      ctx.moveTo(dx + 3, 0);
+      ctx.lineTo(dx, -2.1);
+      ctx.lineTo(dx - 3, 0);
+      ctx.lineTo(dx, 2.1);
+      ctx.closePath();
+      ctx.fill();
+    }
   }
 
   ctx.shadowColor = 'rgba(0, 0, 0, 0.65)';
@@ -1451,24 +2245,24 @@ function drawRangerSprite(
     ctx.strokeStyle = '#94A3B8';
     ctx.lineWidth = 1.1;
     ctx.beginPath();
-    ctx.roundRect(-14, 5, 19, 6, 2);
+    ctx.roundRect(-15, 5, 20, 6.5, 2);
     ctx.fill();
     ctx.stroke();
 
     ctx.fillStyle = '#D4AF37';
-    ctx.fillRect(-10, 6.5, 4, 3);
+    ctx.fillRect(-10, 6.8, 5, 3);
   }
 
   // Main Ranger delta hull with 3D metallic top-to-bottom bevel
   const bodyGrad = ctx.createLinearGradient(-14, -10, 18, 8);
   bodyGrad.addColorStop(0, '#CBD5E1');
-  bodyGrad.addColorStop(0.5, '#F8FAFC');
+  bodyGrad.addColorStop(0.48, '#F8FAFC');
   bodyGrad.addColorStop(1, '#64748B');
   ctx.fillStyle = bodyGrad;
   ctx.strokeStyle = '#E2E8F0';
   ctx.lineWidth = 1.2;
   ctx.beginPath();
-  ctx.moveTo(20, 0);
+  ctx.moveTo(21, 0);
   ctx.lineTo(-8, -11);
   ctx.lineTo(-15, -7);
   ctx.lineTo(-13, 7);
@@ -1480,15 +2274,13 @@ function drawRangerSprite(
   ctx.shadowBlur = 0;
   ctx.shadowOffsetY = 0;
 
-  // Gold accent wing trim
-  ctx.strokeStyle = 'rgba(212, 175, 55, 0.72)';
-  ctx.lineWidth = 1;
+  ctx.strokeStyle = 'rgba(212, 175, 55, 0.78)';
+  ctx.lineWidth = 1.1;
   ctx.beginPath();
   ctx.moveTo(-11, 5.5);
   ctx.lineTo(10, 1.8);
   ctx.stroke();
 
-  // Dark heat-shield trim & cockpit canopy
   ctx.fillStyle = '#0B1220';
   ctx.beginPath();
   ctx.moveTo(12, -1);
@@ -1508,9 +2300,619 @@ function drawRangerSprite(
   ctx.fill();
   ctx.globalAlpha = 1;
 
-  // Aft engine bell
   ctx.fillStyle = '#475569';
-  ctx.fillRect(-16, -4, 3, 8);
+  ctx.fillRect(-16, -4.5, 3.2, 9);
+
+  ctx.restore();
+}
+
+function getMillerWaveCrestTop(h: number, heightFactor: number, altitude: number): number {
+  const baseTop = h * (1 - heightFactor * 0.88);
+  const sinkOffset = smoothstep(0.32, 0.96, altitude) * (h * 0.44);
+  return clamp(baseTop + sinkOffset, 10, h * 0.82);
+}
+
+function drawMillerAnimatedTidalWave(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  waveX: number,
+  altitude: number,
+  heightFactor: number,
+  time: number,
+): void {
+  // Wave naturally scales with level heightFactor (400m -> 800m -> 1.2km) and recedes as Ranger climbs to orbit
+  const waveOpacity = clamp(1 - altitude * 0.58, 0.36, 1);
+  const waterBaseY = h - 18 + altitude * 95;
+  const crestTopY = getMillerWaveCrestTop(h, heightFactor, altitude);
+
+  ctx.save();
+  ctx.globalAlpha = waveOpacity;
+
+  // 1. Background distant secondary ocean swell wall for true 3D depth
+  const backX = waveX + 26 + Math.sin(time * 1.8) * 6;
+  const backGrad = ctx.createLinearGradient(0, crestTopY - 12, backX + 24, h);
+  backGrad.addColorStop(0, 'rgba(12, 56, 86, 0.55)');
+  backGrad.addColorStop(0.5, 'rgba(9, 34, 58, 0.75)');
+  backGrad.addColorStop(1, 'rgba(6, 18, 34, 0.85)');
+  ctx.fillStyle = backGrad;
+  ctx.beginPath();
+  ctx.moveTo(0, crestTopY - 10);
+  ctx.quadraticCurveTo(backX * 0.72, crestTopY - 18, backX + 12, crestTopY + 26);
+  ctx.quadraticCurveTo(backX - 10, (crestTopY + h) * 0.52, backX + 34, h);
+  ctx.lineTo(0, h);
+  ctx.closePath();
+  ctx.fill();
+
+  // 2. Main 3D curling tidal wave body with backlit translucent crest gradient
+  const mainGrad = ctx.createLinearGradient(0, crestTopY, waveX + 38, h);
+  mainGrad.addColorStop(0, altitude > 0.65 ? 'rgba(56, 189, 248, 0.5)' : '#1D8EB8');
+  mainGrad.addColorStop(0.24, altitude > 0.65 ? 'rgba(14, 116, 144, 0.56)' : '#0C4A6E');
+  mainGrad.addColorStop(0.65, '#082742');
+  mainGrad.addColorStop(1, '#041222');
+
+  ctx.fillStyle = mainGrad;
+  ctx.beginPath();
+  ctx.moveTo(0, crestTopY + 12);
+
+  // Top wave shoulder arching upward & forward into curling lip
+  const lipTipX = waveX + 34 + Math.sin(time * 4.4) * 5;
+  const lipTipY = Math.min(h - 10, crestTopY + 18 + Math.cos(time * 3.2) * 3);
+  ctx.quadraticCurveTo(waveX * 0.68, crestTopY - 14, lipTipX, lipTipY);
+
+  // Inner concave curling barrel face sweeping down into the trough
+  const midCurlX = waveX - 4 + Math.sin(time * 4.8) * 6;
+  const midCurlY = lerp(lipTipY, h, 0.44);
+  ctx.quadraticCurveTo(waveX + 2, lipTipY + 28, midCurlX, midCurlY);
+  ctx.quadraticCurveTo(waveX + 18, h * 0.82, waveX + 46, h);
+  ctx.lineTo(0, h);
+  ctx.closePath();
+  ctx.fill();
+
+  // 3. Animated 3D water flow striations climbing along the curving face
+  ctx.strokeStyle = 'rgba(125, 211, 252, 0.28)';
+  ctx.lineWidth = 1.4;
+  for (let rib = 0; rib < 6; rib += 1) {
+    const phase = ((time * 0.8 + rib / 6) % 1);
+    const ry = lerp(h - 14, lipTipY + 8, phase);
+    const rx = lerp(waveX + 36, lipTipX - 4, phase * phase) + Math.sin(phase * 7 + time * 4) * 5;
+    ctx.beginPath();
+    ctx.moveTo(Math.max(4, rx - 34), ry + 12);
+    ctx.quadraticCurveTo(rx - 14, ry + 2, rx, ry - 4);
+    ctx.stroke();
+  }
+
+  // 4. Churning foaming curling crest billows (Cresta spumeggiante dinamica)
+  const foamCount = 7;
+  for (let f = 0; f < foamCount; f += 1) {
+    const t = f / (foamCount - 1);
+    const fx = lerp(waveX * 0.35, lipTipX + 2, t) + Math.sin(time * 6 + f * 1.4) * 3;
+    const fy = lerp(crestTopY + 5, lipTipY + 2, t * t) + Math.cos(time * 5 + f) * 2.5;
+    const fr = 6 + (1 - Math.abs(t - 0.7)) * 6;
+
+    const foamGrad = ctx.createRadialGradient(fx, fy, 1, fx, fy, fr);
+    foamGrad.addColorStop(0, 'rgba(248, 250, 252, 0.94)');
+    foamGrad.addColorStop(0.55, 'rgba(186, 230, 253, 0.7)');
+    foamGrad.addColorStop(1, 'rgba(125, 211, 252, 0)');
+    ctx.fillStyle = foamGrad;
+    ctx.beginPath();
+    ctx.arc(fx, fy, fr, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Luminous breaking lip outline
+  ctx.strokeStyle = altitude > 0.68 ? 'rgba(0, 230, 255, 0.72)' : 'rgba(224, 242, 254, 0.85)';
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.moveTo(waveX * 0.42, crestTopY + 2);
+  ctx.quadraticCurveTo(waveX * 0.88, crestTopY - 6, lipTipX, lipTipY);
+  ctx.stroke();
+
+  // 5. Silver-blue specular ocean reflections underneath (Riflessi blu-argento)
+  if (waterBaseY < h + 28) {
+    const seaGrad = ctx.createLinearGradient(0, waterBaseY - 4, 0, h);
+    seaGrad.addColorStop(0, 'rgba(14, 52, 82, 0.78)');
+    seaGrad.addColorStop(0.5, 'rgba(8, 28, 48, 0.88)');
+    seaGrad.addColorStop(1, 'rgba(4, 12, 24, 0.95)');
+    ctx.fillStyle = seaGrad;
+    ctx.fillRect(0, waterBaseY, w, h - waterBaseY + 12);
+
+    // Shimmering silver-blue wave mirror streaks across shallow ocean
+    for (let s = 0; s < 14; s += 1) {
+      const sy = waterBaseY + 3 + (s % 4) * 4.5;
+      if (sy > h - 1) continue;
+      const sx = ((s * 67 + Math.sin(time * 3 + s) * 18) % (w - 30));
+      const sw = 18 + (s % 3) * 14;
+      ctx.fillStyle =
+        s % 2 === 0 ? 'rgba(226, 232, 240, 0.44)' : 'rgba(56, 189, 248, 0.42)';
+      ctx.fillRect(sx, sy, sw, 1.4);
+    }
+
+    ctx.strokeStyle = 'rgba(186, 230, 253, 0.65)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    for (let x = 0; x <= w; x += 24) {
+      const wy = waterBaseY + Math.sin(x * 0.045 - time * 4.2) * 2.1;
+      if (x === 0) ctx.moveTo(x, wy);
+      else ctx.lineTo(x, wy);
+    }
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+function drawGroundedRangerWithTurret(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  turretAngle: number,
+  overdriveActive: boolean,
+  muzzleFlash: number,
+  hull: number,
+  invulnFlash: boolean,
+  time: number,
+): void {
+  const geo = getMannTurretGeometry(w, h, turretAngle);
+  const { groundY, rangerX, rangerY, pivotX, pivotY, barrelLen, tipX, tipY } = geo;
+
+  // 1. Glacier Landing Pad Surface & Shadows
+  const groundGrad = ctx.createLinearGradient(0, groundY, 0, h);
+  groundGrad.addColorStop(0, '#274059');
+  groundGrad.addColorStop(0.28, '#172434');
+  groundGrad.addColorStop(1, '#080F1B');
+  ctx.fillStyle = groundGrad;
+  ctx.fillRect(0, groundY, w, h - groundY);
+
+  // Snow drifts & icy specular crest along ground plane
+  ctx.strokeStyle = 'rgba(186, 230, 253, 0.72)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, groundY);
+  ctx.lineTo(w, groundY);
+  ctx.stroke();
+
+  // Landing pad beacon markers flanking the Ranger
+  for (const bx of [rangerX - 58, rangerX + 58]) {
+    ctx.fillStyle = '#00E6FF';
+    ctx.fillRect(bx - 3, groundY - 3, 6, 3);
+    const bg = ctx.createRadialGradient(bx, groundY - 2, 1, bx, groundY - 2, 12);
+    bg.addColorStop(0, 'rgba(0, 230, 255, 0.55)');
+    bg.addColorStop(1, 'rgba(0, 230, 255, 0)');
+    ctx.fillStyle = bg;
+    ctx.beginPath();
+    ctx.arc(bx, groundY - 2, 12, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Contact shadow directly beneath landed Ranger on the ice
+  ctx.fillStyle = 'rgba(2, 6, 14, 0.65)';
+  ctx.beginPath();
+  ctx.ellipse(rangerX, groundY + 2, 46, 4.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 2. Protective Hex Shield Dome over landed Ranger
+  if (hull > 0) {
+    const shieldColor =
+      hull === 3 ? '0, 230, 255' : hull === 2 ? '212, 175, 55' : '239, 68, 68';
+    ctx.strokeStyle = `rgba(${shieldColor}, 0.78)`;
+    ctx.fillStyle = `rgba(${shieldColor}, 0.09)`;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.arc(rangerX, groundY, 56, Math.PI, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  // Aiming optical telemetry laser guide pointing upward from turret tip
+  ctx.strokeStyle = overdriveActive
+    ? 'rgba(246, 226, 156, 0.45)'
+    : 'rgba(0, 230, 255, 0.34)';
+  ctx.setLineDash([4, 6]);
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(tipX, tipY);
+  ctx.lineTo(
+    pivotX + Math.cos(turretAngle) * 165,
+    pivotY + Math.sin(turretAngle) * 165,
+  );
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  if (invulnFlash) return;
+
+  ctx.save();
+
+  // 3. Heavy 3D Landing Gear Struts & Snow Pads clearly resting ON groundY
+  ctx.strokeStyle = '#94A3B8';
+  ctx.lineWidth = 2.6;
+  ctx.lineCap = 'round';
+  // Aft landing leg (left) + nose landing leg (right)
+  ctx.beginPath();
+  ctx.moveTo(rangerX - 24, rangerY + 4);
+  ctx.lineTo(rangerX - 28, groundY - 1);
+  ctx.moveTo(rangerX + 20, rangerY + 4);
+  ctx.lineTo(rangerX + 24, groundY - 1);
+  // Diagonal shock-absorber brace
+  ctx.lineWidth = 1.4;
+  ctx.moveTo(rangerX - 18, rangerY + 4);
+  ctx.lineTo(rangerX - 26, groundY - 2);
+  ctx.moveTo(rangerX + 14, rangerY + 4);
+  ctx.lineTo(rangerX + 22, groundY - 2);
+  ctx.stroke();
+
+  // Flat articulated landing skid shoes resting flat on the glacier
+  ctx.fillStyle = '#334155';
+  ctx.strokeStyle = '#E2E8F0';
+  ctx.lineWidth = 1;
+  ctx.fillRect(rangerX - 35, groundY - 3, 14, 3);
+  ctx.strokeRect(rangerX - 35, groundY - 3, 14, 3);
+  ctx.fillRect(rangerX + 17, groundY - 3, 14, 3);
+  ctx.strokeRect(rangerX + 17, groundY - 3, 14, 3);
+
+  // 4. Horizontal Landed Ranger Fuselage (White ceramic / Brushed titanium / Gold trim / Heat-shield belly)
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+  ctx.shadowBlur = 8;
+
+  // Lower black carbon heat-shield belly
+  ctx.fillStyle = '#0F172A';
+  ctx.beginPath();
+  ctx.moveTo(rangerX - 36, rangerY + 2);
+  ctx.lineTo(rangerX + 38, rangerY + 3);
+  ctx.lineTo(rangerX + 43, rangerY);
+  ctx.lineTo(rangerX - 34, rangerY - 2);
+  ctx.closePath();
+  ctx.fill();
+
+  // Main upper horizontal lifting-body fuselage
+  const hullGrad = ctx.createLinearGradient(0, rangerY - 13, 0, rangerY + 4);
+  hullGrad.addColorStop(0, '#F8FAFC');
+  hullGrad.addColorStop(0.5, '#CBD5E1');
+  hullGrad.addColorStop(1, '#64748B');
+  ctx.fillStyle = hullGrad;
+  ctx.strokeStyle = '#E2E8F0';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(rangerX + 44, rangerY); // Sharp nose pointing strictly horizontal right
+  ctx.lineTo(rangerX + 18, rangerY - 9); // Sloped cockpit windshield
+  ctx.lineTo(rangerX - 8, rangerY - 12); // Flat dorsal deck for turret mount
+  ctx.lineTo(rangerX - 35, rangerY - 10); // Aft spine
+  ctx.lineTo(rangerX - 38, rangerY + 2); // Aft engine bulkhead
+  ctx.lineTo(rangerX + 36, rangerY + 2); // Flat horizontal lower fuselage edge
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.shadowBlur = 0;
+
+  // Champagne-gold thermal band & panel seams
+  ctx.strokeStyle = '#D4AF37';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(rangerX - 32, rangerY - 1);
+  ctx.lineTo(rangerX + 32, rangerY - 1);
+  ctx.stroke();
+
+  // Armored forward cockpit canopy window
+  ctx.fillStyle = '#0B1220';
+  ctx.beginPath();
+  ctx.moveTo(rangerX + 31, rangerY - 3);
+  ctx.lineTo(rangerX + 17, rangerY - 8.5);
+  ctx.lineTo(rangerX + 9, rangerY - 8.5);
+  ctx.lineTo(rangerX + 12, rangerY - 3);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = 'rgba(0, 230, 255, 0.78)';
+  ctx.beginPath();
+  ctx.moveTo(rangerX + 28, rangerY - 3.5);
+  ctx.lineTo(rangerX + 18, rangerY - 7.5);
+  ctx.lineTo(rangerX + 13, rangerY - 7.5);
+  ctx.lineTo(rangerX + 15, rangerY - 3.5);
+  ctx.closePath();
+  ctx.fill();
+
+  // Aft idle thruster nozzle housing on left
+  ctx.fillStyle = '#334155';
+  ctx.strokeStyle = '#94A3B8';
+  ctx.lineWidth = 1;
+  ctx.fillRect(rangerX - 41, rangerY - 7, 4, 8);
+  ctx.strokeRect(rangerX - 41, rangerY - 7, 4, 8);
+
+  // 5. Dorsal Laser Turret Mounted Clearly ON TOP of Fuselage pointing UPWARD
+  // Turret armored base pedestal collar
+  ctx.fillStyle = '#1E293B';
+  ctx.strokeStyle = '#D4AF37';
+  ctx.lineWidth = 1.3;
+  ctx.beginPath();
+  ctx.roundRect(pivotX - 11, pivotY - 1, 22, 6, 3);
+  ctx.fill();
+  ctx.stroke();
+
+  // Rotating gun mount & upward-aimed optical laser barrel
+  ctx.save();
+  ctx.translate(pivotX, pivotY);
+  ctx.rotate(turretAngle);
+
+  // Breech housing + cooling ribs
+  ctx.fillStyle = '#334155';
+  ctx.strokeStyle = '#E2E8F0';
+  ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  ctx.roundRect(-4, -5.5, 16, 11, 3);
+  ctx.fill();
+  ctx.stroke();
+
+  // Extended barrel tube
+  const barrelGrad = ctx.createLinearGradient(6, -3.5, barrelLen, 3.5);
+  barrelGrad.addColorStop(0, '#94A3B8');
+  barrelGrad.addColorStop(0.6, overdriveActive ? '#F6E29C' : '#E2E8F0');
+  barrelGrad.addColorStop(1, overdriveActive ? '#D4AF37' : '#00E6FF');
+  ctx.fillStyle = barrelGrad;
+  ctx.strokeStyle = '#0B1220';
+  ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  ctx.roundRect(8, -3, barrelLen - 8, 6, 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Glowing cyan/gold energy coils along barrel
+  ctx.fillStyle = overdriveActive ? '#F6E29C' : '#00E6FF';
+  ctx.fillRect(14, -2.5, 2.5, 5);
+  ctx.fillRect(20, -2.5, 2.5, 5);
+  ctx.fillRect(barrelLen - 4, -3.5, 4, 7);
+
+  // Swivel dome cap
+  ctx.fillStyle = '#CBD5E1';
+  ctx.beginPath();
+  ctx.arc(0, 0, 6.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = overdriveActive ? '#D4AF37' : '#00E6FF';
+  ctx.beginPath();
+  ctx.arc(0, 0, 2.6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // 6. Bright Cyan Muzzle Flash at exact barrel tip when firing
+  if (muzzleFlash > 0) {
+    const t = clamp(muzzleFlash / 0.11, 0, 1);
+    const flashR = (overdriveActive ? 22 : 17) * t;
+    const fGrad = ctx.createRadialGradient(tipX, tipY, 1, tipX, tipY, flashR);
+    fGrad.addColorStop(0, '#FFFFFF');
+    fGrad.addColorStop(0.35, overdriveActive ? 'rgba(246, 226, 156, 0.92)' : 'rgba(0, 230, 255, 0.95)');
+    fGrad.addColorStop(1, 'rgba(0, 230, 255, 0)');
+    ctx.fillStyle = fGrad;
+    ctx.beginPath();
+    ctx.arc(tipX, tipY, flashR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 4-point star flare at muzzle tip
+    ctx.strokeStyle = '#ECFEFF';
+    ctx.lineWidth = 1.6 * t;
+    const ray = flashR * 1.15;
+    const rot = time * 14;
+    for (let r = 0; r < 4; r += 1) {
+      const a = rot + (r * Math.PI) / 2;
+      ctx.beginPath();
+      ctx.moveTo(tipX - Math.cos(a) * ray * 0.4, tipY - Math.sin(a) * ray * 0.4);
+      ctx.lineTo(tipX + Math.cos(a) * ray, tipY + Math.sin(a) * ray);
+      ctx.stroke();
+    }
+  }
+
+  ctx.restore();
+}
+
+function drawDeepSpaceProbe(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  angleRad: number,
+  thrusting: boolean,
+  time: number,
+): void {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angleRad);
+
+  // Relativistic cyan ion drive plume at tail
+  if (thrusting) {
+    const flick = 0.85 + 0.3 * Math.sin(time * 48);
+    const pLen = 22 * flick;
+    const pGrad = ctx.createLinearGradient(-10, 0, -10 - pLen, 0);
+    pGrad.addColorStop(0, '#FFFFFF');
+    pGrad.addColorStop(0.35, 'rgba(0, 230, 255, 0.92)');
+    pGrad.addColorStop(1, 'rgba(0, 230, 255, 0)');
+    ctx.fillStyle = pGrad;
+    ctx.beginPath();
+    ctx.moveTo(-9, -3.4);
+    ctx.lineTo(-10 - pLen, 0);
+    ctx.lineTo(-9, 3.4);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.7)';
+  ctx.shadowBlur = 7;
+
+  // Twin Champagne-Gold (#D4AF37) Solar Panel Wings with photovoltaic grid
+  for (const side of [-1, 1] as const) {
+    // Mounting strut
+    ctx.strokeStyle = '#94A3B8';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(-1, side * 4);
+    ctx.lineTo(-1, side * 17);
+    ctx.stroke();
+
+    const wingY = side < 0 ? -19 : 6;
+    const wingGrad = ctx.createLinearGradient(-7, wingY, 5, wingY + 13);
+    wingGrad.addColorStop(0, '#F6E29C');
+    wingGrad.addColorStop(0.5, '#D4AF37');
+    wingGrad.addColorStop(1, '#9A7B20');
+    ctx.fillStyle = wingGrad;
+    ctx.strokeStyle = '#FEF3C7';
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.roundRect(-6.5, wingY, 11, 13, 1.5);
+    ctx.fill();
+    ctx.stroke();
+
+    // Photovoltaic cell cross-grid lines
+    ctx.strokeStyle = 'rgba(11, 18, 32, 0.55)';
+    ctx.lineWidth = 0.7;
+    ctx.beginPath();
+    ctx.moveTo(-6.5, wingY + 4.3);
+    ctx.lineTo(4.5, wingY + 4.3);
+    ctx.moveTo(-6.5, wingY + 8.6);
+    ctx.lineTo(4.5, wingY + 8.6);
+    ctx.moveTo(-1, wingY);
+    ctx.lineTo(-1, wingY + 13);
+    ctx.stroke();
+  }
+
+  // Central Metallic Cylindrical/Octagonal Bus
+  const busGrad = ctx.createLinearGradient(-9, -5, -9, 5);
+  busGrad.addColorStop(0, '#F8FAFC');
+  busGrad.addColorStop(0.5, '#94A3B8');
+  busGrad.addColorStop(1, '#334155');
+  ctx.fillStyle = busGrad;
+  ctx.strokeStyle = '#E2E8F0';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.roundRect(-9, -4.8, 15, 9.6, 2.5);
+  ctx.fill();
+  ctx.stroke();
+
+  // Champagne-gold foil telemetry collar
+  ctx.fillStyle = '#D4AF37';
+  ctx.fillRect(-4, -4.5, 4, 9);
+
+  // High-Gain Parabolic Radio Dish Antenna mounted forward
+  ctx.shadowBlur = 0;
+  const dishGrad = ctx.createLinearGradient(5, -7, 11, 7);
+  dishGrad.addColorStop(0, '#FFFFFF');
+  dishGrad.addColorStop(1, '#94A3B8');
+  ctx.fillStyle = dishGrad;
+  ctx.strokeStyle = '#CBD5E1';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.ellipse(7.5, 0, 3.8, 7.2, 0, -Math.PI * 0.5, Math.PI * 0.5);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Feed horn needle pointing forward from parabolic dish
+  ctx.strokeStyle = '#00E6FF';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(7.5, 0);
+  ctx.lineTo(13.5, 0);
+  ctx.stroke();
+
+  ctx.fillStyle = '#ECFEFF';
+  ctx.beginPath();
+  ctx.arc(13.8, 0, 1.4, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function drawHolographicBuoy(
+  ctx: CanvasRenderingContext2D,
+  bx: number,
+  by: number,
+  buoy: SlingshotBuoy,
+  index: number,
+  time: number,
+): void {
+  const bob = Math.sin(time * 3.4 + index * 1.4) * 2.5;
+  ctx.save();
+  ctx.translate(bx, by + bob);
+
+  if (buoy.collected) {
+    ctx.strokeStyle = 'rgba(16, 185, 129, 0.7)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(0, 0, 11, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.fillStyle = 'rgba(16, 185, 129, 0.18)';
+    ctx.fill();
+
+    ctx.font = '800 10px monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#A7F3D0';
+    ctx.fillText('✓', 0, 0.5);
+    ctx.restore();
+    return;
+  }
+
+  // Holographic cyan radial field glow
+  const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, 22);
+  glow.addColorStop(0, 'rgba(0, 230, 255, 0.52)');
+  glow.addColorStop(0.55, 'rgba(0, 230, 255, 0.16)');
+  glow.addColorStop(1, 'rgba(0, 230, 255, 0)');
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(0, 0, 22, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Outer rotating segmented holographic reticle ring
+  const outerR = 13 + Math.sin(time * 4.5 + index) * 1.3;
+  ctx.save();
+  ctx.rotate(time * 1.3 + index);
+  ctx.strokeStyle = 'rgba(0, 230, 255, 0.86)';
+  ctx.lineWidth = 1.5;
+  for (let s = 0; s < 3; s += 1) {
+    const a0 = (s * Math.PI * 2) / 3;
+    ctx.beginPath();
+    ctx.arc(0, 0, outerR, a0, a0 + 1.25);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // Counter-rotating inner gold holographic bracket arc
+  ctx.save();
+  ctx.rotate(-time * 1.8 - index);
+  ctx.strokeStyle = 'rgba(246, 226, 156, 0.78)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.arc(0, 0, 8.2, 0, Math.PI * 0.65);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(0, 0, 8.2, Math.PI, Math.PI * 1.65);
+  ctx.stroke();
+  ctx.restore();
+
+  // Central miniature metallic sensor core + vertical antenna spire
+  ctx.strokeStyle = '#CBD5E1';
+  ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  ctx.moveTo(0, -7);
+  ctx.lineTo(0, 7);
+  ctx.stroke();
+
+  ctx.fillStyle = '#F6E29C';
+  ctx.strokeStyle = '#0B1220';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.arc(0, 0, 3.8, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Blinking telemetry tip LED
+  ctx.fillStyle = Math.sin(time * 8 + index) > 0 ? '#ECFEFF' : '#00E6FF';
+  ctx.beginPath();
+  ctx.arc(0, -7.5, 1.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Crisp holographic callout tag
+  ctx.font = '800 8.5px monospace';
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#E0F2FE';
+  ctx.fillText(buoy.label, 0, -17);
 
   ctx.restore();
 }
@@ -1521,9 +2923,9 @@ export function GargantuaLabGame() {
 
   const synthRef = useRef<ChiptuneSynth | null>(null);
   const joypadRef = useRef<JoypadState>({ ...INITIAL_JOYPAD });
-  const simRef = useRef<SimState>(createSim('docking', 'briefing', 360, 320));
-  const starsRef = useRef<Star2D[]>(createStars(95));
-  const motesRef = useRef<DiskMote[]>(createDiskMotes(64));
+  const simRef = useRef<SimState>(createSim('docking', 1, 'briefing', 360, 320));
+  const starsRef = useRef<Star3D[]>(createStars3D(105));
+  const motesRef = useRef<DiskMote[]>(createDiskMotes(68));
 
   const gargantuaAssetRef = useRef<ImageAsset>({ img: null, feathered: null, ready: false });
   const millerAssetRef = useRef<ImageAsset>({ img: null, feathered: null, ready: false });
@@ -1537,7 +2939,6 @@ export function GargantuaLabGame() {
     setHud(buildHudSnapshot(simRef.current));
   }, []);
 
-  // Load real photographic HD assets with procedural fallbacks
   useEffect(() => {
     if (typeof Image === 'undefined') return undefined;
     let alive = true;
@@ -1567,7 +2968,6 @@ export function GargantuaLabGame() {
     };
   }, []);
 
-  // Audio synthesizer: space-synth music ON by default, honors global header mute
   useEffect(() => {
     const synth = new ChiptuneSynth();
     synthRef.current = synth;
@@ -1579,11 +2979,11 @@ export function GargantuaLabGame() {
   }, []);
 
   const resetMission = useCallback(
-    (nextMission: MissionId, targetPhase: MissionPhase) => {
+    (nextMission: MissionId, nextLevel: MissionLevel, targetPhase: MissionPhase) => {
       const stage = stageRef.current;
       const w = stage ? Math.max(280, stage.clientWidth) : 360;
       const h = stage ? Math.max(250, stage.clientHeight) : 320;
-      simRef.current = createSim(nextMission, targetPhase, w, h);
+      simRef.current = createSim(nextMission, nextLevel, targetPhase, w, h);
       setMissionId(nextMission);
       setHud(buildHudSnapshot(simRef.current));
     },
@@ -1592,7 +2992,7 @@ export function GargantuaLabGame() {
 
   const selectMission = useCallback(
     (nextMission: MissionId) => {
-      resetMission(nextMission, 'briefing');
+      resetMission(nextMission, 1, 'briefing');
     },
     [resetMission],
   );
@@ -1605,26 +3005,41 @@ export function GargantuaLabGame() {
     syncHudNow();
   }, [syncHudNow]);
 
+  const advanceLevel = useCallback(() => {
+    const sim = simRef.current;
+    if (sim.level >= 3) return;
+    const nextLvl = (sim.level + 1) as MissionLevel;
+    resetMission(sim.mission, nextLvl, 'playing');
+    const info = getLevelDescription(sim.mission, nextLvl);
+    addTag(
+      simRef.current,
+      simRef.current.stageW * 0.5,
+      simRef.current.stageH * 0.24,
+      info.levelLabel.toUpperCase(),
+      '#00E6FF',
+    );
+    synthRef.current?.playPoint();
+  }, [resetMission]);
+
   const advanceMission = useCallback(() => {
     const order: MissionId[] = ['docking', 'miller', 'mann', 'slingshot'];
     const idx = order.indexOf(missionId);
     const next = order[(idx + 1) % order.length] ?? 'docking';
-    resetMission(next, 'briefing');
+    resetMission(next, 1, 'briefing');
   }, [missionId, resetMission]);
 
   const fireMannBolt = useCallback((sim: SimState) => {
-    const originX = sim.stageW * 0.5;
-    const originY = sim.stageH - 52;
+    const geo = getMannTurretGeometry(sim.stageW, sim.stageH, sim.m3TurretAngle);
     const overdrive = sim.m3OverdriveTimer > 0;
-    const speed = overdrive ? 520 : 410;
+    const speed = overdrive ? 540 : 420;
     const angles = overdrive
       ? [sim.m3TurretAngle - 0.055, sim.m3TurretAngle + 0.055]
       : [sim.m3TurretAngle];
 
     for (let i = 0; i < angles.length; i += 1) {
       const a = angles[i] ?? sim.m3TurretAngle;
-      const mx = originX + Math.cos(a) * 20;
-      const my = originY + Math.sin(a) * 20;
+      const mx = geo.pivotX + Math.cos(a) * geo.barrelLen;
+      const my = geo.pivotY + Math.sin(a) * geo.barrelLen;
       sim.m3Bolts.push({
         x: mx,
         y: my,
@@ -1635,7 +3050,8 @@ export function GargantuaLabGame() {
         overdrive,
       });
     }
-    sim.m3FireCooldown = overdrive ? 0.095 : 0.22;
+    sim.m3MuzzleFlash = 0.11;
+    sim.m3FireCooldown = overdrive ? 0.095 : 0.21;
     synthRef.current?.playShoot();
   }, []);
 
@@ -1646,15 +3062,19 @@ export function GargantuaLabGame() {
     if (sim.mission === 'docking') {
       if (sim.lockProgress >= 0.72) {
         sim.phase = 'won';
-        spawnBurst(sim, sim.stageW * 0.5, sim.stageH * 0.5, '#10B981', 28, 150);
-        synthRef.current?.playWin();
+        spawnBurst(sim, sim.stageW * 0.5, sim.stageH * 0.45, '#10B981', 30, 150);
+        if (sim.level < 3) {
+          synthRef.current?.playLevelUp();
+        } else {
+          synthRef.current?.playWin();
+        }
         syncHudNow();
       } else if (sim.m1Invuln <= 0) {
         sim.m1Hull -= 1;
         sim.m1Invuln = 1.05;
         sim.shake = 8;
         sim.crosshairVy += (sim.crosshairY >= 0 ? 1 : -1) * 48;
-        addTag(sim, sim.stageW * 0.5, sim.stageH * 0.36, 'NO SYNC! -1 HULL', '#EF4444');
+        addTag(sim, sim.stageW * 0.5, sim.stageH * 0.34, 'NO SYNC! -1 HULL', '#EF4444');
         synthRef.current?.playHit();
         if (sim.m1Hull <= 0) {
           sim.phase = 'lost';
@@ -1678,7 +3098,7 @@ export function GargantuaLabGame() {
       if (sim.m4SubState === 'aiming') {
         const rad = (sim.m4AngleDeg * Math.PI) / 180;
         const speed = sim.m4Unit * (0.34 + (sim.m4Power / 100) * 0.62);
-        const spec = SLINGSHOT_HOLES[sim.m4Hole - 1] ?? SLINGSHOT_HOLES[0];
+        const spec = getHoleSpec(sim.level);
         sim.m4ProbeX = sim.m4BhX + spec.launchDx * sim.m4Unit;
         sim.m4ProbeY = sim.m4BhY + spec.launchDy * sim.m4Unit;
         sim.m4ProbeVx = Math.cos(rad) * speed;
@@ -1730,15 +3150,15 @@ export function GargantuaLabGame() {
       if (sim.m3OverdriveCharge >= 100 && sim.m3OverdriveTimer <= 0) {
         sim.m3OverdriveTimer = 3.6;
         sim.m3OverdriveCharge = 0;
-        addTag(sim, sim.stageW * 0.5, sim.stageH - 74, 'OVERDRIVE 3×!', '#F6E29C');
-        synthRef.current?.playPoint();
+        addTag(sim, sim.stageW * 0.5, sim.stageH - 76, 'OVERDRIVE 3×!', '#F6E29C');
+        synthRef.current?.playPowerup();
         syncHudNow();
       }
       return;
     }
 
     if (sim.mission === 'slingshot') {
-      const spec = SLINGSHOT_HOLES[sim.m4Hole - 1] ?? SLINGSHOT_HOLES[0];
+      const spec = getHoleSpec(sim.level);
       if (sim.m4SubState === 'flying') {
         sim.m4SubState = 'aiming';
         sim.m4ProbeX = sim.m4BhX + spec.launchDx * sim.m4Unit;
@@ -1749,7 +3169,7 @@ export function GargantuaLabGame() {
         if (sim.m4ShotsUsed >= sim.m4MaxShots) {
           sim.phase = 'lost';
           sim.loseReasonOverride =
-            'Hai esaurito i 5 lanci orbitali senza raccogliere tutte e 3 le boe scientifiche!';
+            'Hai esaurito i 5 lanci orbitali senza raccogliere tutte le boe scientifiche!';
           synthRef.current?.playFail();
         }
         syncHudNow();
@@ -1777,15 +3197,14 @@ export function GargantuaLabGame() {
       const py = ((clientY - rect.top) / rect.height) * sim.stageH;
 
       if (sim.mission === 'mann') {
-        const originX = sim.stageW * 0.5;
-        const originY = sim.stageH - 52;
-        const ang = Math.atan2(py - originY, px - originX);
-        sim.m3TurretAngle = clamp(ang, -Math.PI + 0.24, -0.24);
+        const geo = getMannTurretGeometry(sim.stageW, sim.stageH, sim.m3TurretAngle);
+        const ang = Math.atan2(py - geo.pivotY, px - geo.pivotX);
+        sim.m3TurretAngle = clamp(ang, -Math.PI + 0.22, -0.22);
         if (isPress && sim.m3FireCooldown <= 0) {
           fireMannBolt(sim);
         }
       } else if (sim.mission === 'slingshot' && sim.m4SubState === 'aiming') {
-        const spec = SLINGSHOT_HOLES[sim.m4Hole - 1] ?? SLINGSHOT_HOLES[0];
+        const spec = getHoleSpec(sim.level);
         const lx = sim.m4BhX + spec.launchDx * sim.m4Unit;
         const ly = sim.m4BhY + spec.launchDy * sim.m4Unit;
         const dx = px - lx;
@@ -1835,7 +3254,7 @@ export function GargantuaLabGame() {
     simRef.current.stageW = stageW;
     simRef.current.stageH = stageH;
     if (simRef.current.mission === 'slingshot') {
-      setupSlingshotHole(simRef.current, simRef.current.m4Hole);
+      setupSlingshotHole(simRef.current, simRef.current.level);
     }
 
     const ro = new ResizeObserver((entries) => {
@@ -1856,7 +3275,7 @@ export function GargantuaLabGame() {
       sim.m4HorizonR = geo.horizonR;
       sim.m4Unit = geo.unit;
       if (sim.mission === 'slingshot' && sim.m4SubState === 'aiming') {
-        const spec = SLINGSHOT_HOLES[sim.m4Hole - 1] ?? SLINGSHOT_HOLES[0];
+        const spec = getHoleSpec(sim.level);
         sim.m4ProbeX = geo.bhX + spec.launchDx * geo.unit;
         sim.m4ProbeY = geo.bhY + spec.launchDy * geo.unit;
       }
@@ -1868,22 +3287,14 @@ export function GargantuaLabGame() {
     let hudAccum = 0;
 
     const updateDocking = (sim: SimState, joy: JoypadState, dt: number) => {
+      const spec = getDockingSpec(sim.level);
       sim.m1Invuln = Math.max(0, sim.m1Invuln - dt);
+      sim.m1GraceTimer = Math.max(0, sim.m1GraceTimer - dt);
 
       if (Math.abs(joy.x) > 0.04) {
-        const rpmErr = Math.abs(67 - sim.rangerRpm);
+        const rpmErr = Math.abs(spec.targetRpm - sim.rangerRpm);
         const gain = rpmErr < 5 ? 36 : 58;
         sim.rpmVel += joy.x * gain * dt;
-        if (Math.random() < 0.45) {
-          spawnBurst(
-            sim,
-            joy.x > 0 ? 22 : sim.stageW - 22,
-            sim.stageH - 28,
-            '#00E6FF',
-            1,
-            55,
-          );
-        }
       } else {
         sim.rpmVel *= Math.exp(-3.8 * dt);
       }
@@ -1891,37 +3302,32 @@ export function GargantuaLabGame() {
       if (joy.actionB) {
         sim.rpmVel *= Math.exp(-9.5 * dt);
         sim.crosshairVy *= Math.exp(-8.5 * dt);
-        if (Math.random() < 0.45) {
-          spawnBurst(sim, 26, 26, '#00E6FF', 1, 50);
-          spawnBurst(sim, sim.stageW - 26, 26, '#00E6FF', 1, 50);
-        }
       }
 
       sim.rangerRpm = clamp(sim.rangerRpm + sim.rpmVel * dt, 0, 96);
       sim.rpmVel = clamp(sim.rpmVel, -38, 38);
 
-      // Vertical hub centering + outward centrifugal drift
       if (Math.abs(joy.y) > 0.04) {
-        sim.crosshairVy += joy.y * 310 * dt;
+        sim.crosshairVy += joy.y * 305 * dt;
       }
-      if (Math.abs(sim.crosshairY) > 5) {
-        const centrif = Math.sign(sim.crosshairY) * Math.min(68, Math.abs(sim.crosshairY) * 1.05);
+      if (sim.m1GraceTimer <= 0 && Math.abs(sim.crosshairY) > 5) {
+        const centrif =
+          Math.sign(sim.crosshairY) *
+          Math.min(68 * spec.centrifMult, Math.abs(sim.crosshairY) * 1.05 * spec.centrifMult);
         sim.crosshairVy += centrif * dt;
       }
-      sim.crosshairVy *= Math.exp(-3.4 * dt);
+      sim.crosshairVy *= Math.exp(-3.5 * dt);
       sim.crosshairY += sim.crosshairVy * dt;
 
-      // Precession horizontal wobble shrinks smoothly to 0 as RPM approaches 67.0
-      const rpmErr = Math.abs(67.0 - sim.rangerRpm);
-      const swayAmp = Math.min(24, rpmErr * 0.85) * (joy.actionB ? 0.35 : 1);
-      const targetX = Math.sin(sim.time * 2.7) * swayAmp;
+      const rpmErr = Math.abs(spec.targetRpm - sim.rangerRpm);
+      const swayAmp = Math.min(24, rpmErr * 0.85) * (joy.actionB ? 0.35 : 1) * spec.centrifMult;
+      const targetX = Math.sin(sim.time * 2.6) * swayAmp;
       sim.crosshairX = lerp(sim.crosshairX, targetX, Math.min(1, dt * 6));
 
-      // Outer docking ring collision if flung too far off axis
       if (Math.abs(sim.crosshairY) > 68) {
         sim.crosshairY = Math.sign(sim.crosshairY) * 52;
         sim.crosshairVy = -Math.sign(sim.crosshairY) * 26;
-        if (sim.m1Invuln <= 0) {
+        if (sim.m1Invuln <= 0 && sim.m1GraceTimer <= 0) {
           sim.m1Hull -= 1;
           sim.m1Invuln = 1.2;
           sim.shake = 9;
@@ -1935,18 +3341,22 @@ export function GargantuaLabGame() {
         }
       }
 
-      // Relative spin of Endurance and Gargantua backdrop 1:1 with (67.0 - rangerRpm)
-      const relRadPerSec = ((67.0 - sim.rangerRpm) / 60) * Math.PI * 2 * 0.55;
+      // Relative spin of Endurance and Gargantua backdrop 1:1 with (targetRpm - rangerRpm)
+      const relRadPerSec = ((spec.targetRpm - sim.rangerRpm) / 60) * Math.PI * 2 * 0.55;
       sim.enduranceAngle += relRadPerSec * dt;
       sim.horizonRoll += relRadPerSec * 0.72 * dt;
 
       const distErr = Math.hypot(sim.crosshairX, sim.crosshairY);
-      const inSync = rpmErr <= 3.3 && distErr <= 17;
+      const inSync = rpmErr <= spec.rpmTol && distErr <= spec.distTol;
       if (inSync) {
-        sim.lockProgress = clamp(sim.lockProgress + dt * 0.7, 0, 1);
+        sim.lockProgress = clamp(sim.lockProgress + dt * spec.lockRate, 0, 1);
       } else {
-        sim.lockProgress = clamp(sim.lockProgress - dt * 0.28, 0, 1);
+        sim.lockProgress = clamp(sim.lockProgress - dt * 0.25, 0, 1);
       }
+
+      // Continuous forward approach illusion toward Endurance
+      const approachSpeed = 0.025 + (inSync ? 0.085 : 0.015) + sim.lockProgress * 0.09;
+      sim.m1Approach = clamp(sim.m1Approach + dt * approachSpeed, 0, 1);
 
       if (sim.lockProgress >= 0.72 && !sim.lockReadyChimed) {
         sim.lockReadyChimed = true;
@@ -1957,40 +3367,75 @@ export function GargantuaLabGame() {
     };
 
     const updateMiller = (sim: SimState, joy: JoypadState, dt: number) => {
+      const spec = getMillerSpec(sim.level);
       const w = sim.stageW;
       const h = sim.stageH;
       sim.m2GraceTimer = Math.max(0, sim.m2GraceTimer - dt);
       sim.m2Invuln = Math.max(0, sim.m2Invuln - dt);
       sim.m2EarthYears += dt * 3.1;
 
-      const gravity = sim.m2GraceTimer > 0 ? 70 : 182;
+      const altitude = clamp(sim.m2Progress / 100, 0, 1);
+      const gravity = sim.m2GraceTimer > 0 ? 70 : spec.gravity;
+
       if (joy.actionA) {
         const burnRate = sim.m2Staged ? 6.4 : 10.6;
         const hasFuel = sim.m2Fuel > 0;
         sim.m2Fuel = Math.max(0, sim.m2Fuel - burnRate * dt);
-        const upPower = hasFuel ? (sim.m2Staged ? 435 : 300) : 195;
+        const upPower = hasFuel ? (sim.m2Staged ? 445 : 308) : 198;
         sim.m2Vy -= upPower * dt;
         sim.m2Vx += (sim.m2Staged ? 74 : 42) * dt;
-        sim.m2Progress += (sim.m2Staged ? 9.6 : 5.4) * dt;
+        sim.m2Progress += (sim.m2Staged ? 9.6 : 5.4) * spec.progressMult * dt;
 
-        if (Math.random() < 0.8) {
-          sim.particles.push({
-            x: sim.m2X - 16,
-            y: sim.m2Y + 3 + (Math.random() - 0.5) * 4,
-            vx: -115 - Math.random() * 60,
-            vy: 25 + (Math.random() - 0.5) * 35,
-            life: 0.25 + Math.random() * 0.2,
-            maxLife: 0.45,
-            size: sim.m2Staged ? 3.2 : 2.6,
-            color: sim.m2Staged ? '#00E6FF' : '#D4AF37',
+        // Realistic volumetric vapor + flame puffs behind Ranger engines
+        if (Math.random() < 0.85) {
+          sim.m2Vapor.push({
+            x: sim.m2X - 18,
+            y: sim.m2Y + 2 + (Math.random() - 0.5) * 5,
+            vx: -95 - Math.random() * 55,
+            vy: 16 + (Math.random() - 0.5) * 32,
+            radius: sim.m2Staged ? 4.2 : 5.5,
+            growRate: altitude < 0.62 ? 16 : 9,
+            life: 0.36 + Math.random() * 0.24,
+            maxLife: 0.6,
+            tint: sim.m2Staged || altitude > 0.62 ? 'plasma' : 'steam',
           });
         }
       } else {
-        sim.m2Progress += (sim.m2Staged ? 2.4 : 1.35) * dt;
+        sim.m2Progress += (sim.m2Staged ? 2.4 : 1.35) * spec.progressMult * dt;
+      }
+
+      // Advance volumetric vapor puffs
+      const nextVapor: VaporPuff[] = [];
+      for (let i = 0; i < sim.m2Vapor.length; i += 1) {
+        const v = sim.m2Vapor[i];
+        if (!v) continue;
+        v.life -= dt;
+        if (v.life > 0) {
+          v.x += v.vx * dt;
+          v.y += v.vy * dt;
+          v.radius += v.growRate * dt;
+          nextVapor.push(v);
+        }
+      }
+      sim.m2Vapor = nextVapor;
+
+      // Continuous ocean crest sea-spray droplets thrown forward from breaking wave lip
+      if (altitude < 0.75 && Math.random() < 0.55) {
+        const crestTopY = getMillerWaveCrestTop(h, spec.waveHeightFactor, altitude);
+        sim.particles.push({
+          x: sim.m2WaveX + 26 + Math.random() * 14,
+          y: crestTopY + 14 + Math.random() * 14,
+          vx: 36 + Math.random() * 58,
+          vy: -42 + Math.random() * 68,
+          life: 0.32 + Math.random() * 0.28,
+          maxLife: 0.6,
+          size: 1.4 + Math.random() * 2,
+          color: Math.random() < 0.5 ? '#ECFEFF' : '#7DD3FC',
+        });
       }
 
       sim.m2Vx += joy.x * (sim.m2Staged ? 290 : 225) * dt;
-      sim.m2Vy += joy.y * 105 * dt;
+      sim.m2Vy += joy.y * 108 * dt;
       sim.m2Vy += gravity * dt;
 
       sim.m2Vx *= Math.exp(-2.4 * dt);
@@ -2003,7 +3448,7 @@ export function GargantuaLabGame() {
       if (sim.m2Y > waterY) {
         sim.m2Y = waterY;
         sim.m2Vy = Math.min(sim.m2Vy, -64);
-        if (sim.m2Progress < 24 && Math.random() < 0.6) {
+        if (sim.m2Progress < 26 && Math.random() < 0.6) {
           spawnBurst(sim, sim.m2X, waterY + 4, '#BAE6FD', 2, 70);
         }
       }
@@ -2016,7 +3461,6 @@ export function GargantuaLabGame() {
         sim.m2Vx = Math.min(0, sim.m2Vx);
       }
 
-      // Detached 1st stage falling downward
       if (sim.m2StageDrop && sim.m2StageDrop.active) {
         sim.m2StageDrop.vy += 170 * dt;
         sim.m2StageDrop.x += sim.m2StageDrop.vx * dt;
@@ -2027,12 +3471,15 @@ export function GargantuaLabGame() {
         }
       }
 
-      // Tidal 1 km wave position on the left
       if (sim.m2GraceTimer <= 0) {
         const threatX = clamp(
-          w * 0.25 - (joy.actionA ? 24 : -26) - (sim.m2Staged ? 24 : 0) + Math.sin(sim.time * 1.5) * 9,
+          w * 0.25 +
+            spec.wavePushOffset -
+            (joy.actionA ? 24 : -24) -
+            (sim.m2Staged ? 24 : 0) +
+            Math.sin(sim.time * 1.5) * 9,
           w * 0.14,
-          w * 0.42,
+          w * 0.44,
         );
         sim.m2WaveX = lerp(sim.m2WaveX, threatX, Math.min(1, dt * 0.95));
       }
@@ -2062,16 +3509,15 @@ export function GargantuaLabGame() {
         sim.m2X = sim.m2WaveX + 20;
       }
 
-      // Spawn Δv fuel cells & tidal debris
       sim.m2SpawnTimer -= dt;
       if (sim.m2SpawnTimer <= 0) {
-        sim.m2SpawnTimer = 0.72 + Math.random() * 0.42;
+        sim.m2SpawnTimer = (0.72 + Math.random() * 0.42) / spec.itemSpeedMult;
         const fuelBias = sim.m2Fuel < 45 ? 0.58 : 0.42;
         const kind: 'fuel' | 'debris' = Math.random() < fuelBias ? 'fuel' : 'debris';
         sim.m2Items.push({
           x: w + 18,
           y: 34 + Math.random() * (h - 82),
-          vx: -(105 + Math.random() * 55 + (sim.m2Staged ? 35 : 0)),
+          vx: -(105 + Math.random() * 55 + (sim.m2Staged ? 35 : 0)) * spec.itemSpeedMult,
           vy: (Math.random() - 0.5) * 24,
           r: kind === 'fuel' ? 12 : 11 + Math.random() * 4,
           rot: Math.random() * Math.PI * 2,
@@ -2092,7 +3538,7 @@ export function GargantuaLabGame() {
         if (d < item.r + 14) {
           if (item.kind === 'fuel') {
             sim.m2Fuel = Math.min(100, sim.m2Fuel + 20);
-            sim.m2Progress += 3.5;
+            sim.m2Progress += 3.5 * spec.progressMult;
             spawnBurst(sim, item.x, item.y, '#00E6FF', 12, 95);
             addTag(sim, item.x, item.y - 12, 'Δv +20%', '#00E6FF');
             synthRef.current?.playPoint();
@@ -2121,19 +3567,24 @@ export function GargantuaLabGame() {
       if (sim.m2Progress >= 100) {
         sim.m2Progress = 100;
         sim.phase = 'won';
-        spawnBurst(sim, sim.m2X, sim.m2Y, '#10B981', 26, 140);
-        synthRef.current?.playWin();
+        spawnBurst(sim, sim.m2X, sim.m2Y, '#10B981', 28, 145);
+        if (sim.level < 3) {
+          synthRef.current?.playLevelUp();
+        } else {
+          synthRef.current?.playWin();
+        }
       }
     };
 
     const updateMann = (sim: SimState, joy: JoypadState, dt: number) => {
+      const spec = getMannSpec(sim.level);
       const w = sim.stageW;
       const h = sim.stageH;
-      const rangerX = w * 0.5;
-      const rangerY = h - 38;
+      const geo = getMannTurretGeometry(w, h, sim.m3TurretAngle);
 
       sim.m3Invuln = Math.max(0, sim.m3Invuln - dt);
       sim.m3FireCooldown = Math.max(0, sim.m3FireCooldown - dt);
+      sim.m3MuzzleFlash = Math.max(0, sim.m3MuzzleFlash - dt);
       sim.m3SkyFlash = Math.max(0, sim.m3SkyFlash - dt * 3.4);
 
       if (sim.m3OverdriveTimer > 0) {
@@ -2143,14 +3594,13 @@ export function GargantuaLabGame() {
       }
 
       if (Math.abs(joy.x) > 0.04) {
-        sim.m3TurretAngle = clamp(sim.m3TurretAngle + joy.x * 2.8 * dt, -Math.PI + 0.24, -0.24);
+        sim.m3TurretAngle = clamp(sim.m3TurretAngle + joy.x * 2.85 * dt, -Math.PI + 0.22, -0.22);
       }
 
       if (joy.actionA && sim.m3FireCooldown <= 0) {
         fireMannBolt(sim);
       }
 
-      // Decay upper cloud fracture cracks
       const activeCracks: CloudCrack[] = [];
       for (let i = 0; i < sim.m3CloudCracks.length; i += 1) {
         const c = sim.m3CloudCracks[i];
@@ -2160,49 +3610,73 @@ export function GargantuaLabGame() {
       }
       sim.m3CloudCracks = activeCracks;
 
-      // Spawn solid ice blocks detaching from fractures in the upper cloud bank
+      // Advance 3D exploding ice crystal shards
+      const nextShards: IceShard[] = [];
+      for (let i = 0; i < sim.m3IceShards.length; i += 1) {
+        const s = sim.m3IceShards[i];
+        if (!s) continue;
+        s.life -= dt;
+        if (s.life > 0) {
+          s.vy += 240 * dt;
+          s.x += s.vx * dt;
+          s.y += s.vy * dt;
+          s.rot += s.vRot * dt;
+          nextShards.push(s);
+        }
+      }
+      sim.m3IceShards = nextShards;
+
+      // Spawn solid ice blocks detaching from upper cloud shelf
       sim.m3SpawnTimer -= dt;
       if (
         sim.m3SpawnTimer <= 0 &&
-        sim.m3Destroyed + sim.m3Blocks.length < 14 &&
-        sim.m3Blocks.length < 4
+        sim.m3Destroyed + sim.m3Blocks.length < spec.targetBlocks &&
+        sim.m3Blocks.length < spec.maxConcurrent
       ) {
-        const progressRatio = sim.m3Destroyed / 14;
-        sim.m3SpawnTimer = Math.max(0.62, 1.05 - progressRatio * 0.36);
-        const spawnX = w * 0.12 + Math.random() * (w * 0.76);
-        const targetX = rangerX + (Math.random() - 0.5) * (w * 0.36);
-        const heavy = sim.m3LabelCursor % 4 === 2;
-        const r = heavy ? 20 : 15;
-        const label = ICE_LABELS[sim.m3LabelCursor % ICE_LABELS.length] ?? '917 kg/m³';
-        sim.m3LabelCursor += 1;
+        const progressRatio = sim.m3Destroyed / spec.targetBlocks;
+        sim.m3SpawnTimer = Math.max(spec.spawnMin, spec.spawnBase - progressRatio * 0.34);
 
-        // Upper cloud crack + lightning flash at detachment origin
-        sim.m3SkyFlash = 0.85;
-        sim.m3CloudCracks.push({
-          xNorm: spawnX / w,
-          y: 26,
-          life: 1.05,
-          maxLife: 1.05,
-          seed: sim.m3LabelCursor * 1.73,
-        });
-        spawnBurst(sim, spawnX, 26, '#00E6FF', 10, 95);
+        const spawnCount =
+          sim.m3Destroyed + sim.m3Blocks.length + 1 < spec.targetBlocks &&
+          sim.m3Blocks.length + 1 < spec.maxConcurrent &&
+          Math.random() < spec.dualChance
+            ? 2
+            : 1;
 
-        sim.m3Blocks.push({
-          x: spawnX,
-          y: 22,
-          vx: (targetX - spawnX) * 0.22,
-          vy: 30 + progressRatio * 22 + Math.random() * 14,
-          r,
-          hp: heavy ? 2 : 1,
-          maxHp: heavy ? 2 : 1,
-          rot: Math.random() * Math.PI * 2,
-          vRot: (Math.random() - 0.5) * 1.4,
-          label,
-          verts: makeIcePoly(r, sim.m3LabelCursor + Math.random()),
-        });
+        for (let sc = 0; sc < spawnCount; sc += 1) {
+          const spawnX = w * 0.12 + Math.random() * (w * 0.76);
+          const targetX = geo.rangerX + (Math.random() - 0.5) * (w * 0.34);
+          const heavy = sim.m3LabelCursor % spec.heavyMod === spec.heavyMod - 1;
+          const r = heavy ? 20 : 15;
+          const label = ICE_LABELS[sim.m3LabelCursor % ICE_LABELS.length] ?? '917 kg/m³';
+          sim.m3LabelCursor += 1;
+
+          sim.m3SkyFlash = 0.88;
+          sim.m3CloudCracks.push({
+            xNorm: spawnX / w,
+            y: 26,
+            life: 1.05,
+            maxLife: 1.05,
+            seed: sim.m3LabelCursor * 1.73,
+          });
+          spawnBurst(sim, spawnX, 26, '#00E6FF', 10, 95);
+
+          sim.m3Blocks.push({
+            x: spawnX,
+            y: 22,
+            vx: (targetX - spawnX) * 0.22,
+            vy: spec.fallSpeedBase + progressRatio * 20 + Math.random() * 14,
+            r,
+            hp: heavy ? (sim.level === 3 ? 3 : 2) : 1,
+            maxHp: heavy ? (sim.level === 3 ? 3 : 2) : 1,
+            rot: Math.random() * Math.PI * 2,
+            vRot: (Math.random() - 0.5) * 1.4,
+            label,
+            verts: makeIcePoly(r, sim.m3LabelCursor + Math.random()),
+          });
+        }
       }
 
-      // Advance bolts
       const activeBolts: LaserBolt[] = [];
       for (let i = 0; i < sim.m3Bolts.length; i += 1) {
         const b = sim.m3Bolts[i];
@@ -2217,12 +3691,11 @@ export function GargantuaLabGame() {
       }
       sim.m3Bolts = activeBolts;
 
-      // Check bolt vs ice blocks
       const survivedBlocks: IceBlock[] = [];
       for (let i = 0; i < sim.m3Blocks.length; i += 1) {
         const blk = sim.m3Blocks[i];
         if (!blk) continue;
-        blk.vy += 24 * dt; // Archimedes gravity
+        blk.vy += spec.iceGravity * dt;
         blk.x += blk.vx * dt;
         blk.y += blk.vy * dt;
         blk.rot += blk.vRot * dt;
@@ -2248,16 +3721,18 @@ export function GargantuaLabGame() {
               : 0;
           const cx = b.prevX + sx * tProj;
           const cy = b.prevY + sy * tProj;
-          if (Math.hypot(blk.x - cx, blk.y - cy) <= blk.r + 6) {
+          if (Math.hypot(blk.x - cx, blk.y - cy) <= blk.r + 7) {
             sim.m3Bolts.splice(j, 1);
             blk.hp -= 1;
             spawnBurst(sim, cx, cy, '#BAE6FD', 8, 95);
+            spawnIceShards(sim, cx, cy, 4, 0.75);
             if (blk.hp <= 0) {
               blockDestroyed = true;
               sim.m3Destroyed += 1;
-              sim.m3OverdriveCharge = Math.min(100, sim.m3OverdriveCharge + 10);
-              spawnBurst(sim, blk.x, blk.y, '#00E6FF', 18, 125);
-              addTag(sim, blk.x, blk.y - 10, `${sim.m3Destroyed}/14`, '#00E6FF');
+              sim.m3OverdriveCharge = Math.min(100, sim.m3OverdriveCharge + 11);
+              spawnBurst(sim, blk.x, blk.y, '#00E6FF', 16, 130);
+              spawnIceShards(sim, blk.x, blk.y, 11, 1.15);
+              addTag(sim, blk.x, blk.y - 10, `${sim.m3Destroyed}/${spec.targetBlocks}`, '#00E6FF');
               synthRef.current?.playPoint();
               break;
             } else {
@@ -2270,14 +3745,15 @@ export function GargantuaLabGame() {
           continue;
         }
 
-        const distToRanger = Math.hypot(blk.x - rangerX, blk.y - rangerY);
-        if (blk.y >= h - 54 || distToRanger <= blk.r + 34) {
+        const distToRanger = Math.hypot(blk.x - geo.rangerX, blk.y - geo.rangerY);
+        if (blk.y >= geo.groundY - 12 || distToRanger <= blk.r + 38) {
           spawnBurst(sim, blk.x, blk.y, '#EF4444', 18, 120);
+          spawnIceShards(sim, blk.x, blk.y, 8, 1);
           if (sim.m3Invuln <= 0) {
             sim.m3Hull -= 1;
             sim.m3Invuln = 0.55;
             sim.shake = 10;
-            addTag(sim, rangerX, rangerY - 40, 'ARCHIMEDE! -1 SCUDO', '#EF4444');
+            addTag(sim, geo.rangerX, geo.rangerY - 42, 'ARCHIMEDE! -1 SCUDO', '#EF4444');
             synthRef.current?.playHit();
             if (sim.m3Hull <= 0) {
               sim.phase = 'lost';
@@ -2292,24 +3768,19 @@ export function GargantuaLabGame() {
       }
       sim.m3Blocks = survivedBlocks;
 
-      if (sim.m3Destroyed >= 14) {
+      if (sim.m3Destroyed >= spec.targetBlocks) {
         sim.m3Blocks = [];
         sim.phase = 'won';
-        spawnBurst(sim, rangerX, rangerY - 40, '#10B981', 30, 150);
-        synthRef.current?.playWin();
+        spawnBurst(sim, geo.rangerX, geo.rangerY - 36, '#10B981', 30, 150);
+        if (sim.level < 3) {
+          synthRef.current?.playLevelUp();
+        } else {
+          synthRef.current?.playWin();
+        }
       }
     };
 
     const updateSlingshot = (sim: SimState, joy: JoypadState, dt: number) => {
-      if (sim.m4SubState === 'holeClear') {
-        sim.m4HoleClearTimer -= dt;
-        if (sim.m4HoleClearTimer <= 0) {
-          const nextHole = (sim.m4Hole + 1) as 1 | 2 | 3;
-          setupSlingshotHole(sim, nextHole);
-        }
-        return;
-      }
-
       if (sim.m4SubState === 'aiming') {
         if (Math.abs(joy.x) > 0.04) {
           sim.m4AngleDeg = clamp(sim.m4AngleDeg + joy.x * 58 * dt, -82, 82);
@@ -2342,11 +3813,10 @@ export function GargantuaLabGame() {
         sim.m4ProbeVy = res.vy;
 
         sim.m4Trail.push({ x: res.x, y: res.y });
-        if (sim.m4Trail.length > 160) {
+        if (sim.m4Trail.length > 170) {
           sim.m4Trail.shift();
         }
 
-        // Event Horizon capture
         if (res.r <= sim.m4HorizonR) {
           spawnBurst(sim, res.x, res.y, '#EF4444', 30, 145);
           sim.shake = 12;
@@ -2364,26 +3834,18 @@ export function GargantuaLabGame() {
           const by = sim.m4BhY + buoy.ry * sim.m4Unit;
           if (Math.hypot(res.x - bx, res.y - by) <= hitR) {
             buoy.collected = true;
-            spawnBurst(sim, bx, by, '#10B981', 18, 115);
+            spawnBurst(sim, bx, by, '#10B981', 20, 120);
             addTag(sim, bx, by - 14, `${buoy.label} OK!`, '#A7F3D0');
             synthRef.current?.playPoint();
           }
         }
 
         if (sim.m4Buoys.every((b) => b.collected)) {
-          if (sim.m4Hole < 3) {
-            sim.m4SubState = 'holeClear';
-            sim.m4HoleClearTimer = 1.1;
-            addTag(
-              sim,
-              sim.stageW * 0.5,
-              sim.stageH * 0.2,
-              `ORBITA ${sim.m4Hole}/3 COMPLETA!`,
-              '#10B981',
-            );
-            synthRef.current?.playPoint();
+          sim.phase = 'won';
+          spawnBurst(sim, sim.m4ProbeX, sim.m4ProbeY, '#10B981', 28, 135);
+          if (sim.level < 3) {
+            synthRef.current?.playLevelUp();
           } else {
-            sim.phase = 'won';
             synthRef.current?.playWin();
           }
           return;
@@ -2400,11 +3862,11 @@ export function GargantuaLabGame() {
           if (sim.m4ShotsUsed >= sim.m4MaxShots) {
             sim.phase = 'lost';
             sim.loseReasonOverride =
-              'Hai terminato tutti i 5 lanci della sonda su questa orbita senza prendere le 3 boe!';
+              'Hai terminato tutti i 5 lanci della sonda su questa orbita senza prendere tutte le boe!';
             synthRef.current?.playFail();
             return;
           }
-          const spec = SLINGSHOT_HOLES[sim.m4Hole - 1] ?? SLINGSHOT_HOLES[0];
+          const spec = getHoleSpec(sim.level);
           sim.m4SubState = 'aiming';
           sim.m4ProbeX = sim.m4BhX + spec.launchDx * sim.m4Unit;
           sim.m4ProbeY = sim.m4BhY + spec.launchDy * sim.m4Unit;
@@ -2423,15 +3885,23 @@ export function GargantuaLabGame() {
       }
     };
 
-    const renderDocking = (ctx: CanvasRenderingContext2D, sim: SimState, w: number, h: number) => {
+    const renderDocking = (
+      ctx: CanvasRenderingContext2D,
+      sim: SimState,
+      joy: JoypadState,
+      w: number,
+      h: number,
+      dt: number,
+    ) => {
+      const spec = getDockingSpec(sim.level);
       const cx = w * 0.5;
-      const cy = h * 0.46;
+      const cy = h * 0.41;
       const minDim = Math.min(w, h);
 
-      // Live rotation & 1:1 offset coupling to (67.0 - rangerRpm) and (offsetX, offsetY)
+      const approachZoom = 1.0 + sim.m1Approach * 0.24 + sim.lockProgress * 0.14;
       const bgTargetX = cx - sim.crosshairX * 1.15;
       const bgTargetY = cy - sim.crosshairY * 1.15;
-      const rpmTilt = (67.0 - sim.rangerRpm) * 0.0045;
+      const rpmTilt = (spec.targetRpm - sim.rangerRpm) * 0.0045;
       const bgRot = sim.horizonRoll + rpmTilt;
 
       let drewImg = false;
@@ -2439,12 +3909,12 @@ export function GargantuaLabGame() {
       if (gAsset.ready && gAsset.img && gAsset.img.naturalWidth > 0 && gAsset.img.naturalHeight > 0) {
         const iw = gAsset.img.naturalWidth;
         const ih = gAsset.img.naturalHeight;
-        // Ensure zero corner clipping regardless of full 360deg rotation + (offsetX, offsetY) shift
-        const minHalfSpan = Math.hypot(w * 0.5, h * 0.5) + 95;
-        const safeScale = Math.max(
-          minHalfSpan / (Math.min(GARGANTUA_BH_NORM_X, 1 - GARGANTUA_BH_NORM_X) * iw),
-          minHalfSpan / (Math.min(GARGANTUA_BH_NORM_Y, 1 - GARGANTUA_BH_NORM_Y) * ih),
-        );
+        const minHalfSpan = Math.hypot(w * 0.5, h * 0.5) + 110;
+        const safeScale =
+          Math.max(
+            minHalfSpan / (Math.min(GARGANTUA_BH_NORM_X, 1 - GARGANTUA_BH_NORM_X) * iw),
+            minHalfSpan / (Math.min(GARGANTUA_BH_NORM_Y, 1 - GARGANTUA_BH_NORM_Y) * ih),
+          ) * approachZoom;
         const dw = iw * safeScale;
         const dh = ih * safeScale;
         ctx.save();
@@ -2469,33 +3939,48 @@ export function GargantuaLabGame() {
           h,
           bgTargetX,
           bgTargetY,
-          minDim * 0.13,
+          minDim * 0.125 * approachZoom,
           sim.time,
           bgRot,
         );
       }
 
-      drawDiskMotesAndLensing(
+      drawDynamicPhotonRing(
         ctx,
         motesRef.current,
         bgTargetX,
         bgTargetY,
-        minDim * 0.13,
+        minDim * 0.125 * approachZoom,
         sim.time,
         bgRot - 0.18,
+        true,
       );
 
-      // Subtle vignette framing forward Endurance approach
-      const vig = ctx.createRadialGradient(cx, cy, minDim * 0.18, cx, cy, Math.max(w, h) * 0.72);
-      vig.addColorStop(0, 'rgba(11, 18, 32, 0.08)');
-      vig.addColorStop(1, 'rgba(6, 10, 20, 0.55)');
+      // Forward-flight 3D depth starstreaks radiating outward from center
+      const warpSpeed = sim.phase === 'playing' ? 0.52 + sim.lockProgress * 0.55 : 0.22;
+      drawForwardStarstreaks(ctx, starsRef.current, cx, cy, w, h, bgRot, warpSpeed, dt);
+
+      const vig = ctx.createRadialGradient(cx, cy, minDim * 0.16, cx, cy, Math.max(w, h) * 0.72);
+      vig.addColorStop(0, 'rgba(11, 18, 32, 0.06)');
+      vig.addColorStop(1, 'rgba(6, 10, 20, 0.58)');
       ctx.fillStyle = vig;
       ctx.fillRect(0, 0, w, h);
 
-      // Endurance spinning station outside cockpit with subtle parallax vs offset
+      // Subtle holographic 3D perspective approach corridor rings
       const ex = cx - sim.crosshairX * 0.18;
       const ey = cy - sim.crosshairY * 0.18;
-      const ringR = minDim * 0.305;
+      for (let rIdx = 0; rIdx < 3; rIdx += 1) {
+        const phase = (sim.time * 0.65 + rIdx / 3) % 1;
+        const corrR = lerp(minDim * 0.08, minDim * 0.42, phase);
+        ctx.strokeStyle = `rgba(0, 230, 255, ${(1 - phase) * 0.16})`;
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.arc(lerp(ex, cx, phase), lerp(ey, cy, phase), corrR, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Endurance station dynamically growing as Ranger closes distance
+      const ringR = minDim * (0.23 + sim.m1Approach * 0.075 + sim.lockProgress * 0.05);
       drawEnduranceStation(
         ctx,
         ex,
@@ -2510,11 +3995,11 @@ export function GargantuaLabGame() {
       const rx = cx + sim.crosshairX;
       const ry = cy + sim.crosshairY;
       const dist = Math.hypot(sim.crosshairX, sim.crosshairY);
-      const rpmOk = Math.abs(67 - sim.rangerRpm) <= 3.3;
+      const rpmOk = Math.abs(spec.targetRpm - sim.rangerRpm) <= spec.rpmTol;
       const reticleColor =
         sim.lockProgress >= 0.72
           ? '#10B981'
-          : rpmOk && dist <= 17
+          : rpmOk && dist <= spec.distTol
             ? '#D4AF37'
             : '#00E6FF';
 
@@ -2548,59 +4033,14 @@ export function GargantuaLabGame() {
       ctx.stroke();
       ctx.restore();
 
-      // Brushed 3D metallic canopy struts & windshield glass reflections
-      drawBrushedCockpitFrame(ctx, w, h);
-
-      // Cockpit bottom HUD console & Lock Bar
-      ctx.save();
-      const barW = Math.min(230, w - 56);
-      const barX = (w - barW) * 0.5;
-      const barY = h - 30;
-      ctx.fillStyle = 'rgba(11, 18, 32, 0.88)';
-      ctx.strokeStyle = 'rgba(212, 175, 55, 0.45)';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.roundRect(barX - 8, barY - 18, barW + 16, 36, 10);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.font = '700 10px monospace';
-      ctx.textAlign = 'center';
-      ctx.fillStyle = sim.lockProgress >= 0.72 ? '#A7F3D0' : '#E2E8F0';
-      const labelTxt =
-        sim.lockProgress >= 0.72
-          ? 'LOCK VERDE · PREMI A: DOCK!'
-          : `SYNC 67.0 RPM (${sim.rangerRpm.toFixed(1)}) · CENTRA ↑↓`;
-      ctx.fillText(labelTxt, w * 0.5, barY - 5);
-
-      ctx.fillStyle = '#172434';
-      ctx.beginPath();
-      ctx.roundRect(barX, barY + 2, barW, 8, 4);
-      ctx.fill();
-
-      const fillW = barW * sim.lockProgress;
-      ctx.fillStyle =
-        sim.lockProgress >= 0.72
-          ? '#10B981'
-          : sim.lockProgress >= 0.35
-            ? '#D4AF37'
-            : '#00E6FF';
-      if (fillW > 1) {
-        ctx.beginPath();
-        ctx.roundRect(barX, barY + 2, fillW, 8, 4);
-        ctx.fill();
-      }
-
-      ctx.fillStyle = '#F6E29C';
-      ctx.fillRect(barX + barW * 0.72 - 1, barY, 2, 12);
-      ctx.restore();
+      // Realistic 3D spacecraft cockpit frame, glass reflections, instruments & RCS lights
+      drawRangerCockpit3D(ctx, w, h, sim, spec.targetRpm, bgRot, joy);
     };
 
     const renderMiller = (ctx: CanvasRenderingContext2D, sim: SimState, w: number, h: number) => {
-      // Real altitude 0..1 mapped 1:1 from sim.m2Progress (0->100%)
+      const spec = getMillerSpec(sim.level);
       const altitude = clamp(sim.m2Progress / 100, 0, 1);
 
-      // Layer 1: Deep Orbital Space (#0B1220 + Stars + Gargantua emerging at high altitude)
       drawSpaceStarfield(ctx, starsRef.current, w, h, sim.time, -altitude * 28);
 
       const spaceFade = smoothstep(0.26, 0.84, altitude);
@@ -2634,7 +4074,6 @@ export function GargantuaLabGame() {
         ctx.restore();
       }
 
-      // Layer 2: Stratosphere atmospheric blue-cobalt sky fading out with altitude
       const atmoAlpha = clamp(1 - smoothstep(0.45, 0.96, altitude), 0, 1);
       if (atmoAlpha > 0.01) {
         ctx.save();
@@ -2648,7 +4087,6 @@ export function GargantuaLabGame() {
         ctx.restore();
       }
 
-      // Layer 3: miller_ocean.jpg descending vertically 1:1 with altitude (0 -> 100%)
       const oceanAlpha = clamp(1 - smoothstep(0.58, 0.95, altitude), 0, 1);
       const oceanDropY = altitude * h * 1.18;
       if (oceanAlpha > 0.01 && oceanDropY < h + 16) {
@@ -2667,7 +4105,6 @@ export function GargantuaLabGame() {
           ctx.globalAlpha = oceanAlpha;
           ctx.drawImage(mAsset.img, dx, dy, dw, dh);
 
-          // Soft atmospheric mist along upper horizon edge when planet sinks downward
           if (oceanDropY > 1) {
             const horizonMist = ctx.createLinearGradient(0, dy - 18, 0, dy + 42);
             horizonMist.addColorStop(0, 'rgba(11, 18, 32, 0)');
@@ -2680,13 +4117,12 @@ export function GargantuaLabGame() {
         }
       }
 
-      // High-altitude cloud/stratosphere wind streaks rushing downward as Ranger climbs
       if (altitude > 0.12 && altitude < 0.85) {
         const windAlpha = Math.sin(clamp((altitude - 0.12) / 0.73, 0, 1) * Math.PI) * 0.3;
         ctx.strokeStyle = `rgba(186, 230, 253, ${windAlpha.toFixed(2)})`;
         ctx.lineWidth = 1.2;
         for (let i = 0; i < 12; i += 1) {
-          const wxLine = ((i * 79 + sim.time * 16) % w);
+          const wxLine = (i * 79 + sim.time * 16) % w;
           const wyLine = ((i * 63 + sim.time * (140 + (i % 3) * 45)) % (h + 40)) - 20;
           ctx.beginPath();
           ctx.moveTo(wxLine, wyLine);
@@ -2695,14 +4131,13 @@ export function GargantuaLabGame() {
         }
       }
 
-      // Subtle atmospheric contrast glaze
       const haze = ctx.createLinearGradient(0, 0, w, 0);
-      haze.addColorStop(0, 'rgba(11, 18, 32, 0.14)');
-      haze.addColorStop(1, 'rgba(11, 18, 32, 0.34)');
+      haze.addColorStop(0, 'rgba(11, 18, 32, 0.12)');
+      haze.addColorStop(1, 'rgba(11, 18, 32, 0.3)');
       ctx.fillStyle = haze;
       ctx.fillRect(0, 0, w, h);
 
-      // Orbital Endurance emerging in top-right orbital space as altitude increases
+      // Orbital Endurance emerging top-right
       const enduAppear = smoothstep(0.32, 0.96, altitude);
       const px = w * 0.84;
       const py = lerp(-24, h * 0.21, enduAppear);
@@ -2734,57 +4169,16 @@ export function GargantuaLabGame() {
       ctx.fillText(`ENDURANCE · ${Math.round(altitude * 100)}%`, px, py - 32);
       ctx.restore();
 
-      // Dynamic left hazard: 1 km tidal wave at low altitude transitioning to Mach shockwave in orbit
-      const wx = sim.m2WaveX;
-      const waveOpacity = clamp(1 - altitude * 0.55, 0.42, 1);
-      const waveGrad = ctx.createLinearGradient(0, 0, wx + 22, 0);
-      waveGrad.addColorStop(
-        0,
-        altitude > 0.6 ? 'rgba(11, 18, 32, 0.65)' : 'rgba(6, 16, 28, 0.92)',
+      // Multi-layer 3D animated tidal wave behind Ranger + ocean reflections
+      drawMillerAnimatedTidalWave(
+        ctx,
+        w,
+        h,
+        sim.m2WaveX,
+        altitude,
+        spec.waveHeightFactor,
+        sim.time,
       );
-      waveGrad.addColorStop(
-        0.75,
-        altitude > 0.6 ? 'rgba(0, 230, 255, 0.22)' : 'rgba(15, 38, 58, 0.84)',
-      );
-      waveGrad.addColorStop(1, 'rgba(0, 230, 255, 0.06)');
-      ctx.save();
-      ctx.globalAlpha = waveOpacity;
-      ctx.fillStyle = waveGrad;
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(wx + 12, 0);
-      for (let y = 0; y <= h; y += 16) {
-        const curl = Math.sin(y * 0.045 - sim.time * 5.2) * 8 + Math.cos(y * 0.09 + sim.time * 3) * 4;
-        ctx.lineTo(wx + curl, y);
-      }
-      ctx.lineTo(0, h);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.strokeStyle = altitude > 0.6 ? 'rgba(0, 230, 255, 0.68)' : 'rgba(224, 242, 254, 0.72)';
-      ctx.lineWidth = 2.8;
-      ctx.beginPath();
-      for (let y = 0; y <= h; y += 14) {
-        const curl = Math.sin(y * 0.045 - sim.time * 5.2) * 8 + Math.cos(y * 0.09 + sim.time * 3) * 4;
-        if (y === 0) ctx.moveTo(wx + curl, y);
-        else ctx.lineTo(wx + curl, y);
-      }
-      ctx.stroke();
-      ctx.restore();
-
-      // Shallow ocean mirror surface at bottom sinks downward with altitude
-      const floorSink = altitude * 95;
-      if (floorSink < 36) {
-        const waterY = h - 18 + floorSink;
-        ctx.fillStyle = 'rgba(0, 230, 255, 0.16)';
-        ctx.fillRect(0, waterY, w, 24);
-        ctx.strokeStyle = 'rgba(186, 230, 253, 0.45)';
-        ctx.lineWidth = 1.4;
-        ctx.beginPath();
-        ctx.moveTo(0, waterY);
-        ctx.lineTo(w, waterY);
-        ctx.stroke();
-      }
 
       // Detached Stage 1 falling debris
       if (sim.m2StageDrop && sim.m2StageDrop.active) {
@@ -2839,25 +4233,46 @@ export function GargantuaLabGame() {
         ctx.restore();
       }
 
-      // Ranger spacecraft
+      // Volumetric steam & plasma vapor trail behind Ranger engines
+      for (let i = 0; i < sim.m2Vapor.length; i += 1) {
+        const v = sim.m2Vapor[i];
+        if (!v) continue;
+        const a = clamp(v.life / v.maxLife, 0, 1) * 0.48;
+        const vg = ctx.createRadialGradient(v.x, v.y, 1, v.x, v.y, v.radius);
+        if (v.tint === 'plasma') {
+          vg.addColorStop(0, `rgba(186, 230, 253, ${a})`);
+          vg.addColorStop(0.5, `rgba(0, 230, 255, ${a * 0.5})`);
+          vg.addColorStop(1, 'rgba(0, 230, 255, 0)');
+        } else {
+          vg.addColorStop(0, `rgba(241, 245, 249, ${a})`);
+          vg.addColorStop(0.55, `rgba(148, 163, 184, ${a * 0.45})`);
+          vg.addColorStop(1, 'rgba(148, 163, 184, 0)');
+        }
+        ctx.fillStyle = vg;
+        ctx.beginPath();
+        ctx.arc(v.x, v.y, v.radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
       const pitch = clamp(sim.m2Vy * 0.0028, -0.52, 0.45);
       const flash = sim.m2Invuln > 0 && Math.floor(sim.time * 16) % 2 === 0;
-      drawRangerSprite(
+      drawRangerFlightSprite(
         ctx,
         sim.m2X,
         sim.m2Y,
         pitch,
-        1.05,
+        1.08,
         joypadRef.current.actionA,
         sim.m2Staged,
         flash,
+        sim.time,
       );
 
       if (sim.m2GraceTimer > 0 && sim.phase === 'playing') {
         ctx.font = '700 10px monospace';
         ctx.textAlign = 'center';
         ctx.fillStyle = '#F6E29C';
-        ctx.fillText('PARTENZA SICURA · TIENI A: BURN!', sim.m2X, sim.m2Y - 26);
+        ctx.fillText(`LV ${sim.level}/3 · ONDA ${spec.waveHeightLabel} · TIENI A: BURN!`, sim.m2X, sim.m2Y - 26);
       } else if (sim.m2Fuel <= 50 && !sim.m2Staged && sim.phase === 'playing') {
         const pulse = 0.65 + 0.35 * Math.sin(sim.time * 9);
         ctx.globalAlpha = pulse;
@@ -2870,9 +4285,8 @@ export function GargantuaLabGame() {
     };
 
     const renderMann = (ctx: CanvasRenderingContext2D, sim: SimState, w: number, h: number) => {
-      // Normalized turret aim [-1, 1] drives horizontal parallax
       const turretNorm = clamp(
-        (sim.m3TurretAngle + Math.PI * 0.5) / (Math.PI * 0.5 - 0.24),
+        (sim.m3TurretAngle + Math.PI * 0.5) / (Math.PI * 0.5 - 0.22),
         -1,
         1,
       );
@@ -2899,7 +4313,6 @@ export function GargantuaLabGame() {
         ctx.fillRect(0, 0, w, h);
       }
 
-      // Atmospheric dark frost overlay + lightning sky flash illumination
       ctx.fillStyle = `rgba(11, 18, 32, ${clamp(0.28 - sim.m3SkyFlash * 0.18, 0.08, 0.28)})`;
       ctx.fillRect(0, 0, w, h);
 
@@ -2911,7 +4324,7 @@ export function GargantuaLabGame() {
         ctx.fillRect(0, 0, w, h * 0.48);
       }
 
-      // Upper "solid ice cloud bank" shelf from which blocks fracture & detach
+      // Upper "solid ice cloud bank" shelf
       ctx.save();
       const cloudShift = parallaxX * 0.55;
       const shelfGrad = ctx.createLinearGradient(0, 0, 0, 38);
@@ -2930,7 +4343,6 @@ export function GargantuaLabGame() {
       ctx.closePath();
       ctx.fill();
 
-      // Icy cyan subsurface rim along upper cloud bank
       ctx.strokeStyle = sim.m3SkyFlash > 0.2 ? '#00E6FF' : 'rgba(125, 211, 252, 0.42)';
       ctx.lineWidth = sim.m3SkyFlash > 0.2 ? 2.2 : 1.3;
       ctx.beginPath();
@@ -2941,7 +4353,6 @@ export function GargantuaLabGame() {
       }
       ctx.stroke();
 
-      // Glowing fractures & lightning bolts in upper cloud bank where ice blocks detached
       for (let i = 0; i < sim.m3CloudCracks.length; i += 1) {
         const c = sim.m3CloudCracks[i];
         if (!c) continue;
@@ -2967,41 +4378,48 @@ export function GargantuaLabGame() {
       ctx.globalAlpha = 1;
       ctx.restore();
 
-      // Falling snow speckles with secondary parallax
-      ctx.fillStyle = 'rgba(226, 232, 240, 0.42)';
+      // Falling snow speckles
+      ctx.fillStyle = 'rgba(226, 232, 240, 0.44)';
       for (let i = 0; i < 36; i += 1) {
         const sx = ((i * 73 + sim.time * (18 + (i % 4) * 8) + parallaxX * 1.45) % w + w) % w;
         const sy = (i * 59 + sim.time * (48 + (i % 3) * 14)) % (h - 32);
         ctx.fillRect(sx, sy, 1.8, 1.8);
       }
 
-      // Ground snow landing pad
-      const groundY = h - 30;
-      const groundGrad = ctx.createLinearGradient(0, groundY, 0, h);
-      groundGrad.addColorStop(0, '#172434');
-      groundGrad.addColorStop(1, '#0B1220');
-      ctx.fillStyle = groundGrad;
-      ctx.fillRect(0, groundY, w, 30);
-      ctx.strokeStyle = 'rgba(0, 230, 255, 0.55)';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(0, groundY);
-      ctx.lineTo(w, groundY);
-      ctx.stroke();
-
-      // Laser bolts
+      // Multi-layer Optical Laser Bolts
       for (let i = 0; i < sim.m3Bolts.length; i += 1) {
         const b = sim.m3Bolts[i];
         if (!b) continue;
+        const dx = b.x - b.prevX;
+        const dy = b.y - b.prevY;
+        const len = Math.max(1, Math.hypot(dx, dy));
+        const tailX = b.prevX - (dx / len) * 14;
+        const tailY = b.prevY - (dy / len) * 14;
+
+        // Layer 1: Soft outer bloom aura
+        ctx.strokeStyle = b.overdrive ? 'rgba(212, 175, 55, 0.42)' : 'rgba(0, 230, 255, 0.36)';
+        ctx.lineWidth = b.overdrive ? 10 : 8;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(tailX, tailY);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+
+        // Layer 2: Saturated plasma body
         ctx.strokeStyle = b.overdrive ? '#F6E29C' : '#00E6FF';
-        ctx.shadowColor = b.overdrive ? '#D4AF37' : '#00E6FF';
-        ctx.shadowBlur = 10;
-        ctx.lineWidth = b.overdrive ? 3.5 : 2.6;
+        ctx.lineWidth = b.overdrive ? 4.4 : 3.4;
+        ctx.beginPath();
+        ctx.moveTo(tailX, tailY);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+
+        // Layer 3: White-hot optical laser core
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = 1.5;
         ctx.beginPath();
         ctx.moveTo(b.prevX, b.prevY);
         ctx.lineTo(b.x, b.y);
         ctx.stroke();
-        ctx.shadowBlur = 0;
       }
 
       // 3D Faceted Falling Solid Ice Cloud Blocks
@@ -3024,68 +4442,43 @@ export function GargantuaLabGame() {
         ctx.fillText(blk.label, blk.x, blk.y - blk.r - 6.5);
       }
 
-      // Grounded Ranger + Roof Laser Turret + Hex Shield Dome
-      const rangerX = w * 0.5;
-      const rangerY = h - 38;
-
-      if (sim.m3Hull > 0) {
-        const shieldColor =
-          sim.m3Hull === 3
-            ? '0, 230, 255'
-            : sim.m3Hull === 2
-              ? '212, 175, 55'
-              : '239, 68, 68';
-        ctx.strokeStyle = `rgba(${shieldColor}, 0.78)`;
-        ctx.fillStyle = `rgba(${shieldColor}, 0.1)`;
-        ctx.lineWidth = 2.2;
+      // Exploding 3D Ice Crystal Shards
+      for (let i = 0; i < sim.m3IceShards.length; i += 1) {
+        const shard = sim.m3IceShards[i];
+        if (!shard) continue;
+        ctx.save();
+        ctx.globalAlpha = clamp(shard.life / shard.maxLife, 0, 1);
+        ctx.translate(shard.x, shard.y);
+        ctx.rotate(shard.rot);
+        ctx.fillStyle = shard.tint;
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = 0.8;
         ctx.beginPath();
-        ctx.arc(rangerX, rangerY + 12, 42, Math.PI, Math.PI * 2);
+        for (let p = 0; p < shard.poly.length; p += 1) {
+          const pt = shard.poly[p];
+          if (!pt) continue;
+          if (p === 0) ctx.moveTo(pt.x, pt.y);
+          else ctx.lineTo(pt.x, pt.y);
+        }
+        ctx.closePath();
         ctx.fill();
         ctx.stroke();
+        ctx.restore();
       }
+      ctx.globalAlpha = 1;
 
-      ctx.strokeStyle =
-        sim.m3OverdriveTimer > 0
-          ? 'rgba(212, 175, 55, 0.45)'
-          : 'rgba(0, 230, 255, 0.3)';
-      ctx.setLineDash([4, 6]);
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.moveTo(rangerX, rangerY - 14);
-      ctx.lineTo(
-        rangerX + Math.cos(sim.m3TurretAngle) * 145,
-        rangerY - 14 + Math.sin(sim.m3TurretAngle) * 145,
-      );
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      drawRangerSprite(
+      // Grounded Horizontal Ranger with Landing Gear + Dorsal Upward-Rotating Turret + Muzzle Flash
+      drawGroundedRangerWithTurret(
         ctx,
-        rangerX,
-        rangerY + 2,
-        0,
-        1.15,
-        false,
-        true,
+        w,
+        h,
+        sim.m3TurretAngle,
+        sim.m3OverdriveTimer > 0,
+        sim.m3MuzzleFlash,
+        sim.m3Hull,
         sim.m3Invuln > 0 && Math.floor(sim.time * 16) % 2 === 0,
+        sim.time,
       );
-
-      // Rotating 3D laser turret barrel
-      ctx.save();
-      ctx.translate(rangerX, rangerY - 12);
-      ctx.rotate(sim.m3TurretAngle);
-      ctx.fillStyle = sim.m3OverdriveTimer > 0 ? '#D4AF37' : '#00E6FF';
-      ctx.strokeStyle = '#0B1220';
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.roundRect(0, -3.5, 22, 7, 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = '#E2E8F0';
-      ctx.beginPath();
-      ctx.arc(0, 0, 6.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
     };
 
     const renderSlingshot = (
@@ -3101,10 +4494,8 @@ export function GargantuaLabGame() {
       sim.m4HorizonR = geo.horizonR;
       sim.m4Unit = geo.unit;
 
-      // Deep space backdrop & stars
       drawSpaceStarfield(ctx, starsRef.current, w, h, sim.time, 0);
 
-      // Pixel-exact alignment of gargantua_bg.jpg shadow to (bhX, bhY, horizonR)
       const gAsset = gargantuaAssetRef.current;
       let drewImg = false;
       if (gAsset.ready && gAsset.img && gAsset.img.naturalWidth > 0 && gAsset.img.naturalHeight > 0) {
@@ -3134,7 +4525,7 @@ export function GargantuaLabGame() {
         );
       }
 
-      drawDiskMotesAndLensing(
+      drawDynamicPhotonRing(
         ctx,
         motesRef.current,
         geo.bhX,
@@ -3142,10 +4533,11 @@ export function GargantuaLabGame() {
         geo.horizonR,
         sim.time,
         -0.11,
+        true,
       );
 
-      // Event horizon physical danger boundary (matches inner photon shadow pixel-for-pixel)
-      ctx.strokeStyle = 'rgba(239, 68, 68, 0.42)';
+      // Event horizon danger boundary aligned to gargantua_bg.jpg shadow
+      ctx.strokeStyle = 'rgba(239, 68, 68, 0.46)';
       ctx.lineWidth = 1.25;
       ctx.setLineDash([4, 4]);
       ctx.beginPath();
@@ -3153,14 +4545,14 @@ export function GargantuaLabGame() {
       ctx.stroke();
       ctx.setLineDash([]);
 
-      const spec = SLINGSHOT_HOLES[sim.m4Hole - 1] ?? SLINGSHOT_HOLES[0];
+      const spec = getHoleSpec(sim.level);
       const lx = geo.bhX + spec.launchDx * geo.unit;
       const ly = geo.bhY + spec.launchDy * geo.unit;
 
-      ctx.strokeStyle = 'rgba(212, 175, 55, 0.55)';
+      ctx.strokeStyle = 'rgba(212, 175, 55, 0.62)';
       ctx.lineWidth = 1.4;
       ctx.beginPath();
-      ctx.arc(lx, ly, 12, 0, Math.PI * 2);
+      ctx.arc(lx, ly, 13, 0, Math.PI * 2);
       ctx.stroke();
 
       if (sim.m4SubState === 'aiming') {
@@ -3173,7 +4565,7 @@ export function GargantuaLabGame() {
         let hitsHorizon = false;
 
         const previewPts: Array<{ x: number; y: number }> = [{ x: px, y: py }];
-        for (let i = 0; i < 145; i += 1) {
+        for (let i = 0; i < spec.previewSteps; i += 1) {
           const step = stepSlingshotPhysics(
             px,
             py,
@@ -3235,65 +4627,42 @@ export function GargantuaLabGame() {
         ctx.restore();
       }
 
-      // Luminous Scientific Buoys
+      // Detailed Holographic Scientific Buoys
       for (let i = 0; i < sim.m4Buoys.length; i += 1) {
         const buoy = sim.m4Buoys[i];
         if (!buoy) continue;
         const bx = geo.bhX + buoy.rx * geo.unit;
         const by = geo.bhY + buoy.ry * geo.unit;
-        const bob = Math.sin(sim.time * 3.5 + i * 1.4) * 2.5;
-
-        ctx.save();
-        ctx.translate(bx, by + bob);
-        if (buoy.collected) {
-          ctx.strokeStyle = 'rgba(16, 185, 129, 0.55)';
-          ctx.lineWidth = 1.5;
-          ctx.beginPath();
-          ctx.arc(0, 0, 10, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.font = '700 9px monospace';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillStyle = '#A7F3D0';
-          ctx.fillText('✓', 0, 0.5);
-        } else {
-          const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, 20);
-          glow.addColorStop(0, 'rgba(0, 230, 255, 0.72)');
-          glow.addColorStop(1, 'rgba(0, 230, 255, 0)');
-          ctx.fillStyle = glow;
-          ctx.beginPath();
-          ctx.arc(0, 0, 20, 0, Math.PI * 2);
-          ctx.fill();
-
-          ctx.strokeStyle = '#00E6FF';
-          ctx.lineWidth = 1.8;
-          ctx.beginPath();
-          ctx.arc(0, 0, 11 + Math.sin(sim.time * 5 + i) * 1.6, 0, Math.PI * 2);
-          ctx.stroke();
-
-          ctx.fillStyle = '#F6E29C';
-          ctx.beginPath();
-          ctx.arc(0, 0, 4.5, 0, Math.PI * 2);
-          ctx.fill();
-
-          ctx.font = '800 9px monospace';
-          ctx.textAlign = 'center';
-          ctx.fillStyle = '#E2E8F0';
-          ctx.fillText(buoy.label, 0, -15);
-        }
-        ctx.restore();
+        drawHolographicBuoy(ctx, bx, by, buoy, i, sim.time);
       }
 
-      // Probe flight trail
+      // Luminous Relativistic Probe Trail (Doppler gold -> cyan blueshift near horizon)
       if (sim.m4Trail.length > 1) {
         ctx.save();
+        ctx.lineCap = 'round';
         for (let i = 1; i < sim.m4Trail.length; i += 1) {
           const prev = sim.m4Trail[i - 1];
           const curr = sim.m4Trail[i];
           if (!prev || !curr) continue;
-          const alpha = (i / sim.m4Trail.length) * 0.85;
-          ctx.strokeStyle = `rgba(212, 175, 55, ${alpha.toFixed(2)})`;
-          ctx.lineWidth = 2.4;
+          const progress = i / sim.m4Trail.length;
+          const rDist = Math.hypot(curr.x - geo.bhX, curr.y - geo.bhY);
+          const nearBh = rDist < geo.horizonR * 2.3;
+
+          // Outer glow bloom
+          ctx.strokeStyle = nearBh
+            ? `rgba(0, 230, 255, ${(progress * 0.35).toFixed(2)})`
+            : `rgba(212, 175, 55, ${(progress * 0.32).toFixed(2)})`;
+          ctx.lineWidth = 6.5;
+          ctx.beginPath();
+          ctx.moveTo(prev.x, prev.y);
+          ctx.lineTo(curr.x, curr.y);
+          ctx.stroke();
+
+          // Bright plasma core ribbon
+          ctx.strokeStyle = nearBh
+            ? `rgba(186, 230, 253, ${(progress * 0.92).toFixed(2)})`
+            : `rgba(246, 226, 156, ${(progress * 0.88).toFixed(2)})`;
+          ctx.lineWidth = 2.2;
           ctx.beginPath();
           ctx.moveTo(prev.x, prev.y);
           ctx.lineTo(curr.x, curr.y);
@@ -3302,27 +4671,27 @@ export function GargantuaLabGame() {
         ctx.restore();
       }
 
-      // Probe sprite
+      // Realistic 3D Scientific Deep-Space Probe with Champagne-Gold Solar Wings & Dish
       const px = sim.m4SubState === 'aiming' ? lx : sim.m4ProbeX;
       const py = sim.m4SubState === 'aiming' ? ly : sim.m4ProbeY;
       const probeAng =
         sim.m4SubState === 'aiming'
           ? (sim.m4AngleDeg * Math.PI) / 180
           : Math.atan2(sim.m4ProbeVy, sim.m4ProbeVx);
-      drawRangerSprite(ctx, px, py, probeAng, 0.72, sim.m4SubState === 'flying', true, false);
+      drawDeepSpaceProbe(ctx, px, py, probeAng, sim.m4SubState === 'flying', sim.time);
 
-      // Hole title pill
+      // Orbit title pill
       ctx.fillStyle = 'rgba(11, 18, 32, 0.84)';
       ctx.strokeStyle = 'rgba(212, 175, 55, 0.42)';
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.roundRect(10, 10, 174, 22, 8);
+      ctx.roundRect(10, 10, 186, 22, 8);
       ctx.fill();
       ctx.stroke();
       ctx.font = '700 9.5px monospace';
       ctx.textAlign = 'left';
       ctx.fillStyle = '#F6E29C';
-      ctx.fillText(`BUCA ${sim.m4Hole}/3 · ${spec.name}`, 18, 24);
+      ctx.fillText(`ORBITA ${sim.level}/3 · ${spec.name}`, 18, 24);
     };
 
     const tick = (now: number) => {
@@ -3398,7 +4767,7 @@ export function GargantuaLabGame() {
 
         switch (sim.mission) {
           case 'docking':
-            renderDocking(ctx, sim, stageW, stageH);
+            renderDocking(ctx, sim, joy, stageW, stageH, dt);
             break;
           case 'miller':
             renderMiller(ctx, sim, stageW, stageH);
@@ -3455,6 +4824,7 @@ export function GargantuaLabGame() {
   }, [fireMannBolt, syncHudNow]);
 
   const activeMeta = getMissionMeta(missionId);
+  const activeLevelInfo = getLevelDescription(missionId, hud.level);
   const pillStyle = pillColors(hud.pillTone);
 
   return (
@@ -3513,8 +4883,8 @@ export function GargantuaLabGame() {
 
         <button
           type="button"
-          aria-label="Riavvia missione"
-          onClick={() => resetMission(missionId, 'briefing')}
+          aria-label="Riavvia briefing missione"
+          onClick={() => resetMission(missionId, hud.level, 'briefing')}
           style={{
             minHeight: 36,
             minWidth: 36,
@@ -3532,7 +4902,7 @@ export function GargantuaLabGame() {
         </button>
       </div>
 
-      {/* Unified Tactical Frame: Top HUD + Cinematographic Viewport */}
+      {/* Unified Tactical Frame: Top HUD with LV X/3 Badge + Cinematographic Viewport */}
       <div
         style={{
           borderRadius: 16,
@@ -3542,25 +4912,43 @@ export function GargantuaLabGame() {
           boxShadow: '0 14px 34px rgba(2, 6, 16, 0.55)',
         }}
       >
-        {/* Compact 3-Metric HUD + Status Pill */}
+        {/* Compact HUD: LV X/3 Badge + 3 Metrics + Status Pill */}
         <div
           style={{
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
             gap: 6,
-            padding: '7px 10px',
+            padding: '7px 9px',
             background:
               'linear-gradient(180deg, rgba(23, 36, 52, 0.96), rgba(11, 18, 32, 0.98))',
             borderBottom: '1px solid rgba(212, 175, 55, 0.22)',
             minWidth: 0,
           }}
         >
+          <span
+            className="mono"
+            style={{
+              flexShrink: 0,
+              padding: '2px 7px',
+              borderRadius: 999,
+              border: '1px solid rgba(212, 175, 55, 0.6)',
+              background: 'rgba(212, 175, 55, 0.14)',
+              color: '#F6E29C',
+              fontSize: '0.62rem',
+              fontWeight: 800,
+              letterSpacing: '0.03em',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {hud.levelBadge}
+          </span>
+
           <div
             style={{
               display: 'flex',
               alignItems: 'center',
-              gap: 8,
+              gap: 7,
               minWidth: 0,
               flex: 1,
               overflow: 'hidden',
@@ -3579,10 +4967,10 @@ export function GargantuaLabGame() {
               >
                 <span
                   style={{
-                    fontSize: '0.6rem',
+                    fontSize: '0.57rem',
                     color: '#94A3B8',
                     fontFamily: 'var(--font-mono)',
-                    letterSpacing: '0.02em',
+                    letterSpacing: '0.015em',
                   }}
                 >
                   {metric.label}
@@ -3590,7 +4978,7 @@ export function GargantuaLabGame() {
                 <span
                   className="mono"
                   style={{
-                    fontSize: '0.75rem',
+                    fontSize: '0.72rem',
                     fontWeight: 700,
                     color: metricTextColor(metric.tone),
                   }}
@@ -3605,15 +4993,15 @@ export function GargantuaLabGame() {
             className="mono"
             style={{
               flexShrink: 0,
-              padding: '3px 8px',
+              padding: '3px 7px',
               borderRadius: 999,
               border: `1px solid ${pillStyle.border}`,
               background: pillStyle.bg,
               color: pillStyle.text,
               boxShadow: pillStyle.glow,
-              fontSize: '0.64rem',
+              fontSize: '0.61rem',
               fontWeight: 800,
-              letterSpacing: '0.03em',
+              letterSpacing: '0.02em',
               whiteSpace: 'nowrap',
             }}
           >
@@ -3627,7 +5015,7 @@ export function GargantuaLabGame() {
           style={{
             position: 'relative',
             width: '100%',
-            height: 'clamp(290px, 42dvh, 345px)',
+            height: 'clamp(296px, 43dvh, 355px)',
             background: '#0B1220',
             overflow: 'hidden',
           }}
@@ -3693,7 +5081,7 @@ export function GargantuaLabGame() {
                     style={{ fontSize: '0.62rem', padding: '2px 7px' }}
                   >
                     <Sparkles size={11} />
-                    <span>INTERSTELLAR AUDIT</span>
+                    <span>{`${hud.levelBadge} · ${activeLevelInfo.levelLabel}`}</span>
                   </span>
                 </div>
 
@@ -3702,7 +5090,7 @@ export function GargantuaLabGame() {
                     display: 'flex',
                     flexDirection: 'column',
                     gap: 4,
-                    fontSize: '0.76rem',
+                    fontSize: '0.75rem',
                     lineHeight: 1.36,
                     color: '#E2E8F0',
                   }}
@@ -3723,7 +5111,7 @@ export function GargantuaLabGame() {
                     fontStyle: 'italic',
                   }}
                 >
-                  {activeMeta.joke}
+                  {activeLevelInfo.joke}
                 </div>
 
                 <button
@@ -3733,13 +5121,13 @@ export function GargantuaLabGame() {
                   onClick={startMission}
                 >
                   <Play size={15} fill="currentColor" />
-                  <span>AVVIA MISSIONE</span>
+                  <span>AVVIA MISSIONE ({hud.levelBadge})</span>
                 </button>
               </div>
             </div>
           )}
 
-          {/* Mission Victory / Defeat Debrief Overlay */}
+          {/* Level Completion / Mission Victory / Defeat Debrief Overlay */}
           {(hud.phase === 'won' || hud.phase === 'lost') && (
             <div
               style={{
@@ -3757,7 +5145,7 @@ export function GargantuaLabGame() {
               <div
                 style={{
                   width: '100%',
-                  maxWidth: 336,
+                  maxWidth: 344,
                   padding: '14px',
                   borderRadius: 14,
                   background:
@@ -3772,27 +5160,51 @@ export function GargantuaLabGame() {
                   gap: 10,
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  {hud.phase === 'won' ? (
-                    <CheckCircle2 size={18} color="#10B981" style={{ flexShrink: 0 }} />
-                  ) : (
-                    <AlertTriangle size={18} color="#EF4444" style={{ flexShrink: 0 }} />
-                  )}
-                  <strong
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 8,
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
+                    {hud.phase === 'won' ? (
+                      <CheckCircle2 size={18} color="#10B981" style={{ flexShrink: 0 }} />
+                    ) : (
+                      <AlertTriangle size={18} color="#EF4444" style={{ flexShrink: 0 }} />
+                    )}
+                    <strong
+                      style={{
+                        fontSize: '0.86rem',
+                        color: hud.phase === 'won' ? '#A7F3D0' : '#FECACA',
+                        lineHeight: 1.2,
+                      }}
+                    >
+                      {hud.outcomeTitle}
+                    </strong>
+                  </div>
+                  <span
+                    className="mono"
                     style={{
-                      fontSize: '0.88rem',
-                      color: hud.phase === 'won' ? '#A7F3D0' : '#FECACA',
-                      lineHeight: 1.2,
+                      flexShrink: 0,
+                      padding: '2px 6px',
+                      borderRadius: 999,
+                      border: '1px solid rgba(212, 175, 55, 0.5)',
+                      background: 'rgba(212, 175, 55, 0.14)',
+                      color: '#F6E29C',
+                      fontSize: '0.62rem',
+                      fontWeight: 700,
                     }}
                   >
-                    {hud.outcomeTitle}
-                  </strong>
+                    {hud.levelBadge}
+                  </span>
                 </div>
 
                 <p
                   style={{
                     margin: 0,
-                    fontSize: '0.77rem',
+                    fontSize: '0.76rem',
                     lineHeight: 1.42,
                     color: '#E2E8F0',
                   }}
@@ -3800,27 +5212,61 @@ export function GargantuaLabGame() {
                   {hud.outcomeBody}
                 </p>
 
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    style={{ flex: 1, minHeight: 44, padding: '8px 10px', fontSize: '0.82rem' }}
-                    onClick={() => resetMission(missionId, 'playing')}
-                  >
-                    <RotateCcw size={14} />
-                    <span>Riprova</span>
-                  </button>
+                {hud.phase === 'won' && hud.level < 3 ? (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      style={{ width: '100%', minHeight: 44, padding: '8px 12px', fontSize: '0.84rem' }}
+                      onClick={advanceLevel}
+                    >
+                      <span>Livello Successivo (LV {hud.level + 1}/3)</span>
+                      <ChevronRight size={15} />
+                    </button>
+                    <div style={{ display: 'flex', gap: 7 }}>
+                      <button
+                        type="button"
+                        className="btn btn-secondary"
+                        style={{ flex: 1, minHeight: 44, padding: '8px 10px', fontSize: '0.78rem' }}
+                        onClick={() => resetMission(missionId, hud.level, 'playing')}
+                      >
+                        <RotateCcw size={13} />
+                        <span>Riprova</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-ghost"
+                        style={{ flex: 1, minHeight: 44, padding: '8px 10px', fontSize: '0.78rem' }}
+                        onClick={advanceMission}
+                      >
+                        <span>Cambia Missione</span>
+                        <ChevronRight size={13} />
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      style={{ flex: 1, minHeight: 44, padding: '8px 10px', fontSize: '0.82rem' }}
+                      onClick={() => resetMission(missionId, hud.level, 'playing')}
+                    >
+                      <RotateCcw size={14} />
+                      <span>Riprova</span>
+                    </button>
 
-                  <button
-                    type="button"
-                    className="btn btn-secondary"
-                    style={{ flex: 1, minHeight: 44, padding: '8px 10px', fontSize: '0.8rem' }}
-                    onClick={advanceMission}
-                  >
-                    <span>Prossima Missione</span>
-                    <ChevronRight size={14} />
-                  </button>
-                </div>
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      style={{ flex: 1, minHeight: 44, padding: '8px 10px', fontSize: '0.8rem' }}
+                      onClick={advanceMission}
+                    >
+                      <span>Prossima Missione</span>
+                      <ChevronRight size={14} />
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           )}

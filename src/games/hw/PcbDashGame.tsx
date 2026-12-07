@@ -754,63 +754,225 @@ export function PcbDashGame() {
           ctx.fillText('OUT', s.clkOut.x * CELL + 3, s.clkOut.y * CELL + 12.5);
         }
 
-        // Glowing 24k Gold ENIG Trace + Cyan Clock Core
+        // Soft electric aura trail under the electronic snake
         if (s.trail.length > 1) {
-          ctx.beginPath();
-          s.trail.forEach((seg, idx) => {
-            const sx = seg.x * CELL + CELL / 2;
-            const sy = seg.y * CELL + CELL / 2;
-            if (idx === 0) ctx.moveTo(sx, sy);
-            else ctx.lineTo(sx, sy);
-          });
+          ctx.save();
           ctx.lineCap = 'round';
           ctx.lineJoin = 'round';
-
-          ctx.shadowColor = boostHeldRef.current
-            ? '#D4AF37'
-            : s.hasShield
-              ? '#00E6FF'
-              : '#D4AF37';
-          ctx.shadowBlur = 10;
-          ctx.strokeStyle = boostHeldRef.current
-            ? '#F6E29C'
-            : s.slowTimer > 0
-              ? '#00E6FF'
-              : '#D4AF37';
-          ctx.lineWidth = 7.5;
-          ctx.stroke();
-
-          ctx.shadowBlur = 0;
-          ctx.strokeStyle = boostHeldRef.current ? '#FFF2B8' : '#00E6FF';
-          ctx.lineWidth = 2.4;
-          ctx.stroke();
+          for (let i = 0; i < s.trail.length - 1; i += 1) {
+            const p0 = s.trail[i];
+            const p1 = s.trail[i + 1];
+            const frac = 1 - i / s.trail.length;
+            ctx.beginPath();
+            ctx.moveTo(p0.x * CELL + CELL / 2, p0.y * CELL + CELL / 2);
+            ctx.lineTo(p1.x * CELL + CELL / 2, p1.y * CELL + CELL / 2);
+            ctx.strokeStyle =
+              s.status === 'fault'
+                ? `rgba(239, 68, 68, ${0.26 * frac})`
+                : boostHeldRef.current
+                  ? `rgba(212, 175, 55, ${0.34 * frac})`
+                  : `rgba(0, 230, 255, ${0.25 * frac})`;
+            ctx.lineWidth = 11 * frac + 2;
+            ctx.stroke();
+          }
+          ctx.restore();
         }
 
-        // Cyan #00E6FF Clock Pulse Head
+        // Articulated body: rounded champagne-gold & titanium segments tapering toward tail,
+        // linked by glowing cyan joints
+        const segCount = s.trail.length;
+        for (let idx = segCount - 1; idx >= 1; idx -= 1) {
+          const seg = s.trail[idx];
+          const prev = s.trail[idx - 1];
+          const sx = seg.x * CELL + CELL / 2;
+          const sy = seg.y * CELL + CELL / 2;
+          const px = prev.x * CELL + CELL / 2;
+          const py = prev.y * CELL + CELL / 2;
+
+          const t = idx / Math.max(1, segCount - 1); // 0 near head -> 1 at tail tip
+          const segRadius = 7.2 - t * 3.8;
+          const jointX = (sx + px) * 0.5;
+          const jointY = (sy + py) * 0.5;
+
+          // Luminous cyan articulated joint connecting adjacent segments
+          ctx.save();
+          const jointPulse = 0.72 + 0.28 * Math.sin(s.pulseTime * 9 - idx * 0.8);
+          ctx.strokeStyle = s.status === 'fault' ? '#EF4444' : '#00E6FF';
+          ctx.lineWidth = Math.max(1.8, (1 - t * 0.55) * 3.4);
+          ctx.globalAlpha = 0.78 * jointPulse;
+          ctx.beginPath();
+          ctx.moveTo(sx, sy);
+          ctx.lineTo(px, py);
+          ctx.stroke();
+
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = s.status === 'fault' ? '#FCA5A5' : '#00E6FF';
+          ctx.shadowColor = s.status === 'fault' ? '#EF4444' : '#00E6FF';
+          ctx.shadowBlur = 7;
+          ctx.beginPath();
+          ctx.arc(jointX, jointY, Math.max(1.7, segRadius * 0.36), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+
+          // Rounded capsule body segment (oriented toward prev segment)
+          const segAngle = Math.atan2(py - sy, px - sx);
+          ctx.save();
+          ctx.translate(sx, sy);
+          ctx.rotate(segAngle);
+
+          const bodyGrad = ctx.createLinearGradient(0, -segRadius, 0, segRadius);
+          if (s.status === 'fault') {
+            bodyGrad.addColorStop(0, '#FCA5A5');
+            bodyGrad.addColorStop(0.5, '#DC2626');
+            bodyGrad.addColorStop(1, '#450A0A');
+          } else if (s.slowTimer > 0) {
+            bodyGrad.addColorStop(0, '#E0F2FE');
+            bodyGrad.addColorStop(0.45, '#00E6FF');
+            bodyGrad.addColorStop(1, '#172434');
+          } else {
+            bodyGrad.addColorStop(0, '#FFF2B8');
+            bodyGrad.addColorStop(0.42, '#D4AF37');
+            bodyGrad.addColorStop(1, '#172434');
+          }
+
+          ctx.fillStyle = bodyGrad;
+          ctx.strokeStyle = boostHeldRef.current ? '#FFF2B8' : 'rgba(246, 226, 156, 0.78)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.roundRect(
+            -segRadius * 1.1,
+            -segRadius * 0.88,
+            segRadius * 2.2,
+            segRadius * 1.76,
+            segRadius * 0.85,
+          );
+          ctx.fill();
+          ctx.stroke();
+
+          // Titanium dorsal plate & cyan energy spine dot
+          ctx.fillStyle = '#172434';
+          ctx.beginPath();
+          ctx.roundRect(
+            -segRadius * 0.55,
+            -segRadius * 0.44,
+            segRadius * 1.1,
+            segRadius * 0.88,
+            segRadius * 0.4,
+          );
+          ctx.fill();
+
+          ctx.fillStyle =
+            s.status === 'fault' ? '#EF4444' : boostHeldRef.current ? '#FFF2B8' : '#00E6FF';
+          ctx.beginPath();
+          ctx.arc(0, 0, Math.max(1.1, segRadius * 0.25), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // Cute & High-Tech Golden Micro-Probe Electronic Snake Head
         const head = s.trail[0];
         const hx = head.x * CELL + CELL / 2;
         const hy = head.y * CELL + CELL / 2;
+        const headAngle =
+          s.dir === 'right'
+            ? 0
+            : s.dir === 'down'
+              ? Math.PI / 2
+              : s.dir === 'left'
+                ? Math.PI
+                : -Math.PI / 2;
 
         if (s.hasShield) {
           ctx.beginPath();
-          ctx.arc(hx, hy, 11 + Math.sin(s.pulseTime * 8) * 1.2, 0, Math.PI * 2);
+          ctx.arc(hx, hy, 12.5 + Math.sin(s.pulseTime * 8) * 1.2, 0, Math.PI * 2);
           ctx.strokeStyle = '#00E6FF';
           ctx.lineWidth = 2;
           ctx.stroke();
         }
 
+        ctx.save();
+        ctx.translate(hx, hy);
+        ctx.rotate(headAngle);
+
+        // Twin delicate micro-antennae with pulsing cyan tips
+        const antWave = Math.sin(s.pulseTime * 10) * 0.9;
+        ctx.strokeStyle = '#D4AF37';
+        ctx.lineWidth = 1.2;
+        ctx.lineCap = 'round';
+        for (const side of [-1, 1]) {
+          ctx.beginPath();
+          ctx.moveTo(4, side * 4.5);
+          ctx.quadraticCurveTo(9, side * (6.8 + antWave * 0.4), 12, side * (6.2 + antWave));
+          ctx.stroke();
+
+          ctx.fillStyle = s.status === 'fault' ? '#EF4444' : '#00E6FF';
+          ctx.shadowColor = s.status === 'fault' ? '#EF4444' : '#00E6FF';
+          ctx.shadowBlur = 7;
+          ctx.beginPath();
+          ctx.arc(12, side * (6.2 + antWave), 1.4, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.shadowBlur = 0;
+        }
+
+        // Rounded champagne-gold & titanium micro-probe head shell
+        const headGrad = ctx.createLinearGradient(-8, -8, 9, 8);
+        if (s.status === 'fault') {
+          headGrad.addColorStop(0, '#FCA5A5');
+          headGrad.addColorStop(0.5, '#DC2626');
+          headGrad.addColorStop(1, '#450A0A');
+        } else {
+          headGrad.addColorStop(0, '#FFF2B8');
+          headGrad.addColorStop(0.45, '#D4AF37');
+          headGrad.addColorStop(1, '#7C5E12');
+        }
+
+        ctx.shadowColor = s.status === 'fault' ? '#EF4444' : boostHeldRef.current ? '#F6E29C' : '#D4AF37';
+        ctx.shadowBlur = 10;
+        ctx.fillStyle = headGrad;
+        ctx.strokeStyle = '#FFF2B8';
+        ctx.lineWidth = 1.1;
         ctx.beginPath();
-        ctx.arc(hx, hy, 7, 0, Math.PI * 2);
-        ctx.fillStyle =
-          s.status === 'fault'
-            ? '#EF4444'
-            : boostHeldRef.current
-              ? '#F6E29C'
-              : '#00E6FF';
-        ctx.shadowColor = s.status === 'fault' ? '#EF4444' : '#00E6FF';
-        ctx.shadowBlur = 14;
+        ctx.moveTo(-7.5, -6.5);
+        ctx.quadraticCurveTo(2, -8.5, 8.8, -4.2);
+        ctx.quadraticCurveTo(10.8, 0, 8.8, 4.2);
+        ctx.quadraticCurveTo(2, 8.5, -7.5, 6.5);
+        ctx.quadraticCurveTo(-9.5, 0, -7.5, -6.5);
+        ctx.closePath();
         ctx.fill();
+        ctx.stroke();
         ctx.shadowBlur = 0;
+
+        // Titanium forehead crest
+        ctx.fillStyle = '#172434';
+        ctx.beginPath();
+        ctx.roundRect(-6.2, -4.2, 8.2, 8.4, 3.2);
+        ctx.fill();
+
+        // Luminous Cyan #00E6FF Optical Visor & Cute Expressive Eyes looking forward
+        const visorColor =
+          s.status === 'fault' ? '#EF4444' : boostHeldRef.current ? '#FFF2B8' : '#00E6FF';
+        ctx.fillStyle = '#0B1220';
+        ctx.beginPath();
+        ctx.roundRect(1.2, -5.0, 5.4, 10.0, 2.6);
+        ctx.fill();
+
+        for (const eyeY of [-2.4, 2.4]) {
+          ctx.fillStyle = visorColor;
+          ctx.shadowColor = visorColor;
+          ctx.shadowBlur = 7;
+          ctx.beginPath();
+          ctx.arc(4.0, eyeY, 1.85, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.shadowBlur = 0;
+
+          // Specular eye catchlight
+          ctx.fillStyle = '#FFFFFF';
+          ctx.beginPath();
+          ctx.arc(4.5, eyeY - 0.55, 0.65, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.restore();
 
         // Sparks
         for (const sp of s.sparks) {

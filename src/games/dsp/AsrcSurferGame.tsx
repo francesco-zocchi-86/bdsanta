@@ -113,24 +113,98 @@ function fifoToCanvasX(fifoPct: number): number {
   return TRACK_LEFT + (clamp(fifoPct, 0, 100) / 100) * TRACK_W;
 }
 
-function drawStarPath(
+function drawHexDataCrystal(
   ctx: CanvasRenderingContext2D,
-  cx: number,
-  cy: number,
-  outerR: number,
-  innerR: number,
-  rot: number,
+  x: number,
+  y: number,
+  r: number,
+  isTurbo: boolean,
+  phase: number,
 ): void {
+  ctx.save();
+  ctx.translate(x, y);
+
+  // Soft outer aura
+  const aura = ctx.createRadialGradient(0, 0, r * 0.2, 0, 0, r * 1.9);
+  aura.addColorStop(0, isTurbo ? 'rgba(212, 175, 55, 0.45)' : 'rgba(0, 230, 255, 0.45)');
+  aura.addColorStop(0.55, isTurbo ? 'rgba(212, 175, 55, 0.14)' : 'rgba(0, 230, 255, 0.14)');
+  aura.addColorStop(1, 'rgba(11, 18, 32, 0)');
+  ctx.fillStyle = aura;
   ctx.beginPath();
-  for (let i = 0; i < 10; i += 1) {
-    const r = i % 2 === 0 ? outerR : innerR;
-    const angle = rot + (i * Math.PI) / 5;
-    const px = cx + Math.cos(angle) * r;
-    const py = cy + Math.sin(angle) * r;
-    if (i === 0) ctx.moveTo(px, py);
-    else ctx.lineTo(px, py);
+  ctx.arc(0, 0, r * 1.9, 0, Math.PI * 2);
+  ctx.fill();
+
+  const pts: Array<{ x: number; y: number }> = [];
+  const innerPts: Array<{ x: number; y: number }> = [];
+  const rot = Math.sin(phase * 0.5) * 0.16;
+  for (let i = 0; i < 6; i += 1) {
+    const a = rot + (i * Math.PI) / 3 - Math.PI / 2;
+    const rx = r * (i % 3 === 0 ? 1.05 : 0.92);
+    const ry = r * (i % 3 === 0 ? 1.15 : 0.98);
+    pts.push({ x: Math.cos(a) * rx, y: Math.sin(a) * ry });
+    innerPts.push({ x: Math.cos(a) * rx * 0.52, y: Math.sin(a) * ry * 0.52 });
   }
+
+  // Faceted 6-bevel outer perimeter
+  const faceColors = isTurbo
+    ? ['#FFF2B8', '#F6E29C', '#D4AF37', '#8F6F1A', '#A16207', '#EAB308']
+    : ['#E2E8F0', '#7DD3FC', '#00E6FF', '#0284C7', '#172434', '#D4AF37'];
+
+  for (let i = 0; i < 6; i += 1) {
+    const next = (i + 1) % 6;
+    ctx.beginPath();
+    ctx.moveTo(pts[i].x, pts[i].y);
+    ctx.lineTo(pts[next].x, pts[next].y);
+    ctx.lineTo(innerPts[next].x, innerPts[next].y);
+    ctx.lineTo(innerPts[i].x, innerPts[i].y);
+    ctx.closePath();
+    ctx.fillStyle = faceColors[i];
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(226, 232, 240, 0.5)';
+    ctx.lineWidth = 0.7;
+    ctx.stroke();
+  }
+
+  // Central hexagonal table facet
+  ctx.beginPath();
+  innerPts.forEach((p, idx) => {
+    if (idx === 0) ctx.moveTo(p.x, p.y);
+    else ctx.lineTo(p.x, p.y);
+  });
   ctx.closePath();
+  const tableGrad = ctx.createLinearGradient(-r * 0.5, -r * 0.5, r * 0.5, r * 0.5);
+  tableGrad.addColorStop(0, '#FFFFFF');
+  tableGrad.addColorStop(0.5, isTurbo ? '#D4AF37' : '#00E6FF');
+  tableGrad.addColorStop(1, '#172434');
+  ctx.fillStyle = tableGrad;
+  ctx.fill();
+
+  // Rotating internal specular glint
+  const glintA = phase * 1.4;
+  ctx.save();
+  ctx.rotate(glintA);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
+  ctx.beginPath();
+  ctx.moveTo(0, -r * 0.48);
+  ctx.lineTo(r * 0.14, 0);
+  ctx.lineTo(0, r * 0.48);
+  ctx.lineTo(-r * 0.14, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  // Crisp outer crystal rim
+  ctx.beginPath();
+  pts.forEach((p, idx) => {
+    if (idx === 0) ctx.moveTo(p.x, p.y);
+    else ctx.lineTo(p.x, p.y);
+  });
+  ctx.closePath();
+  ctx.strokeStyle = isTurbo ? '#FFF2B8' : '#A5F3FC';
+  ctx.lineWidth = 1.1;
+  ctx.stroke();
+
+  ctx.restore();
 }
 
 function drawCrystalFacet(
@@ -141,11 +215,13 @@ function drawCrystalFacet(
   edgeColor: string,
 ): void {
   ctx.beginPath();
-  ctx.moveTo(0, -r);
-  ctx.lineTo(r * 0.78, -r * 0.2);
-  ctx.lineTo(r * 0.58, r * 0.85);
-  ctx.lineTo(-r * 0.58, r * 0.85);
-  ctx.lineTo(-r * 0.78, -r * 0.2);
+  for (let i = 0; i < 6; i += 1) {
+    const a = (i * Math.PI) / 3 - Math.PI / 2;
+    const px = Math.cos(a) * r;
+    const py = Math.sin(a) * r;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
   ctx.closePath();
 
   const grad = ctx.createLinearGradient(-r, -r, r, r);
@@ -155,16 +231,16 @@ function drawCrystalFacet(
   ctx.fillStyle = grad;
   ctx.fill();
   ctx.strokeStyle = edgeColor;
-  ctx.lineWidth = 1.4;
+  ctx.lineWidth = 1.5;
   ctx.stroke();
 
-  // Inner crystal facet highlights
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
+  // Inner top facet bevel
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.24)';
   ctx.beginPath();
   ctx.moveTo(0, -r);
-  ctx.lineTo(r * 0.78, -r * 0.2);
+  ctx.lineTo(r * 0.86, -r * 0.5);
   ctx.lineTo(0, 0);
-  ctx.lineTo(-r * 0.78, -r * 0.2);
+  ctx.lineTo(-r * 0.86, -r * 0.5);
   ctx.closePath();
   ctx.fill();
 }
@@ -679,74 +755,118 @@ export function AsrcSurferGame() {
           ctx.restore();
         }
 
-        // Draw Faceted 3D Crystal Stream Items
+        // Draw Faceted 3D Hexagonal Data Crystals & Upgraded Power-Up Icons
         for (const item of s.items) {
           const ix = fifoToCanvasX(item.fifoX);
           ctx.save();
           if (item.kind === 'sync') {
-            drawStarPath(ctx, ix, item.y, 10, 4.6, item.phase);
-            const starGrad = ctx.createRadialGradient(ix - 2, item.y - 2, 1, ix, item.y, 11);
-            starGrad.addColorStop(0, '#FFFFFF');
-            starGrad.addColorStop(0.45, isTurbo ? '#F6E29C' : '#00E6FF');
-            starGrad.addColorStop(1, isTurbo ? '#D4AF37' : '#0891B2');
-            ctx.fillStyle = starGrad;
-            ctx.shadowColor = isTurbo ? '#D4AF37' : '#00E6FF';
-            ctx.shadowBlur = 12;
-            ctx.fill();
+            drawHexDataCrystal(ctx, ix, item.y, 10.5, isTurbo, item.phase);
           } else if (item.kind === 'turbo') {
             ctx.translate(ix, item.y);
             ctx.shadowColor = '#D4AF37';
-            ctx.shadowBlur = 12;
-            drawCrystalFacet(ctx, 12, '#FFF2B8', '#D4AF37', '#F6E29C');
+            ctx.shadowBlur = 13;
+            drawCrystalFacet(ctx, 13, '#FFF2B8', '#D4AF37', '#F6E29C');
             ctx.shadowBlur = 0;
+            // Crisp lightning bolt vector icon
             ctx.fillStyle = '#0B1220';
-            ctx.font = '800 8px JetBrains Mono, monospace';
-            ctx.textAlign = 'center';
-            ctx.fillText('2X', 0, 3);
+            ctx.beginPath();
+            ctx.moveTo(1.5, -7.5);
+            ctx.lineTo(-4.5, 0.5);
+            ctx.lineTo(-0.5, 0.5);
+            ctx.lineTo(-2.5, 7.5);
+            ctx.lineTo(4.5, -1);
+            ctx.lineTo(0.5, -1);
+            ctx.closePath();
+            ctx.fill();
+            ctx.strokeStyle = '#FFF2B8';
+            ctx.lineWidth = 0.7;
+            ctx.stroke();
           } else if (item.kind === 'magnet') {
             ctx.translate(ix, item.y);
             ctx.shadowColor = '#00E6FF';
-            ctx.shadowBlur = 12;
-            drawCrystalFacet(ctx, 12, '#E0F2FE', '#00E6FF', '#A5F3FC');
+            ctx.shadowBlur = 13;
+            drawCrystalFacet(ctx, 13, '#E0F2FE', '#00E6FF', '#A5F3FC');
             ctx.shadowBlur = 0;
-            ctx.fillStyle = '#0B1220';
-            ctx.font = '800 7.5px JetBrains Mono, monospace';
-            ctx.textAlign = 'center';
-            ctx.fillText('MAG', 0, 3);
+            // U-shaped phase magnet icon
+            ctx.strokeStyle = '#0B1220';
+            ctx.lineWidth = 2.8;
+            ctx.lineCap = 'butt';
+            ctx.beginPath();
+            ctx.arc(0, 1.5, 4.6, 0, Math.PI, false);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(-4.6, 1.5);
+            ctx.lineTo(-4.6, -4.5);
+            ctx.moveTo(4.6, 1.5);
+            ctx.lineTo(4.6, -4.5);
+            ctx.stroke();
+            // Gold magnetic tips
+            ctx.fillStyle = '#D4AF37';
+            ctx.fillRect(-6, -5.5, 2.8, 2.5);
+            ctx.fillRect(3.2, -5.5, 2.8, 2.5);
           } else if (item.kind === 'shield') {
             ctx.translate(ix, item.y);
             ctx.shadowColor = '#10B981';
-            ctx.shadowBlur = 12;
-            drawCrystalFacet(ctx, 12, '#A7F3D0', '#10B981', '#34D399');
+            ctx.shadowBlur = 13;
+            drawCrystalFacet(ctx, 13, '#A7F3D0', '#10B981', '#34D399');
             ctx.shadowBlur = 0;
+            // Inner shield emblem
             ctx.fillStyle = '#0B1220';
-            ctx.font = '800 7.5px JetBrains Mono, monospace';
-            ctx.textAlign = 'center';
-            ctx.fillText('SHD', 0, 3);
+            ctx.beginPath();
+            ctx.moveTo(0, -6.5);
+            ctx.lineTo(5.2, -4);
+            ctx.lineTo(4.4, 2.2);
+            ctx.lineTo(0, 6.8);
+            ctx.lineTo(-4.4, 2.2);
+            ctx.lineTo(-5.2, -4);
+            ctx.closePath();
+            ctx.fill();
+            ctx.strokeStyle = '#A7F3D0';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+            ctx.fillStyle = '#10B981';
+            ctx.beginPath();
+            ctx.arc(0, -0.5, 1.8, 0, Math.PI * 2);
+            ctx.fill();
           } else if (item.kind === 'spike') {
             ctx.translate(ix, item.y);
-            ctx.rotate(item.phase * 0.6);
+            ctx.rotate(item.phase * 0.65);
+            // Red-amber danger aura
+            const dangerAura = ctx.createRadialGradient(0, 0, 2, 0, 0, 16);
+            dangerAura.addColorStop(0, 'rgba(239, 68, 68, 0.45)');
+            dangerAura.addColorStop(1, 'rgba(239, 68, 68, 0)');
+            ctx.fillStyle = dangerAura;
             ctx.beginPath();
-            for (let k = 0; k < 8; k += 1) {
-              const r = k % 2 === 0 ? 12 : 6;
-              const a = (k / 8) * Math.PI * 2;
+            ctx.arc(0, 0, 16, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.beginPath();
+            for (let k = 0; k < 10; k += 1) {
+              const r = k % 2 === 0 ? 12.5 : 5.8;
+              const a = (k / 10) * Math.PI * 2;
               const px = Math.cos(a) * r;
               const py = Math.sin(a) * r;
               if (k === 0) ctx.moveTo(px, py);
               else ctx.lineTo(px, py);
             }
             ctx.closePath();
-            const spikeGrad = ctx.createRadialGradient(-2, -2, 1, 0, 0, 12);
-            spikeGrad.addColorStop(0, '#FDA4AF');
-            spikeGrad.addColorStop(0.55, '#E11D48');
+            const spikeGrad = ctx.createRadialGradient(-2, -2, 1, 0, 0, 12.5);
+            spikeGrad.addColorStop(0, '#FDE68A');
+            spikeGrad.addColorStop(0.42, '#EF4444');
             spikeGrad.addColorStop(1, '#4C0519');
             ctx.fillStyle = spikeGrad;
             ctx.strokeStyle = '#FECDD3';
-            ctx.lineWidth = 1.5;
+            ctx.lineWidth = 1.3;
             ctx.shadowColor = '#EF4444';
             ctx.shadowBlur = 12;
             ctx.fill();
             ctx.stroke();
+            ctx.shadowBlur = 0;
+            // Dark core dot
+            ctx.fillStyle = '#0B1220';
+            ctx.beginPath();
+            ctx.arc(0, 0, 2.8, 0, Math.PI * 2);
+            ctx.fill();
           }
           ctx.restore();
         }
@@ -765,63 +885,166 @@ export function AsrcSurferGame() {
           ctx.restore();
         }
 
-        // 3D Champagne Gold #D4AF37 Hydrofoil Shuttle
+        // 3D Titanium/White & Champagne Gold #D4AF37 Hydrofoil Craft
         ctx.save();
         ctx.translate(boatX, BOAT_Y);
+
+        // Wave surface specular reflections under the hydrofoil
+        const rippleW = 20 + Math.sin(s.totalTime * 11) * 3;
+        const surfReflect = ctx.createRadialGradient(0, 13, 2, 0, 13, rippleW);
+        surfReflect.addColorStop(0, isTurbo ? 'rgba(212, 175, 55, 0.52)' : 'rgba(0, 230, 255, 0.45)');
+        surfReflect.addColorStop(0.55, 'rgba(0, 230, 255, 0.14)');
+        surfReflect.addColorStop(1, 'rgba(11, 18, 32, 0)');
+        ctx.fillStyle = surfReflect;
+        ctx.beginPath();
+        ctx.ellipse(0, 13, rippleW, 7.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = isTurbo ? 'rgba(246, 226, 156, 0.55)' : 'rgba(0, 230, 255, 0.48)';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.arc(0, 10, 15 + Math.sin(s.totalTime * 9) * 1.5, 0.15 * Math.PI, 0.85 * Math.PI);
+        ctx.stroke();
+
         ctx.rotate(clamp(joy.x * 0.25, -0.28, 0.28));
 
         if (s.shields > 0) {
           ctx.beginPath();
-          ctx.arc(0, 0, 23, 0, Math.PI * 2);
-          ctx.fillStyle = 'rgba(16, 185, 129, 0.16)';
+          ctx.arc(0, 0, 25, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(16, 185, 129, 0.15)';
           ctx.strokeStyle = '#10B981';
           ctx.lineWidth = 1.8;
           ctx.fill();
           ctx.stroke();
         }
 
-        // Hydrofoil cyan under-glow
-        ctx.fillStyle = 'rgba(0, 230, 255, 0.45)';
-        ctx.beginPath();
-        ctx.ellipse(0, 9, 13, 4, 0, 0, Math.PI * 2);
-        ctx.fill();
+        // Volumetric Twin Rear Thruster Plumes
+        const thrustLen = (isTurbo ? 16 : 10.5) + Math.sin(s.totalTime * 34) * 2.5;
+        for (const tx of [-5.5, 5.5]) {
+          const plumeGrad = ctx.createLinearGradient(tx, 10, tx, 10 + thrustLen);
+          plumeGrad.addColorStop(0, '#FFFFFF');
+          plumeGrad.addColorStop(0.32, isTurbo ? '#F6E29C' : '#00E6FF');
+          plumeGrad.addColorStop(1, 'rgba(0, 230, 255, 0)');
+          ctx.fillStyle = plumeGrad;
+          ctx.beginPath();
+          ctx.moveTo(tx - 2.6, 10);
+          ctx.lineTo(tx + 2.6, 10);
+          ctx.lineTo(tx, 10 + thrustLen);
+          ctx.closePath();
+          ctx.fill();
+        }
 
-        // Outer beveled champagne gold wings
-        const hullGrad = ctx.createLinearGradient(-15, -16, 15, 14);
-        hullGrad.addColorStop(0, '#FFF2B8');
-        hullGrad.addColorStop(0.42, '#D4AF37');
-        hullGrad.addColorStop(1, '#7C5E12');
+        // Champagne Gold #D4AF37 Lateral Hydrofoil Wings & Wingtip Skids
+        const wingGrad = ctx.createLinearGradient(-19, -4, 19, 13);
+        wingGrad.addColorStop(0, '#FFF2B8');
+        wingGrad.addColorStop(0.45, '#D4AF37');
+        wingGrad.addColorStop(1, '#7C5E12');
 
-        ctx.beginPath();
-        ctx.moveTo(0, -18);
-        ctx.lineTo(15, 12);
-        ctx.lineTo(5, 7);
-        ctx.lineTo(0, 10);
-        ctx.lineTo(-5, 7);
-        ctx.lineTo(-15, 12);
-        ctx.closePath();
-        ctx.fillStyle = hullGrad;
         ctx.shadowColor = isTurbo ? '#D4AF37' : '#00E6FF';
-        ctx.shadowBlur = isTurbo ? 18 : 12;
-        ctx.fill();
+        ctx.shadowBlur = isTurbo ? 16 : 10;
+        ctx.fillStyle = wingGrad;
         ctx.strokeStyle = '#F6E29C';
-        ctx.lineWidth = 1.1;
+        ctx.lineWidth = 1;
+
+        // Left & right swept hydrofoil wings
+        ctx.beginPath();
+        ctx.moveTo(-4, -5);
+        ctx.lineTo(-19, 6);
+        ctx.lineTo(-17, 11);
+        ctx.lineTo(-5, 8);
+        ctx.closePath();
+        ctx.fill();
         ctx.stroke();
 
-        // Dark titanium spine & cyan optical cockpit
-        ctx.shadowBlur = 0;
-        ctx.fillStyle = '#172434';
         ctx.beginPath();
-        ctx.moveTo(0, -14);
-        ctx.lineTo(4.5, 6);
-        ctx.lineTo(-4.5, 6);
+        ctx.moveTo(4, -5);
+        ctx.lineTo(19, 6);
+        ctx.lineTo(17, 11);
+        ctx.lineTo(5, 8);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Gold wingtip hydrofoil pods
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = '#D4AF37';
+        ctx.fillRect(-19.5, 4, 2.6, 8);
+        ctx.fillRect(16.9, 4, 2.6, 8);
+
+        // Twin Titanium Thruster Nozzles
+        ctx.fillStyle = '#172434';
+        ctx.strokeStyle = '#94A3B8';
+        ctx.lineWidth = 0.9;
+        ctx.fillRect(-7.8, 7.5, 4.6, 3.8);
+        ctx.strokeRect(-7.8, 7.5, 4.6, 3.8);
+        ctx.fillRect(3.2, 7.5, 4.6, 3.8);
+        ctx.strokeRect(3.2, 7.5, 4.6, 3.8);
+
+        // Tapered 3D Titanium/White Fuselage (left sunlit half + right shaded half)
+        const fuseLeftGrad = ctx.createLinearGradient(-7, -20, 0, 10);
+        fuseLeftGrad.addColorStop(0, '#FFFFFF');
+        fuseLeftGrad.addColorStop(0.5, '#E2E8F0');
+        fuseLeftGrad.addColorStop(1, '#64748B');
+        ctx.fillStyle = fuseLeftGrad;
+        ctx.beginPath();
+        ctx.moveTo(0, -21);
+        ctx.lineTo(-5.8, -6);
+        ctx.lineTo(-7.2, 9);
+        ctx.lineTo(0, 11);
         ctx.closePath();
         ctx.fill();
 
-        ctx.fillStyle = s.lockTimer > 0 ? '#10B981' : inGreenZone ? '#00E6FF' : '#F6E29C';
+        const fuseRightGrad = ctx.createLinearGradient(0, -20, 7, 10);
+        fuseRightGrad.addColorStop(0, '#E2E8F0');
+        fuseRightGrad.addColorStop(0.55, '#475569');
+        fuseRightGrad.addColorStop(1, '#172434');
+        ctx.fillStyle = fuseRightGrad;
         ctx.beginPath();
-        ctx.ellipse(0, -3, 2.2, 4.8, 0, 0, Math.PI * 2);
+        ctx.moveTo(0, -21);
+        ctx.lineTo(5.8, -6);
+        ctx.lineTo(7.2, 9);
+        ctx.lineTo(0, 11);
+        ctx.closePath();
         ctx.fill();
+
+        // Fuselage outer chamfer stroke
+        ctx.strokeStyle = '#E2E8F0';
+        ctx.lineWidth = 0.9;
+        ctx.beginPath();
+        ctx.moveTo(0, -21);
+        ctx.lineTo(5.8, -6);
+        ctx.lineTo(7.2, 9);
+        ctx.lineTo(0, 11);
+        ctx.lineTo(-7.2, 9);
+        ctx.lineTo(-5.8, -6);
+        ctx.closePath();
+        ctx.stroke();
+
+        // Dark Cyan Glass Cockpit Canopy with Specular Reflection
+        const canopyGrad = ctx.createLinearGradient(-3, -10, 3, 4);
+        canopyGrad.addColorStop(0, '#0E7490');
+        canopyGrad.addColorStop(0.55, '#083344');
+        canopyGrad.addColorStop(1, '#0B1220');
+        ctx.fillStyle = canopyGrad;
+        ctx.strokeStyle = s.lockTimer > 0 ? '#10B981' : '#00E6FF';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.moveTo(0, -11.5);
+        ctx.lineTo(3.4, -3);
+        ctx.lineTo(2.6, 4.2);
+        ctx.lineTo(0, 5.5);
+        ctx.lineTo(-2.6, 4.2);
+        ctx.lineTo(-3.4, -3);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Specular glass highlight streak on canopy
+        ctx.fillStyle = 'rgba(226, 232, 240, 0.72)';
+        ctx.beginPath();
+        ctx.ellipse(-1.1, -5.2, 0.9, 2.7, -0.18, 0, Math.PI * 2);
+        ctx.fill();
+
         ctx.restore();
 
         // Ultra-Readable Bottom FIFO Buffer Bar (0%..100%)

@@ -14,6 +14,19 @@ import { ChiptuneSynth } from '../../utils/chiptune';
 import { isGlobalAudioMuted, subscribeGlobalAudioMuted } from '../../utils/audioSettings';
 
 type WaveSourceKind = 'voice' | 'noise' | 'engine' | 'boss';
+type EverydayNoiseKind = 'traffic' | 'keyboard' | 'paper' | 'coffee' | 'siren';
+
+const NOISE_KINDS: readonly EverydayNoiseKind[] = [
+  'traffic',
+  'keyboard',
+  'paper',
+  'coffee',
+  'siren',
+];
+
+function randomNoiseKind(): EverydayNoiseKind {
+  return NOISE_KINDS[Math.floor(Math.random() * NOISE_KINDS.length)];
+}
 
 interface LevelDef {
   level: number;
@@ -31,6 +44,7 @@ interface LevelDef {
 interface IncomingWave {
   id: number;
   kind: WaveSourceKind;
+  noiseKind?: EverydayNoiseKind;
   angle: number;
   angVel: number;
   dist: number;
@@ -147,6 +161,299 @@ function normalizeAngleDiff(a: number, b: number): number {
   while (d > Math.PI) d -= Math.PI * 2;
   while (d < -Math.PI) d += Math.PI * 2;
   return d;
+}
+
+/** Expressive speaking profile face in cyan/silver with animated mouth & 3 sound arcs. */
+function drawVoiceProfileIcon(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  time: number,
+  seed: number,
+): void {
+  ctx.save();
+  ctx.translate(x, y);
+
+  // Luminous cyan medallion backdrop
+  const medGrad = ctx.createRadialGradient(-2, -3, 1.5, 0, 0, 12);
+  medGrad.addColorStop(0, '#172434');
+  medGrad.addColorStop(0.7, '#0B1220');
+  medGrad.addColorStop(1, '#083344');
+  ctx.beginPath();
+  ctx.arc(0, 0, 11.5, 0, Math.PI * 2);
+  ctx.fillStyle = medGrad;
+  ctx.shadowColor = '#00E6FF';
+  ctx.shadowBlur = 11;
+  ctx.fill();
+  ctx.strokeStyle = '#00E6FF';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+
+  // Stylized head/neck profile facing right
+  const talkPhase = 0.5 + 0.5 * Math.sin(time * 12 + seed * 1.7);
+  const mouthOpen = 0.8 + talkPhase * 2.1;
+
+  const skinGrad = ctx.createLinearGradient(-7, -7, 3, 7);
+  skinGrad.addColorStop(0, '#E2E8F0');
+  skinGrad.addColorStop(0.6, '#7DD3FC');
+  skinGrad.addColorStop(1, '#0891B2');
+  ctx.fillStyle = skinGrad;
+  ctx.strokeStyle = '#E2E8F0';
+  ctx.lineWidth = 0.8;
+
+  ctx.beginPath();
+  ctx.moveTo(-6.2, 7.2); // back neck
+  ctx.lineTo(-6.8, 1.5); // nape
+  ctx.quadraticCurveTo(-7.6, -5.5, -2.5, -7.2); // crown
+  ctx.quadraticCurveTo(1.8, -7.6, 2.6, -3.6); // forehead
+  ctx.lineTo(4.4, -0.8); // nose bridge/tip
+  ctx.lineTo(2.5, -0.2); // under nose
+  ctx.lineTo(2.7, 1.2 - mouthOpen * 0.45); // upper lip
+  ctx.lineTo(0.8, 1.4); // mouth recess
+  ctx.lineTo(2.6, 1.8 + mouthOpen * 0.55); // lower lip
+  ctx.lineTo(2.2, 4.1); // chin
+  ctx.lineTo(0.2, 4.8); // jawline
+  ctx.lineTo(-0.4, 7.2); // front neck
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Subtle eye glint
+  ctx.fillStyle = '#0B1220';
+  ctx.beginPath();
+  ctx.arc(0.4, -3.2, 0.85, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 3 outgoing cyan sound wave arcs
+  for (let i = 0; i < 3; i += 1) {
+    const r = 3.2 + i * 2.3;
+    const pulse = 0.45 + 0.55 * Math.sin(time * 10 - i * 0.9 + seed);
+    ctx.strokeStyle = `rgba(0, 230, 255, ${0.45 + pulse * 0.55})`;
+    ctx.lineWidth = 1.15;
+    ctx.beginPath();
+    ctx.arc(2.5, 1.4, r, -0.52, 0.52);
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+/** Realistic everyday noise source icon inside a luminous red/amber medallion. */
+function drawNoiseMedallionIcon(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  noiseKind: EverydayNoiseKind,
+  isEngine: boolean,
+  time: number,
+  seed: number,
+): void {
+  ctx.save();
+  ctx.translate(x, y);
+
+  const medGrad = ctx.createRadialGradient(-2, -3, 1.5, 0, 0, 12);
+  medGrad.addColorStop(0, isEngine ? '#431407' : '#3B0A14');
+  medGrad.addColorStop(0.65, '#172434');
+  medGrad.addColorStop(1, '#0B1220');
+  ctx.beginPath();
+  ctx.arc(0, 0, 11.5, 0, Math.PI * 2);
+  ctx.fillStyle = medGrad;
+  ctx.shadowColor = isEngine ? '#F59E0B' : '#EF4444';
+  ctx.shadowBlur = 11;
+  ctx.fill();
+  ctx.strokeStyle = isEngine ? '#F59E0B' : '#F43F5E';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+
+  if (noiseKind === 'traffic') {
+    // Car silhouette + glowing headlights + horn waves
+    const vib = Math.sin(time * 24 + seed) * 0.4;
+    ctx.translate(0, vib);
+    ctx.fillStyle = '#E2E8F0';
+    ctx.beginPath();
+    ctx.roundRect(-6.5, -1.5, 13, 5.2, 1.6);
+    ctx.fill();
+    ctx.fillStyle = '#94A3B8';
+    ctx.beginPath();
+    ctx.moveTo(-4.4, -1.5);
+    ctx.lineTo(-2.8, -5.0);
+    ctx.lineTo(2.8, -5.0);
+    ctx.lineTo(4.4, -1.5);
+    ctx.closePath();
+    ctx.fill();
+    // Windshield
+    ctx.fillStyle = '#0B1220';
+    ctx.fillRect(-2.4, -4.1, 4.8, 2.1);
+    // Wheels
+    ctx.fillStyle = '#0B1220';
+    ctx.fillRect(-5.4, 3.3, 2.6, 2.2);
+    ctx.fillRect(2.8, 3.3, 2.6, 2.2);
+    // Glowing amber/white headlights
+    ctx.fillStyle = '#FDE047';
+    ctx.beginPath();
+    ctx.arc(-4.6, 1.1, 1.25, 0, Math.PI * 2);
+    ctx.arc(4.6, 1.1, 1.25, 0, Math.PI * 2);
+    ctx.fill();
+    // Horn waves above roof
+    ctx.strokeStyle = '#FB7185';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(0, -5.2, 2.6, Math.PI * 1.15, Math.PI * 1.85);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, -5.2, 4.5, Math.PI * 1.18, Math.PI * 1.82);
+    ctx.stroke();
+  } else if (noiseKind === 'keyboard') {
+    // Mechanical keyboard rectangle with bouncing keys
+    ctx.fillStyle = '#334155';
+    ctx.strokeStyle = '#E2E8F0';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(-7.5, -4.5, 15, 9, 1.6);
+    ctx.fill();
+    ctx.stroke();
+
+    for (let row = 0; row < 2; row += 1) {
+      for (let col = 0; col < 4; col += 1) {
+        const bounce =
+          Math.max(0, Math.sin(time * 16 + col * 1.9 + row * 2.4 + seed)) * 1.4;
+        ctx.fillStyle = (row + col) % 2 === 0 ? '#E2E8F0' : '#FDE68A';
+        ctx.fillRect(-5.8 + col * 3.1, -2.8 + row * 3.1 - bounce, 2.3, 2.1);
+      }
+    }
+    // Spacebar
+    ctx.fillStyle = '#F59E0B';
+    ctx.fillRect(-4.2, 2.7, 8.4, 1.2);
+  } else if (noiseKind === 'paper') {
+    // Crumpled polygonal paper sheet with shaded folds
+    ctx.fillStyle = '#E2E8F0';
+    ctx.strokeStyle = '#94A3B8';
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.moveTo(-5.5, -5.8);
+    ctx.lineTo(0.8, -6.8);
+    ctx.lineTo(6.4, -3.4);
+    ctx.lineTo(4.6, 1.5);
+    ctx.lineTo(6.0, 5.4);
+    ctx.lineTo(-0.5, 6.6);
+    ctx.lineTo(-6.2, 4.2);
+    ctx.lineTo(-4.4, -0.8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Shaded fold facets
+    ctx.fillStyle = 'rgba(100, 116, 139, 0.45)';
+    ctx.beginPath();
+    ctx.moveTo(-5.5, -5.8);
+    ctx.lineTo(0.2, -0.5);
+    ctx.lineTo(-4.4, -0.8);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = 'rgba(51, 65, 85, 0.38)';
+    ctx.beginPath();
+    ctx.moveTo(0.2, -0.5);
+    ctx.lineTo(6.4, -3.4);
+    ctx.lineTo(4.6, 1.5);
+    ctx.lineTo(-0.5, 6.6);
+    ctx.closePath();
+    ctx.fill();
+
+    // Crisp crease lines
+    ctx.strokeStyle = '#64748B';
+    ctx.lineWidth = 0.85;
+    ctx.beginPath();
+    ctx.moveTo(-5.5, -5.8);
+    ctx.lineTo(0.2, -0.5);
+    ctx.lineTo(6.0, 5.4);
+    ctx.moveTo(0.8, -6.8);
+    ctx.lineTo(0.2, -0.5);
+    ctx.lineTo(-6.2, 4.2);
+    ctx.stroke();
+  } else if (noiseKind === 'coffee') {
+    // Espresso cup/machine silhouette with wavy steam and subtle vibration
+    const vibX = Math.sin(time * 32 + seed) * 0.6;
+    ctx.translate(vibX, 0);
+    // Saucer / base
+    ctx.fillStyle = '#94A3B8';
+    ctx.fillRect(-6.2, 5.2, 12.4, 1.6);
+    // Cup body
+    ctx.fillStyle = '#E2E8F0';
+    ctx.beginPath();
+    ctx.moveTo(-5, -0.8);
+    ctx.lineTo(3.8, -0.8);
+    ctx.lineTo(2.8, 5.0);
+    ctx.lineTo(-4.0, 5.0);
+    ctx.closePath();
+    ctx.fill();
+    // Dark coffee crema strip
+    ctx.fillStyle = '#92400E';
+    ctx.fillRect(-4.6, -0.8, 8, 1.5);
+    // Handle
+    ctx.strokeStyle = '#E2E8F0';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.arc(4.0, 1.8, 2.2, -Math.PI / 2, Math.PI / 2);
+    ctx.stroke();
+    // Wavy steam wisps
+    ctx.strokeStyle = '#FDE68A';
+    ctx.lineWidth = 1.05;
+    for (const sx of [-2.4, 0.8]) {
+      const sway = Math.sin(time * 7 + sx + seed) * 1.1;
+      ctx.beginPath();
+      ctx.moveTo(sx, -2.2);
+      ctx.quadraticCurveTo(sx + sway, -4.3, sx - sway * 0.7, -6.8);
+      ctx.stroke();
+    }
+  } else {
+    // 'siren': vibrating notification bell / siren with lateral sound waves
+    const swing = Math.sin(time * 22 + seed) * 0.22;
+    ctx.save();
+    ctx.rotate(swing);
+    // Bell crown
+    ctx.fillStyle = '#FDE047';
+    ctx.beginPath();
+    ctx.arc(0, -5.6, 1.2, 0, Math.PI * 2);
+    ctx.fill();
+    // Bell dome & flare
+    const bellGrad = ctx.createLinearGradient(-5, -5, 5, 4);
+    bellGrad.addColorStop(0, '#FEF08A');
+    bellGrad.addColorStop(0.55, '#F59E0B');
+    bellGrad.addColorStop(1, '#B45309');
+    ctx.fillStyle = bellGrad;
+    ctx.beginPath();
+    ctx.moveTo(0, -5.2);
+    ctx.quadraticCurveTo(4.2, -4.6, 4.5, 1.2);
+    ctx.lineTo(6.0, 3.6);
+    ctx.lineTo(-6.0, 3.6);
+    ctx.lineTo(-4.5, 1.2);
+    ctx.quadraticCurveTo(-4.2, -4.6, 0, -5.2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#FEF9C3';
+    ctx.lineWidth = 0.75;
+    ctx.stroke();
+    // Clapper
+    ctx.fillStyle = '#EF4444';
+    ctx.beginPath();
+    ctx.arc(0, 4.8, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Lateral sound waves
+    ctx.strokeStyle = '#FCA5A5';
+    ctx.lineWidth = 1.1;
+    for (const dir of [-1, 1]) {
+      ctx.beginPath();
+      ctx.arc(dir * 4.8, -0.5, 3.4, dir > 0 ? -0.65 : Math.PI - 0.65, dir > 0 ? 0.65 : Math.PI + 0.65);
+      ctx.stroke();
+    }
+  }
+
+  ctx.restore();
 }
 
 export function BeamformerDefenderGame() {
@@ -442,6 +749,7 @@ export function BeamformerDefenderGame() {
               {
                 id: s.nextId,
                 kind: 'noise',
+                noiseKind: randomNoiseKind(),
                 angle: ang,
                 angVel: 0,
                 dist: MAX_DIST,
@@ -453,6 +761,7 @@ export function BeamformerDefenderGame() {
               {
                 id: s.nextId + 1,
                 kind: 'noise',
+                noiseKind: randomNoiseKind(),
                 angle: ang + Math.PI,
                 angVel: 0,
                 dist: MAX_DIST,
@@ -478,6 +787,7 @@ export function BeamformerDefenderGame() {
             s.waves.push({
               id: s.nextId,
               kind,
+              noiseKind: kind === 'noise' ? randomNoiseKind() : undefined,
               angle: Math.random() * Math.PI * 2,
               angVel,
               dist: MAX_DIST,
@@ -785,29 +1095,27 @@ export function BeamformerDefenderGame() {
           ctx.beginPath();
           ctx.arc(CX, CY, w.dist, w.angle - 0.16, w.angle + 0.16);
           ctx.strokeStyle = isVoice
-            ? 'rgba(34, 211, 238, 0.8)'
+            ? 'rgba(0, 230, 255, 0.85)'
             : isEngine
-              ? 'rgba(251, 146, 60, 0.9)'
+              ? 'rgba(245, 158, 11, 0.92)'
               : 'rgba(239, 68, 68, 0.88)';
           ctx.lineWidth = 3;
           ctx.stroke();
-
-          ctx.beginPath();
-          ctx.arc(wx, wy, 9, 0, Math.PI * 2);
-          ctx.fillStyle = isVoice ? '#0891b2' : isEngine ? '#ea580c' : '#dc2626';
-          ctx.shadowColor = ctx.fillStyle;
-          ctx.shadowBlur = 10;
-          ctx.fill();
-          ctx.strokeStyle = isVoice ? '#a5f3fc' : isEngine ? '#fed7aa' : '#fca5a5';
-          ctx.lineWidth = 1.5;
-          ctx.stroke();
-
-          ctx.shadowBlur = 0;
-          ctx.font = '700 7.5px JetBrains Mono, monospace';
-          ctx.fillStyle = '#ffffff';
-          ctx.textAlign = 'center';
-          ctx.fillText(isVoice ? 'VOX' : isEngine ? 'ENG' : 'EMI', wx, wy + 2.5);
           ctx.restore();
+
+          if (isVoice) {
+            drawVoiceProfileIcon(ctx, wx, wy, s.totalTime, w.id);
+          } else {
+            drawNoiseMedallionIcon(
+              ctx,
+              wx,
+              wy,
+              isEngine ? 'traffic' : w.noiseKind ?? 'siren',
+              isEngine,
+              s.totalTime,
+              w.id,
+            );
+          }
         }
 
         // Phase cancellation explosion particles
@@ -824,17 +1132,26 @@ export function BeamformerDefenderGame() {
           ctx.restore();
         }
 
-        // Central Brushed Titanium Hardware Module + 4 Champagne Gold #D4AF37 Mic Capsules + Acoustic Dome
+        // Central Brushed Titanium Hardware Module + 4 Refined Champagne Gold #D4AF37 Mic Capsules + Acoustic Dome
         ctx.save();
-        // Translucent cyan acoustic dome halo
-        const domeGrad = ctx.createRadialGradient(CX - 5, CY - 5, 4, CX, CY, ARRAY_RADIUS + 8);
-        domeGrad.addColorStop(0, 'rgba(0, 230, 255, 0.28)');
-        domeGrad.addColorStop(0.7, 'rgba(0, 230, 255, 0.1)');
+        // Multi-layer translucent cyan acoustic dome halo
+        const domeGrad = ctx.createRadialGradient(CX - 5, CY - 5, 4, CX, CY, ARRAY_RADIUS + 11);
+        domeGrad.addColorStop(0, 'rgba(0, 230, 255, 0.34)');
+        domeGrad.addColorStop(0.55, 'rgba(0, 230, 255, 0.14)');
         domeGrad.addColorStop(1, 'rgba(0, 230, 255, 0)');
         ctx.fillStyle = domeGrad;
         ctx.beginPath();
-        ctx.arc(CX, CY, ARRAY_RADIUS + 8, 0, Math.PI * 2);
+        ctx.arc(CX, CY, ARRAY_RADIUS + 11, 0, Math.PI * 2);
         ctx.fill();
+
+        // Outer acoustic dome diffraction rim
+        ctx.beginPath();
+        ctx.arc(CX, CY, ARRAY_RADIUS + 5, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(0, 230, 255, 0.32)';
+        ctx.setLineDash([3, 3]);
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.setLineDash([]);
 
         // Brushed titanium circular chassis plate
         const plateGrad = ctx.createLinearGradient(
@@ -843,7 +1160,7 @@ export function BeamformerDefenderGame() {
           CX + ARRAY_RADIUS,
           CY + ARRAY_RADIUS,
         );
-        plateGrad.addColorStop(0, '#33465C');
+        plateGrad.addColorStop(0, '#3D526B');
         plateGrad.addColorStop(0.45, '#172434');
         plateGrad.addColorStop(1, '#0B1220');
         ctx.beginPath();
@@ -852,43 +1169,86 @@ export function BeamformerDefenderGame() {
         ctx.fill();
         ctx.strokeStyle = '#00E6FF';
         ctx.shadowColor = '#00E6FF';
-        ctx.shadowBlur = 10;
-        ctx.lineWidth = 1.8;
+        ctx.shadowBlur = 12;
+        ctx.lineWidth = 1.9;
         ctx.stroke();
 
-        // Inner gold trim ring
+        // Inner gold bezel ring & radial acoustic traces
         ctx.shadowBlur = 0;
         ctx.beginPath();
         ctx.arc(CX, CY, ARRAY_RADIUS - 3, 0, Math.PI * 2);
-        ctx.strokeStyle = 'rgba(212, 175, 55, 0.62)';
-        ctx.lineWidth = 1;
+        ctx.strokeStyle = 'rgba(212, 175, 55, 0.72)';
+        ctx.lineWidth = 1.1;
         ctx.stroke();
 
-        // 4 Champagne Gold #D4AF37 Microphone Capsules
+        ctx.strokeStyle = 'rgba(212, 175, 55, 0.42)';
+        ctx.lineWidth = 1.2;
         for (let m = 0; m < 4; m += 1) {
           const ma = (m * Math.PI) / 2 + Math.PI / 4;
-          const mx = CX + Math.cos(ma) * 11.5;
-          const my = CY + Math.sin(ma) * 11.5;
+          ctx.beginPath();
+          ctx.moveTo(CX + Math.cos(ma) * 4, CY + Math.sin(ma) * 4);
+          ctx.lineTo(CX + Math.cos(ma) * 11.5, CY + Math.sin(ma) * 11.5);
+          ctx.stroke();
+        }
 
-          const micGrad = ctx.createRadialGradient(mx - 1.5, my - 1.5, 0.5, mx, my, 4.6);
+        // 4 Refined Champagne Gold #D4AF37 Microphone Capsules with acoustic mesh & specular highlight
+        for (let m = 0; m < 4; m += 1) {
+          const ma = (m * Math.PI) / 2 + Math.PI / 4;
+          const mx = CX + Math.cos(ma) * 12;
+          const my = CY + Math.sin(ma) * 12;
+
+          const micGrad = ctx.createRadialGradient(mx - 1.5, my - 1.5, 0.5, mx, my, 5.2);
           micGrad.addColorStop(0, '#FFF2B8');
           micGrad.addColorStop(0.55, '#D4AF37');
           micGrad.addColorStop(1, '#6D5210');
 
           ctx.beginPath();
-          ctx.arc(mx, my, 4.5, 0, Math.PI * 2);
+          ctx.arc(mx, my, 5.0, 0, Math.PI * 2);
           ctx.fillStyle = micGrad;
           ctx.fill();
-          ctx.strokeStyle = 'rgba(255, 242, 184, 0.7)';
-          ctx.lineWidth = 0.8;
+          ctx.strokeStyle = '#FFF2B8';
+          ctx.lineWidth = 0.85;
+          ctx.stroke();
+
+          // Dark acoustic mesh core inside each gold capsule
+          ctx.beginPath();
+          ctx.arc(mx, my, 2.7, 0, Math.PI * 2);
+          ctx.fillStyle = '#0B1220';
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(212, 175, 55, 0.65)';
+          ctx.lineWidth = 0.6;
+          ctx.beginPath();
+          ctx.moveTo(mx - 2.1, my);
+          ctx.lineTo(mx + 2.1, my);
+          ctx.moveTo(mx, my - 2.1);
+          ctx.lineTo(mx, my + 2.1);
           ctx.stroke();
         }
 
-        // Center optical cyan status LED
+        // Central optical dome glass sheen & cyan status hub
         ctx.beginPath();
-        ctx.arc(CX, CY, 2.4, 0, Math.PI * 2);
-        ctx.fillStyle = '#00E6FF';
+        ctx.arc(CX, CY, 5.2, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(0, 230, 255, 0.16)';
         ctx.fill();
+        ctx.strokeStyle = 'rgba(0, 230, 255, 0.65)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(CX, CY, 2.5, 0, Math.PI * 2);
+        ctx.fillStyle = '#00E6FF';
+        ctx.shadowColor = '#00E6FF';
+        ctx.shadowBlur = 8;
+        ctx.fill();
+        ctx.shadowBlur = 0;
+
+        // Curved glass dome specular reflection
+        ctx.strokeStyle = 'rgba(226, 232, 240, 0.35)';
+        ctx.lineWidth = 1.4;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(CX, CY, ARRAY_RADIUS - 5, -Math.PI * 0.82, -Math.PI * 0.38);
+        ctx.stroke();
         ctx.restore();
 
         // Floating tags

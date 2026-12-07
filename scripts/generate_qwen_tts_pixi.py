@@ -30,7 +30,7 @@ ZEN_JSON = REPO_ROOT / "src/data/zenSessions.json"
 MANIFEST_JSON = REPO_ROOT / "scripts/tts_pronunciation_manifest.json"
 AUDIO_ROOT = REPO_ROOT / "public/audio"
 
-VU_SEED = 424242
+VU_SEED = 303691894
 ZEN_SEED = 909101
 
 
@@ -181,8 +181,8 @@ def load_all_clips(only: str) -> list[ClipSpec]:
                     rel_m4a=rel,
                     seed=VU_SEED,
                     instruct=str(manifest[cid]["ttsInstruct"]),
-                    max_pause_ms=440,
-                    target_pause_ms=260,
+                    max_pause_ms=340,
+                    target_pause_ms=190,
                 )
             )
 
@@ -205,8 +205,8 @@ def load_all_clips(only: str) -> list[ClipSpec]:
                             rel_m4a=rel,
                             seed=ZEN_SEED,
                             instruct=str(manifest[cid]["ttsInstruct"]),
-                            max_pause_ms=520,
-                            target_pause_ms=320,
+                            max_pause_ms=400,
+                            target_pause_ms=230,
                         )
                     )
     return clips

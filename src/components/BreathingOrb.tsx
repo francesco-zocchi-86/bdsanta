@@ -7,7 +7,15 @@ export interface BreathingOrbProps {
   running: boolean;
   elapsedSec: number;
   onToggleRun: () => void;
+  theme?: string;
 }
+
+type OrbThemeId =
+  | 'morning-boot'
+  | 'pre-meeting-buffer'
+  | 'emergency-cooling'
+  | 'incremental-peace'
+  | 'smart-working-reset';
 
 type PhaseKey = 'inhale' | 'hold' | 'exhale' | 'rest';
 
@@ -25,24 +33,28 @@ type BreathState = {
   expansion: number;
 };
 
-type ParticleHue = 'cyan' | 'mint' | 'gold' | 'ice';
+type ParticleSlot = 0 | 1 | 2;
 
 type Particle = {
   angle: number;
   normDist: number;
+  ascX: number;
+  ascY: number;
+  ascSpeed: number;
   angularFactor: number;
   radialFactor: number;
   size: number;
   alpha: number;
   twinklePhase: number;
   twinkleSpeed: number;
-  hue: ParticleHue;
+  slot: ParticleSlot;
 };
 
 type RippleWave = {
   progress: number;
   speed: number;
   maxAlpha: number;
+  wide: boolean;
 };
 
 type PhaseWeights = {
@@ -54,6 +66,23 @@ type PhaseWeights = {
 };
 
 type Rgb = readonly [number, number, number];
+
+type ThemeSpec = {
+  id: OrbThemeId;
+  backdropA: Rgb;
+  backdropB: Rgb;
+  goldHairline: Rgb;
+  tip: Record<keyof PhaseWeights, Rgb>;
+  mid: Record<keyof PhaseWeights, Rgb>;
+  deep: Record<keyof PhaseWeights, Rgb>;
+  ripplePrimary: Rgb;
+  rippleSecondary: Rgb;
+  particleColors: readonly [Rgb, Rgb, Rgb];
+  buttonIdleBorder: string;
+  buttonIdleGlow: string;
+  buttonIdleLabel: string;
+  buttonPlayColor: string;
+};
 
 type SimState = {
   time: number;
@@ -68,34 +97,216 @@ type SimState = {
   ripples: RippleWave[];
 };
 
-const PARTICLE_COUNT = 36;
+const PARTICLE_COUNT = 38;
 const TICK_COUNT = 60;
-const OUTER_PETALS = 8;
-const INNER_PETALS = 8;
+const GOLD_RGB: Rgb = [212, 175, 55];
+const CHAMPAGNE_RGB: Rgb = [246, 226, 156];
 
-const COLOR_TIP: Record<keyof PhaseWeights, Rgb> = {
-  inhale: [194, 253, 246],
-  hold: [254, 240, 186],
-  exhale: [158, 246, 229],
-  rest: [148, 194, 222],
-  idle: [174, 246, 248],
+const THEME_SPECS: Record<OrbThemeId, ThemeSpec> = {
+  'morning-boot': {
+    id: 'morning-boot',
+    backdropA: [212, 175, 55],
+    backdropB: [0, 196, 232],
+    goldHairline: [212, 175, 55],
+    tip: {
+      inhale: [248, 236, 184],
+      hold: [255, 244, 200],
+      exhale: [182, 248, 255],
+      rest: [190, 184, 152],
+      idle: [246, 226, 156],
+    },
+    mid: {
+      inhale: [212, 175, 55],
+      hold: [245, 198, 72],
+      exhale: [0, 224, 250],
+      rest: [118, 138, 168],
+      idle: [204, 174, 88],
+    },
+    deep: {
+      inhale: [28, 108, 156],
+      hold: [148, 112, 34],
+      exhale: [18, 96, 146],
+      rest: [34, 58, 94],
+      idle: [24, 92, 144],
+    },
+    ripplePrimary: [246, 226, 156],
+    rippleSecondary: [0, 230, 255],
+    particleColors: [
+      [246, 226, 156],
+      [0, 230, 255],
+      [255, 246, 214],
+    ],
+    buttonIdleBorder: 'rgba(212, 175, 55, 0.58)',
+    buttonIdleGlow: 'rgba(212, 175, 55, 0.25)',
+    buttonIdleLabel: '#F6E29C',
+    buttonPlayColor: '#F6E29C',
+  },
+  'pre-meeting-buffer': {
+    id: 'pre-meeting-buffer',
+    backdropA: [0, 214, 245],
+    backdropB: [148, 163, 184],
+    goldHairline: [212, 175, 55],
+    tip: {
+      inhale: [218, 248, 255],
+      hold: [246, 226, 156],
+      exhale: [196, 232, 248],
+      rest: [158, 182, 206],
+      idle: [210, 244, 255],
+    },
+    mid: {
+      inhale: [0, 230, 255],
+      hold: [203, 213, 225],
+      exhale: [56, 189, 248],
+      rest: [100, 128, 162],
+      idle: [34, 211, 238],
+    },
+    deep: {
+      inhale: [24, 82, 156],
+      hold: [52, 86, 134],
+      exhale: [20, 68, 128],
+      rest: [30, 48, 82],
+      idle: [28, 76, 138],
+    },
+    ripplePrimary: [0, 230, 255],
+    rippleSecondary: [203, 213, 225],
+    particleColors: [
+      [0, 230, 255],
+      [203, 213, 225],
+      [212, 175, 55],
+    ],
+    buttonIdleBorder: 'rgba(0, 230, 255, 0.54)',
+    buttonIdleGlow: 'rgba(0, 230, 255, 0.24)',
+    buttonIdleLabel: '#BAE6FD',
+    buttonPlayColor: '#7DD3FC',
+  },
+  'emergency-cooling': {
+    id: 'emergency-cooling',
+    backdropA: [0, 230, 255],
+    backdropB: [20, 184, 166],
+    goldHairline: [212, 175, 55],
+    tip: {
+      inhale: [214, 254, 255],
+      hold: [244, 242, 198],
+      exhale: [165, 250, 242],
+      rest: [142, 204, 224],
+      idle: [194, 252, 252],
+    },
+    mid: {
+      inhale: [0, 230, 255],
+      hold: [45, 212, 191],
+      exhale: [24, 206, 206],
+      rest: [64, 146, 176],
+      idle: [14, 214, 224],
+    },
+    deep: {
+      inhale: [16, 98, 164],
+      hold: [14, 124, 132],
+      exhale: [12, 84, 134],
+      rest: [22, 56, 92],
+      idle: [16, 92, 146],
+    },
+    ripplePrimary: [0, 230, 255],
+    rippleSecondary: [94, 234, 212],
+    particleColors: [
+      [207, 250, 254],
+      [0, 230, 255],
+      [94, 234, 212],
+    ],
+    buttonIdleBorder: 'rgba(0, 230, 255, 0.58)',
+    buttonIdleGlow: 'rgba(20, 184, 166, 0.28)',
+    buttonIdleLabel: '#A5F3FC',
+    buttonPlayColor: '#67E8F9',
+  },
+  'incremental-peace': {
+    id: 'incremental-peace',
+    backdropA: [16, 185, 129],
+    backdropB: [212, 175, 55],
+    goldHairline: [212, 175, 55],
+    tip: {
+      inhale: [167, 243, 208],
+      hold: [246, 226, 156],
+      exhale: [110, 231, 183],
+      rest: [134, 192, 176],
+      idle: [152, 240, 202],
+    },
+    mid: {
+      inhale: [16, 185, 129],
+      hold: [52, 211, 153],
+      exhale: [14, 164, 118],
+      rest: [58, 128, 116],
+      idle: [16, 185, 129],
+    },
+    deep: {
+      inhale: [12, 92, 76],
+      hold: [78, 112, 46],
+      exhale: [10, 74, 68],
+      rest: [24, 56, 62],
+      idle: [14, 82, 72],
+    },
+    ripplePrimary: [16, 185, 129],
+    rippleSecondary: [246, 226, 156],
+    particleColors: [
+      [110, 231, 183],
+      [246, 226, 156],
+      [167, 243, 208],
+    ],
+    buttonIdleBorder: 'rgba(16, 185, 129, 0.56)',
+    buttonIdleGlow: 'rgba(16, 185, 129, 0.26)',
+    buttonIdleLabel: '#A7F3D0',
+    buttonPlayColor: '#6EE7B7',
+  },
+  'smart-working-reset': {
+    id: 'smart-working-reset',
+    backdropA: [167, 139, 250],
+    backdropB: [212, 175, 55],
+    goldHairline: [212, 175, 55],
+    tip: {
+      inhale: [221, 214, 254],
+      hold: [246, 226, 156],
+      exhale: [196, 181, 253],
+      rest: [148, 152, 206],
+      idle: [216, 204, 254],
+    },
+    mid: {
+      inhale: [167, 139, 250],
+      hold: [212, 175, 55],
+      exhale: [139, 112, 236],
+      rest: [88, 92, 156],
+      idle: [152, 128, 242],
+    },
+    deep: {
+      inhale: [38, 42, 108],
+      hold: [82, 58, 92],
+      exhale: [28, 34, 88],
+      rest: [22, 28, 64],
+      idle: [34, 38, 98],
+    },
+    ripplePrimary: [167, 139, 250],
+    rippleSecondary: [246, 226, 156],
+    particleColors: [
+      [221, 214, 254],
+      [246, 226, 156],
+      [167, 139, 250],
+    ],
+    buttonIdleBorder: 'rgba(167, 139, 250, 0.58)',
+    buttonIdleGlow: 'rgba(167, 139, 250, 0.26)',
+    buttonIdleLabel: '#DDD6FE',
+    buttonPlayColor: '#C4B5FD',
+  },
 };
 
-const COLOR_MID: Record<keyof PhaseWeights, Rgb> = {
-  inhale: [56, 217, 238],
-  hold: [94, 234, 212],
-  exhale: [28, 196, 180],
-  rest: [82, 138, 178],
-  idle: [48, 208, 214],
-};
-
-const COLOR_DEEP: Record<keyof PhaseWeights, Rgb> = {
-  inhale: [52, 118, 214],
-  hold: [24, 158, 168],
-  exhale: [18, 116, 154],
-  rest: [34, 64, 108],
-  idle: [44, 104, 176],
-};
+function resolveOrbTheme(theme?: string): OrbThemeId {
+  switch (theme) {
+    case 'morning-boot':
+    case 'pre-meeting-buffer':
+    case 'emergency-cooling':
+    case 'incremental-peace':
+    case 'smart-working-reset':
+      return theme;
+    default:
+      return 'incremental-peace';
+  }
+}
 
 function easeSinusoidal(p: number): number {
   const clamped = Math.max(0, Math.min(1, p));
@@ -113,6 +324,15 @@ function rgbaStr(rgb: Rgb, alpha: number): string {
   const b = Math.round(rgb[2]);
   const a = Math.max(0, Math.min(1, alpha));
   return `rgba(${r}, ${g}, ${b}, ${a.toFixed(3)})`;
+}
+
+function mixRgb(a: Rgb, b: Rgb, t: number): Rgb {
+  const k = Math.max(0, Math.min(1, t));
+  return [
+    a[0] + (b[0] - a[0]) * k,
+    a[1] + (b[1] - a[1]) * k,
+    a[2] + (b[2] - a[2]) * k,
+  ];
 }
 
 function blendRgb(table: Record<keyof PhaseWeights, Rgb>, w: PhaseWeights): Rgb {
@@ -198,7 +418,6 @@ function computeBreathState(pattern: BreathPattern, elapsedSec: number): BreathS
 
 function createInitialParticles(): Particle[] {
   const goldenAngle = 2.399963229728653;
-  const hues: readonly ParticleHue[] = ['cyan', 'mint', 'ice', 'cyan', 'gold', 'mint'];
   const particles: Particle[] = [];
 
   for (let i = 0; i < PARTICLE_COUNT; i += 1) {
@@ -206,63 +425,81 @@ function createInitialParticles(): Particle[] {
     const angle = (i * goldenAngle) % (Math.PI * 2);
     const normDist = 0.28 + 0.62 * Math.sqrt(t);
     const dir = i % 2 === 0 ? 1 : -1;
+    const slot = (i % 3) as ParticleSlot;
+
     particles.push({
       angle,
       normDist,
+      ascX: Math.cos(angle) * (0.22 + 0.62 * ((i * 13) % 17) / 16),
+      ascY: -0.78 + (1.56 * ((i * 7) % PARTICLE_COUNT)) / (PARTICLE_COUNT - 1),
+      ascSpeed: 0.085 + ((i * 5) % 7) * 0.014,
       angularFactor: dir * (0.65 + ((i * 7) % 5) * 0.14),
       radialFactor: 0.72 + ((i * 11) % 7) * 0.08,
-      size: i % 5 === 0 ? 3.2 : i % 3 === 0 ? 2.2 : 1.35,
-      alpha: i % 4 === 0 ? 0.72 : 0.44 + ((i * 3) % 4) * 0.08,
+      size: i % 5 === 0 ? 3.2 : i % 3 === 0 ? 2.2 : 1.4,
+      alpha: i % 4 === 0 ? 0.74 : 0.44 + ((i * 3) % 4) * 0.08,
       twinklePhase: (i * 1.7) % (Math.PI * 2),
       twinkleSpeed: 1.1 + ((i * 5) % 6) * 0.28,
-      hue: hues[i % hues.length],
+      slot,
     });
   }
 
   return particles;
 }
 
-function getButtonAccent(key: PhaseKey, running: boolean): {
+function getButtonAccent(
+  key: PhaseKey,
+  running: boolean,
+  spec: ThemeSpec,
+): {
   border: string;
   glow: string;
   labelColor: string;
+  playColor: string;
 } {
   if (!running) {
     return {
-      border: 'rgba(130, 232, 238, 0.52)',
-      glow: 'rgba(45, 212, 191, 0.24)',
-      labelColor: '#a5f3fc',
+      border: spec.buttonIdleBorder,
+      glow: spec.buttonIdleGlow,
+      labelColor: spec.buttonIdleLabel,
+      playColor: spec.buttonPlayColor,
     };
   }
   switch (key) {
     case 'inhale':
       return {
-        border: 'rgba(148, 244, 245, 0.64)',
-        glow: 'rgba(34, 211, 238, 0.30)',
-        labelColor: '#cffafe',
+        border: rgbaStr(spec.tip.inhale, 0.7),
+        glow: rgbaStr(spec.mid.inhale, 0.34),
+        labelColor: rgbaStr(spec.tip.inhale, 0.96),
+        playColor: spec.buttonPlayColor,
       };
     case 'hold':
       return {
-        border: 'rgba(253, 230, 138, 0.66)',
-        glow: 'rgba(245, 198, 72, 0.28)',
-        labelColor: '#fef3c7',
+        border: 'rgba(246, 226, 156, 0.74)',
+        glow: 'rgba(212, 175, 55, 0.32)',
+        labelColor: '#FEF3C7',
+        playColor: '#F6E29C',
       };
     case 'exhale':
       return {
-        border: 'rgba(94, 234, 212, 0.58)',
-        glow: 'rgba(20, 184, 166, 0.26)',
-        labelColor: '#ccfbf1',
+        border: rgbaStr(spec.tip.exhale, 0.64),
+        glow: rgbaStr(spec.mid.exhale, 0.28),
+        labelColor: rgbaStr(spec.tip.exhale, 0.94),
+        playColor: spec.buttonPlayColor,
       };
     case 'rest':
       return {
-        border: 'rgba(148, 186, 216, 0.40)',
-        glow: 'rgba(71, 128, 168, 0.18)',
-        labelColor: '#cbd5e1',
+        border: 'rgba(148, 186, 216, 0.44)',
+        glow: 'rgba(71, 128, 168, 0.2)',
+        labelColor: '#CBD5E1',
+        playColor: spec.buttonPlayColor,
       };
   }
 }
 
-function drawLotusCrown(
+/**
+ * Classic organic lotus petal crown (used for Loto Smeraldo, Alba Solare, and Mandala Crepuscolo).
+ */
+function drawOrganicCrown(
   ctx: CanvasRenderingContext2D,
   cx: number,
   cy: number,
@@ -274,9 +511,12 @@ function drawLotusCrown(
   tipColor: Rgb,
   midColor: Rgb,
   deepColor: Rgb,
+  goldAccent: Rgb,
   time: number,
   holdWeight: number,
   overallOpacity: number,
+  goldEdgeWeight: number,
+  roundedMandala = false,
 ): void {
   const len = Math.max(8, tipR - baseR);
   const halfW = len * widthRatio;
@@ -289,53 +529,384 @@ function drawLotusCrown(
     const theta = rotation + (i * Math.PI * 2) / count;
     const shimmer =
       holdWeight > 0.02
-        ? 0.5 + 0.5 * Math.sin(time * 3.6 + i * 0.95 + rotation * 2)
+        ? 0.5 + 0.5 * Math.sin(time * 3.4 + i * 0.95 + rotation * 2)
         : 0;
-    const warmMix = holdWeight * shimmer * 0.38;
-
-    const petalTip: Rgb = [
-      tipColor[0] + (255 - tipColor[0]) * warmMix,
-      tipColor[1] + (232 - tipColor[1]) * warmMix,
-      tipColor[2] + (165 - tipColor[2]) * warmMix,
-    ];
+    const warmMix = holdWeight * shimmer * 0.36;
+    const petalTip = mixRgb(tipColor, CHAMPAGNE_RGB, warmMix);
+    const strokeRgb = mixRgb(petalTip, goldAccent, goldEdgeWeight);
 
     ctx.save();
     ctx.rotate(theta);
 
     ctx.beginPath();
     ctx.moveTo(0, -baseR);
-    ctx.bezierCurveTo(
-      halfW * 0.94,
-      -baseR - len * 0.28,
-      halfW * 0.8,
-      -baseR - len * 0.72,
-      0,
-      -tipR,
-    );
-    ctx.bezierCurveTo(
-      -halfW * 0.8,
-      -baseR - len * 0.72,
-      -halfW * 0.94,
-      -baseR - len * 0.28,
-      0,
-      -baseR,
-    );
+    if (roundedMandala) {
+      ctx.bezierCurveTo(
+        halfW * 1.05,
+        -baseR - len * 0.34,
+        halfW * 0.98,
+        -baseR - len * 0.88,
+        0,
+        -tipR,
+      );
+      ctx.bezierCurveTo(
+        -halfW * 0.98,
+        -baseR - len * 0.88,
+        -halfW * 1.05,
+        -baseR - len * 0.34,
+        0,
+        -baseR,
+      );
+    } else {
+      ctx.bezierCurveTo(
+        halfW * 0.94,
+        -baseR - len * 0.28,
+        halfW * 0.8,
+        -baseR - len * 0.72,
+        0,
+        -tipR,
+      );
+      ctx.bezierCurveTo(
+        -halfW * 0.8,
+        -baseR - len * 0.72,
+        -halfW * 0.94,
+        -baseR - len * 0.28,
+        0,
+        -baseR,
+      );
+    }
     ctx.closePath();
 
     const grad = ctx.createLinearGradient(0, -baseR, 0, -tipR);
     grad.addColorStop(0, rgbaStr(deepColor, 0.14 * overallOpacity));
-    grad.addColorStop(0.54, rgbaStr(midColor, 0.28 * overallOpacity));
-    grad.addColorStop(0.88, rgbaStr(petalTip, 0.44 * overallOpacity));
-    grad.addColorStop(1, rgbaStr(petalTip, 0.58 * overallOpacity));
+    grad.addColorStop(0.52, rgbaStr(midColor, 0.28 * overallOpacity));
+    grad.addColorStop(0.86, rgbaStr(petalTip, 0.45 * overallOpacity));
+    grad.addColorStop(1, rgbaStr(petalTip, 0.6 * overallOpacity));
 
     ctx.fillStyle = grad;
     ctx.fill();
 
-    ctx.strokeStyle = rgbaStr(petalTip, (0.28 + warmMix * 0.35) * overallOpacity);
-    ctx.lineWidth = 0.85;
+    ctx.strokeStyle = rgbaStr(strokeRgb, (0.3 + warmMix * 0.32) * overallOpacity);
+    ctx.lineWidth = 0.9;
     ctx.stroke();
 
     ctx.restore();
+  }
+
+  ctx.restore();
+}
+
+/**
+ * Theme 1: Alba Solare — soft rotating sunrise rays behind champagne-cyan petals.
+ */
+function drawSolarDawnRays(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  R: number,
+  time: number,
+  expansion: number,
+  calmDim: number,
+): void {
+  const rayCount = 12;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.globalCompositeOperation = 'screen';
+
+  for (let i = 0; i < rayCount; i += 1) {
+    const a = time * 0.065 + (i * Math.PI * 2) / rayCount;
+    const pulse = 0.75 + 0.25 * Math.sin(time * 1.4 + i * 1.1);
+    const innerR = R * 0.22;
+    const outerR = R * (0.72 + 0.16 * expansion) * (i % 2 === 0 ? 1 : 0.88);
+    const halfSpread = 0.11;
+
+    ctx.save();
+    ctx.rotate(a);
+    ctx.beginPath();
+    ctx.moveTo(0, -innerR);
+    ctx.lineTo(Math.sin(halfSpread) * outerR, -Math.cos(halfSpread) * outerR);
+    ctx.lineTo(-Math.sin(halfSpread) * outerR, -Math.cos(halfSpread) * outerR);
+    ctx.closePath();
+
+    const rayGrad = ctx.createLinearGradient(0, -innerR, 0, -outerR);
+    const rayRgb: Rgb = i % 2 === 0 ? CHAMPAGNE_RGB : [0, 230, 255];
+    rayGrad.addColorStop(0, rgbaStr(rayRgb, 0.16 * pulse * calmDim));
+    rayGrad.addColorStop(0.55, rgbaStr(GOLD_RGB, 0.08 * pulse * calmDim));
+    rayGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = rayGrad;
+    ctx.fill();
+    ctx.restore();
+  }
+
+  ctx.restore();
+}
+
+/**
+ * Theme 2: Trasduttore Armonico — concentric silver/cyan acoustic rings + 8 calibrated geometric petals.
+ */
+function drawAcousticTransducer(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  R: number,
+  expansion: number,
+  outerRot: number,
+  innerRot: number,
+  tipColor: Rgb,
+  midColor: Rgb,
+  deepColor: Rgb,
+  time: number,
+  holdWeight: number,
+  calmDim: number,
+): void {
+  const silver: Rgb = [203, 213, 225];
+  const ringRatios = [0.32, 0.44, 0.56, 0.68, 0.77] as const;
+
+  ctx.save();
+  ctx.globalCompositeOperation = 'screen';
+
+  // Concentric precision acoustic rings breathing subtly with expansion
+  ringRatios.forEach((ratio, idx) => {
+    const r = R * (ratio + expansion * (0.04 + idx * 0.012));
+    const isGold = idx === 2;
+    const isDashed = idx === 1 || idx === 3;
+    ctx.save();
+    ctx.strokeStyle = isGold
+      ? rgbaStr(GOLD_RGB, 0.34 * calmDim)
+      : rgbaStr(idx % 2 === 0 ? tipColor : silver, (0.24 - idx * 0.02) * calmDim);
+    ctx.lineWidth = isGold ? 1.15 : 0.85;
+    if (isDashed) {
+      ctx.setLineDash([3, 5]);
+    }
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  });
+
+  // 8 calibrated geometric petals (outer + inner beveled diamond curves)
+  const drawCalibratedCrown = (
+    count: number,
+    rot: number,
+    baseR: number,
+    tipR: number,
+    halfAngleWidth: number,
+    opacity: number,
+  ) => {
+    const midR = baseR + (tipR - baseR) * 0.56;
+    const hw = (tipR - baseR) * halfAngleWidth;
+
+    for (let i = 0; i < count; i += 1) {
+      const theta = rot + (i * Math.PI * 2) / count;
+      const shimmer =
+        holdWeight > 0.02 ? 0.5 + 0.5 * Math.sin(time * 3.4 + i) : 0;
+      const tip = mixRgb(tipColor, CHAMPAGNE_RGB, holdWeight * shimmer * 0.3);
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(theta);
+
+      ctx.beginPath();
+      ctx.moveTo(0, -baseR);
+      ctx.lineTo(hw, -midR);
+      ctx.lineTo(0, -tipR);
+      ctx.lineTo(-hw, -midR);
+      ctx.closePath();
+
+      const grad = ctx.createLinearGradient(0, -baseR, 0, -tipR);
+      grad.addColorStop(0, rgbaStr(deepColor, 0.14 * opacity));
+      grad.addColorStop(0.55, rgbaStr(midColor, 0.28 * opacity));
+      grad.addColorStop(1, rgbaStr(tip, 0.55 * opacity));
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      ctx.strokeStyle = rgbaStr(mixRgb(silver, tip, 0.65), 0.42 * opacity);
+      ctx.lineWidth = 0.9;
+      ctx.stroke();
+
+      // Precision central spine
+      ctx.strokeStyle = rgbaStr(GOLD_RGB, 0.34 * opacity);
+      ctx.lineWidth = 0.65;
+      ctx.beginPath();
+      ctx.moveTo(0, -baseR - 2);
+      ctx.lineTo(0, -tipR + 2);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+  };
+
+  drawCalibratedCrown(
+    8,
+    outerRot,
+    R * (0.21 + 0.03 * expansion),
+    R * (0.58 + 0.25 * expansion),
+    0.27 + 0.04 * expansion,
+    calmDim * 0.94,
+  );
+  drawCalibratedCrown(
+    8,
+    innerRot,
+    R * (0.18 + 0.025 * expansion),
+    R * (0.48 + 0.2 * expansion),
+    0.31 + 0.04 * expansion,
+    calmDim * 0.86,
+  );
+
+  ctx.restore();
+}
+
+/**
+ * Theme 3: Cristallo Ghiaccio — hexagonal crystalline lattice + faceted ice petals.
+ */
+function drawIceCrystal(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  R: number,
+  expansion: number,
+  outerRot: number,
+  innerRot: number,
+  tipColor: Rgb,
+  midColor: Rgb,
+  deepColor: Rgb,
+  calmDim: number,
+): void {
+  const drawHexPolygon = (radius: number, rot: number, stroke: Rgb, alpha: number, lw: number) => {
+    ctx.beginPath();
+    for (let i = 0; i < 6; i += 1) {
+      const a = rot + (i * Math.PI) / 3;
+      const x = cx + Math.cos(a) * radius;
+      const y = cy + Math.sin(a) * radius;
+      if (i === 0) {
+        ctx.moveTo(x, y);
+      } else {
+        ctx.lineTo(x, y);
+      }
+    }
+    ctx.closePath();
+    ctx.strokeStyle = rgbaStr(stroke, alpha);
+    ctx.lineWidth = lw;
+    ctx.stroke();
+  };
+
+  ctx.save();
+  ctx.globalCompositeOperation = 'screen';
+
+  // Counter-rotating hexagonal crystal lattice
+  const hexOuterR = R * (0.56 + 0.24 * expansion);
+  const hexInnerR = R * (0.43 + 0.19 * expansion);
+  drawHexPolygon(hexOuterR, outerRot, tipColor, 0.34 * calmDim, 1.0);
+  drawHexPolygon(hexInnerR, innerRot + Math.PI / 6, GOLD_RGB, 0.32 * calmDim, 0.9);
+  drawHexPolygon(hexOuterR * 0.62, -outerRot * 0.6, midColor, 0.25 * calmDim, 0.8);
+
+  // 6 faceted crystalline ice petals + 6 secondary frost shards
+  const drawFacetCrown = (
+    count: number,
+    rot: number,
+    baseR: number,
+    tipR: number,
+    facetSpread: number,
+    opacity: number,
+  ) => {
+    const shoulderR = baseR + (tipR - baseR) * 0.42;
+    const bevelR = baseR + (tipR - baseR) * 0.74;
+    const hw = (tipR - baseR) * facetSpread;
+
+    for (let i = 0; i < count; i += 1) {
+      const theta = rot + (i * Math.PI * 2) / count;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(theta);
+
+      ctx.beginPath();
+      ctx.moveTo(0, -baseR);
+      ctx.lineTo(hw * 0.85, -shoulderR);
+      ctx.lineTo(hw * 0.56, -bevelR);
+      ctx.lineTo(0, -tipR);
+      ctx.lineTo(-hw * 0.56, -bevelR);
+      ctx.lineTo(-hw * 0.85, -shoulderR);
+      ctx.closePath();
+
+      const grad = ctx.createLinearGradient(0, -baseR, 0, -tipR);
+      grad.addColorStop(0, rgbaStr(deepColor, 0.16 * opacity));
+      grad.addColorStop(0.5, rgbaStr(midColor, 0.32 * opacity));
+      grad.addColorStop(1, rgbaStr(tipColor, 0.58 * opacity));
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      ctx.strokeStyle = rgbaStr(tipColor, 0.48 * opacity);
+      ctx.lineWidth = 0.95;
+      ctx.stroke();
+
+      // Crystal rib & subtle gold vertex dot
+      ctx.strokeStyle = rgbaStr(GOLD_RGB, 0.26 * opacity);
+      ctx.lineWidth = 0.65;
+      ctx.beginPath();
+      ctx.moveTo(0, -baseR);
+      ctx.lineTo(0, -tipR);
+      ctx.stroke();
+
+      ctx.fillStyle = rgbaStr(CHAMPAGNE_RGB, 0.75 * opacity);
+      ctx.beginPath();
+      ctx.arc(0, -tipR, 1.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+  };
+
+  drawFacetCrown(
+    6,
+    outerRot,
+    R * (0.2 + 0.03 * expansion),
+    R * (0.58 + 0.28 * expansion),
+    0.34,
+    calmDim * 0.94,
+  );
+  drawFacetCrown(
+    6,
+    outerRot + Math.PI / 6,
+    R * (0.18 + 0.025 * expansion),
+    R * (0.48 + 0.22 * expansion),
+    0.28,
+    calmDim * 0.82,
+  );
+
+  ctx.restore();
+}
+
+/**
+ * Theme 5: Mandala Crepuscolo — twilight sacred-geometry scalloped filigree ring.
+ */
+function drawTwilightFiligree(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  R: number,
+  expansion: number,
+  rotation: number,
+  calmDim: number,
+): void {
+  const count = 12;
+  const ringR = R * (0.49 + 0.22 * expansion);
+  const archR = ringR * 0.26;
+
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(rotation);
+  ctx.globalCompositeOperation = 'screen';
+
+  for (let i = 0; i < count; i += 1) {
+    const a = (i * Math.PI * 2) / count;
+    const ax = Math.cos(a) * ringR;
+    const ay = Math.sin(a) * ringR;
+
+    ctx.strokeStyle = rgbaStr(i % 2 === 0 ? GOLD_RGB : [196, 181, 253], 0.28 * calmDim);
+    ctx.lineWidth = 0.8;
+    ctx.beginPath();
+    ctx.arc(ax, ay, archR, 0, Math.PI * 2);
+    ctx.stroke();
   }
 
   ctx.restore();
@@ -346,6 +917,7 @@ export function BreathingOrb({
   running,
   elapsedSec,
   onToggleRun,
+  theme,
 }: BreathingOrbProps) {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -355,12 +927,15 @@ export function BreathingOrb({
   const sizeRef = useRef<number>(stageSize);
   sizeRef.current = stageSize;
 
+  const activeThemeId = resolveOrbTheme(theme);
+
   const propsRef = useRef<{
     pattern: BreathPattern;
     running: boolean;
     elapsedSec: number;
-  }>({ pattern, running, elapsedSec });
-  propsRef.current = { pattern, running, elapsedSec };
+    themeId: OrbThemeId;
+  }>({ pattern, running, elapsedSec, themeId: activeThemeId });
+  propsRef.current = { pattern, running, elapsedSec, themeId: activeThemeId };
 
   const simRef = useRef<SimState | null>(null);
   if (!simRef.current) {
@@ -369,7 +944,7 @@ export function BreathingOrb({
       smoothExpansion: 0.3,
       smoothProgress: 0,
       outerRot: 0,
-      innerRot: Math.PI / OUTER_PETALS,
+      innerRot: Math.PI / 8,
       exhaleRippleClock: 0,
       prevKey: 'idle',
       weights: { inhale: 0, hold: 0, exhale: 0, rest: 0, idle: 1 },
@@ -455,8 +1030,13 @@ export function BreathingOrb({
       lastNow = now;
       sim.time += dt;
 
-      const { pattern: curPattern, running: isRunning, elapsedSec: curElapsed } =
-        propsRef.current;
+      const {
+        pattern: curPattern,
+        running: isRunning,
+        elapsedSec: curElapsed,
+        themeId,
+      } = propsRef.current;
+      const spec = THEME_SPECS[themeId];
       const breath = computeBreathState(curPattern, curElapsed);
       const isStartedNow = curElapsed > 0.05;
       const activeMode: keyof PhaseWeights = isRunning ? breath.key : 'idle';
@@ -476,7 +1056,7 @@ export function BreathingOrb({
       sim.weights.rest += (targetWeights.rest - sim.weights.rest) * blendRate;
       sim.weights.idle += (targetWeights.idle - sim.weights.idle) * blendRate;
 
-      // Smooth expansion (active cycle vs ultra-slow inviting idle breath)
+      // Smooth expansion
       const idleWave = 0.5 + 0.5 * Math.sin(sim.time * 0.85 - Math.PI / 2);
       const idleExpansion = 0.24 + 0.28 * idleWave;
       const targetExpansion = isRunning ? breath.expansion : idleExpansion;
@@ -491,7 +1071,7 @@ export function BreathingOrb({
         sim.smoothProgress += (targetProgress - sim.smoothProgress) * progLerp;
       }
 
-      // Petal crown rotations per phase
+      // Rotations per phase
       const motionScale = reducedMotion ? 0.25 : 1;
       const outerAngularVel =
         (sim.weights.inhale * 0.11 +
@@ -511,17 +1091,30 @@ export function BreathingOrb({
       sim.outerRot += outerAngularVel * dt;
       sim.innerRot += innerAngularVel * dt;
 
-      // Concentric ripples during ESPIRA
+      // Concentric ripples during ESPIRA (expanded thermal waves for emergency-cooling)
+      const isCooling = themeId === 'emergency-cooling';
       if (isRunning && breath.key === 'exhale') {
         if (sim.prevKey !== 'exhale') {
           sim.exhaleRippleClock = 0;
-          sim.ripples.push({ progress: 0.02, speed: 0.44, maxAlpha: 0.9 });
+          sim.ripples.push({
+            progress: 0.02,
+            speed: isCooling ? 0.34 : 0.44,
+            maxAlpha: isCooling ? 1.0 : 0.9,
+            wide: isCooling,
+          });
         }
         sim.exhaleRippleClock += dt;
-        const interval = Math.max(0.95, curPattern.exhaleSec / 3.2);
+        const interval = isCooling
+          ? Math.max(0.78, curPattern.exhaleSec / 4.2)
+          : Math.max(0.95, curPattern.exhaleSec / 3.2);
         if (sim.exhaleRippleClock >= interval) {
           sim.exhaleRippleClock -= interval;
-          sim.ripples.push({ progress: 0, speed: 0.42, maxAlpha: 0.78 });
+          sim.ripples.push({
+            progress: 0,
+            speed: isCooling ? 0.32 : 0.42,
+            maxAlpha: isCooling ? 0.92 : 0.78,
+            wide: isCooling,
+          });
         }
       } else {
         sim.exhaleRippleClock = 0;
@@ -535,12 +1128,22 @@ export function BreathingOrb({
         }
       }
 
-      // Particle kinematics per phase
+      // Particle kinematics (ascending drift for morning-boot, polar breathing for others)
+      const isDawn = themeId === 'morning-boot';
       for (const p of sim.particles) {
+        if (isDawn) {
+          const liftBoost =
+            1 + sim.weights.inhale * 0.45 - sim.weights.rest * 0.45;
+          p.ascY -= p.ascSpeed * liftBoost * motionScale * dt;
+          if (p.ascY < -0.92) {
+            p.ascY = 0.88;
+          }
+        }
+
         const radialShift =
           (-0.115 * sim.weights.inhale +
             0.0 * sim.weights.hold +
-            0.125 * sim.weights.exhale +
+            (isCooling ? 0.155 : 0.125) * sim.weights.exhale +
             0.005 * sim.weights.rest) *
           p.radialFactor *
           motionScale;
@@ -583,68 +1186,70 @@ export function BreathingOrb({
       const cy = size / 2;
       const R = size * 0.5;
 
-      const tipColor = blendRgb(COLOR_TIP, sim.weights);
-      const midColor = blendRgb(COLOR_MID, sim.weights);
-      const deepColor = blendRgb(COLOR_DEEP, sim.weights);
+      const tipColor = blendRgb(spec.tip, sim.weights);
+      const midColor = blendRgb(spec.mid, sim.weights);
+      const deepColor = blendRgb(spec.deep, sim.weights);
 
-      const calmDim = 1 - sim.weights.rest * 0.44 - sim.weights.idle * 0.16;
+      const calmDim = 1 - sim.weights.rest * 0.42 - sim.weights.idle * 0.14;
       const glowPulse = (0.58 + 0.42 * sim.smoothExpansion) * calmDim;
 
-      // 1. Soft multi-stop radial aurora backdrop
+      // 1. Soft multi-stop radial aurora backdrop tuned to theme
       const auroraShiftX = Math.cos(sim.time * 0.32) * R * 0.06;
       const auroraShiftY = Math.sin(sim.time * 0.27) * R * 0.06;
 
-      const indigoGlow = ctx.createRadialGradient(
-        cx - R * 0.16 + auroraShiftX,
-        cy - R * 0.2 + auroraShiftY,
+      const bgGlowA = ctx.createRadialGradient(
+        cx - R * 0.14 + auroraShiftX,
+        cy - R * 0.18 + auroraShiftY,
         R * 0.05,
         cx,
         cy,
         R * 0.98,
       );
-      indigoGlow.addColorStop(0, rgbaStr([56, 138, 224], 0.22 * glowPulse));
-      indigoGlow.addColorStop(0.45, rgbaStr([30, 88, 166], 0.12 * glowPulse));
-      indigoGlow.addColorStop(1, 'rgba(8, 14, 24, 0)');
-      ctx.fillStyle = indigoGlow;
+      bgGlowA.addColorStop(0, rgbaStr(spec.backdropA, 0.24 * glowPulse));
+      bgGlowA.addColorStop(0.46, rgbaStr(deepColor, 0.16 * glowPulse));
+      bgGlowA.addColorStop(1, 'rgba(8, 14, 24, 0)');
+      ctx.fillStyle = bgGlowA;
       ctx.fillRect(0, 0, size, size);
 
-      const tealGlow = ctx.createRadialGradient(
-        cx + R * 0.12 - auroraShiftX * 0.7,
-        cy + R * 0.1 - auroraShiftY * 0.7,
+      const bgGlowB = ctx.createRadialGradient(
+        cx + R * 0.14 - auroraShiftX * 0.7,
+        cy + R * 0.16 - auroraShiftY * 0.7,
         R * 0.04,
         cx,
         cy,
         R * 0.94,
       );
-      tealGlow.addColorStop(0, rgbaStr(midColor, 0.28 * glowPulse));
-      tealGlow.addColorStop(0.5, rgbaStr(deepColor, 0.12 * glowPulse));
-      tealGlow.addColorStop(1, 'rgba(8, 14, 24, 0)');
-      ctx.fillStyle = tealGlow;
+      bgGlowB.addColorStop(0, rgbaStr(spec.backdropB, 0.22 * glowPulse));
+      bgGlowB.addColorStop(0.5, rgbaStr(midColor, 0.11 * glowPulse));
+      bgGlowB.addColorStop(1, 'rgba(8, 14, 24, 0)');
+      ctx.fillStyle = bgGlowB;
       ctx.fillRect(0, 0, size, size);
 
-      // Warm golden aura bloom during TRATTIENI
+      // Warm champagne gold aura during TRATTIENI
       if (sim.weights.hold > 0.02) {
         const holdGlow = ctx.createRadialGradient(cx, cy, R * 0.1, cx, cy, R * 0.85);
-        holdGlow.addColorStop(0, rgbaStr([251, 210, 108], 0.18 * sim.weights.hold));
-        holdGlow.addColorStop(0.55, rgbaStr([45, 212, 191], 0.08 * sim.weights.hold));
+        holdGlow.addColorStop(0, rgbaStr(CHAMPAGNE_RGB, 0.18 * sim.weights.hold));
+        holdGlow.addColorStop(0.55, rgbaStr(GOLD_RGB, 0.09 * sim.weights.hold));
         holdGlow.addColorStop(1, 'rgba(8, 14, 24, 0)');
         ctx.fillStyle = holdGlow;
         ctx.fillRect(0, 0, size, size);
       }
 
-      // 2. Thin geometric precision rings & dial ticks
+      // 2. ANDREA DSP™ Precision Instrument Rings & Champagne Gold Filigree Ticks
       const outerRingR = R * 0.9;
       const innerTrackR = R * 0.82;
       const arcR = R * 0.86;
 
       ctx.save();
-      ctx.strokeStyle = rgbaStr(tipColor, 0.16 * calmDim);
-      ctx.lineWidth = 0.8;
+      ctx.strokeStyle = rgbaStr(tipColor, 0.18 * calmDim);
+      ctx.lineWidth = 0.85;
       ctx.beginPath();
       ctx.arc(cx, cy, outerRingR, 0, Math.PI * 2);
       ctx.stroke();
 
-      ctx.strokeStyle = rgbaStr(midColor, 0.1 * calmDim);
+      // Champagne gold inner instrument hairline
+      ctx.strokeStyle = rgbaStr(spec.goldHairline, 0.24 * calmDim);
+      ctx.lineWidth = 0.75;
       ctx.beginPath();
       ctx.arc(cx, cy, innerTrackR, 0, Math.PI * 2);
       ctx.stroke();
@@ -652,10 +1257,12 @@ export function BreathingOrb({
       for (let i = 0; i < TICK_COUNT; i += 1) {
         const a = (i * Math.PI * 2) / TICK_COUNT - Math.PI / 2;
         const isMajor = i % 5 === 0;
-        const r1 = outerRingR - (isMajor ? 4.5 : 2.5);
-        const r2 = outerRingR + (isMajor ? 1.5 : 0.5);
-        ctx.strokeStyle = rgbaStr(tipColor, (isMajor ? 0.34 : 0.13) * calmDim);
-        ctx.lineWidth = isMajor ? 1.15 : 0.75;
+        const r1 = outerRingR - (isMajor ? 4.8 : 2.4);
+        const r2 = outerRingR + (isMajor ? 1.8 : 0.5);
+        ctx.strokeStyle = isMajor
+          ? rgbaStr(spec.goldHairline, 0.48 * calmDim)
+          : rgbaStr(tipColor, 0.14 * calmDim);
+        ctx.lineWidth = isMajor ? 1.2 : 0.75;
         ctx.beginPath();
         ctx.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
         ctx.lineTo(cx + Math.cos(a) * r2, cy + Math.sin(a) * r2);
@@ -663,7 +1270,7 @@ export function BreathingOrb({
       }
 
       // Subtle track & continuous phase progress arc
-      ctx.strokeStyle = rgbaStr(midColor, 0.1);
+      ctx.strokeStyle = rgbaStr(midColor, 0.12);
       ctx.lineWidth = 1.6;
       ctx.beginPath();
       ctx.arc(cx, cy, arcR, 0, Math.PI * 2);
@@ -673,8 +1280,8 @@ export function BreathingOrb({
         const startA = -Math.PI / 2;
         const endA = startA + Math.PI * 2 * Math.min(1, sim.smoothProgress);
         ctx.save();
-        ctx.strokeStyle = rgbaStr(tipColor, 0.72 * calmDim);
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = rgbaStr(tipColor, 0.76 * calmDim);
+        ctx.lineWidth = 2.1;
         ctx.lineCap = 'round';
         ctx.shadowColor = rgbaStr(midColor, 0.65);
         ctx.shadowBlur = 8;
@@ -682,35 +1289,38 @@ export function BreathingOrb({
         ctx.arc(cx, cy, arcR, startA, endA);
         ctx.stroke();
 
-        // Luminous head dot on progress arc
         const dotX = cx + Math.cos(endA) * arcR;
         const dotY = cy + Math.sin(endA) * arcR;
-        ctx.fillStyle = rgbaStr([235, 252, 255], 0.92 * calmDim);
+        ctx.fillStyle = rgbaStr([245, 252, 255], 0.94 * calmDim);
         ctx.beginPath();
-        ctx.arc(dotX, dotY, 2.2, 0, Math.PI * 2);
+        ctx.arc(dotX, dotY, 2.3, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
       }
       ctx.restore();
 
-      // 3. Concentric exhale ripples
+      // 3. Concentric exhale ripples (wider thermal dissipation for emergency-cooling)
       if (sim.ripples.length > 0) {
         ctx.save();
         ctx.globalCompositeOperation = 'screen';
         for (const ripple of sim.ripples) {
           const rp = ripple.progress;
-          const radius = R * (0.34 + 0.62 * rp);
-          const alpha = (1 - rp) * (1 - rp) * 0.44 * ripple.maxAlpha;
-          ctx.strokeStyle = rgbaStr([124, 244, 224], alpha);
-          ctx.lineWidth = 1.7 * (1 - rp * 0.55);
+          const radius = ripple.wide
+            ? R * (0.28 + 0.69 * rp)
+            : R * (0.34 + 0.62 * rp);
+          const alpha = (1 - rp) * (1 - rp) * (ripple.wide ? 0.52 : 0.44) * ripple.maxAlpha;
+          ctx.strokeStyle = rgbaStr(spec.ripplePrimary, alpha);
+          ctx.lineWidth = (ripple.wide ? 2.2 : 1.7) * (1 - rp * 0.5);
           ctx.beginPath();
           ctx.arc(cx, cy, radius, 0, Math.PI * 2);
           ctx.stroke();
 
-          if (rp > 0.08) {
-            const echoRadius = R * (0.34 + 0.62 * Math.max(0, rp - 0.08));
-            ctx.strokeStyle = rgbaStr([182, 250, 242], alpha * 0.45);
-            ctx.lineWidth = 0.8;
+          if (rp > 0.07) {
+            const echoRadius = ripple.wide
+              ? R * (0.28 + 0.69 * Math.max(0, rp - 0.07))
+              : R * (0.34 + 0.62 * Math.max(0, rp - 0.08));
+            ctx.strokeStyle = rgbaStr(spec.rippleSecondary, alpha * 0.52);
+            ctx.lineWidth = ripple.wide ? 1.1 : 0.85;
             ctx.beginPath();
             ctx.arc(cx, cy, echoRadius, 0, Math.PI * 2);
             ctx.stroke();
@@ -719,47 +1329,182 @@ export function BreathingOrb({
         ctx.restore();
       }
 
-      // 4. Multi-layer luminous lotus (2 crowns x 8 translucent petals)
-      const lotusOpacity = 0.94 * (1 - sim.weights.rest * 0.32 - sim.weights.idle * 0.08);
-      const outerBaseR = R * (0.19 + 0.04 * sim.smoothExpansion);
-      const outerTipR = R * (0.56 + 0.31 * sim.smoothExpansion);
+      // 4. Theme-Specific Organic Geometry
+      const lotusOpacity = 0.95 * (1 - sim.weights.rest * 0.3 - sim.weights.idle * 0.07);
 
-      drawLotusCrown(
-        ctx,
-        cx,
-        cy,
-        OUTER_PETALS,
-        sim.outerRot,
-        outerBaseR,
-        outerTipR,
-        0.44 + 0.08 * sim.smoothExpansion,
-        tipColor,
-        midColor,
-        deepColor,
-        sim.time,
-        sim.weights.hold,
-        lotusOpacity,
-      );
-
-      const innerBaseR = R * (0.17 + 0.03 * sim.smoothExpansion);
-      const innerTipR = R * (0.47 + 0.25 * sim.smoothExpansion);
-
-      drawLotusCrown(
-        ctx,
-        cx,
-        cy,
-        INNER_PETALS,
-        sim.innerRot,
-        innerBaseR,
-        innerTipR,
-        0.48 + 0.07 * sim.smoothExpansion,
-        tipColor,
-        midColor,
-        deepColor,
-        sim.time + 0.8,
-        sim.weights.hold,
-        lotusOpacity * 0.95,
-      );
+      if (themeId === 'morning-boot') {
+        drawSolarDawnRays(ctx, cx, cy, R, sim.time, sim.smoothExpansion, calmDim);
+        drawOrganicCrown(
+          ctx,
+          cx,
+          cy,
+          10,
+          sim.outerRot,
+          R * (0.19 + 0.04 * sim.smoothExpansion),
+          R * (0.56 + 0.3 * sim.smoothExpansion),
+          0.38 + 0.07 * sim.smoothExpansion,
+          tipColor,
+          midColor,
+          deepColor,
+          GOLD_RGB,
+          sim.time,
+          sim.weights.hold,
+          lotusOpacity,
+          0.55,
+        );
+        drawOrganicCrown(
+          ctx,
+          cx,
+          cy,
+          10,
+          sim.innerRot,
+          R * (0.17 + 0.03 * sim.smoothExpansion),
+          R * (0.46 + 0.24 * sim.smoothExpansion),
+          0.42 + 0.06 * sim.smoothExpansion,
+          [164, 248, 255],
+          [0, 224, 250],
+          deepColor,
+          CHAMPAGNE_RGB,
+          sim.time + 0.7,
+          sim.weights.hold,
+          lotusOpacity * 0.92,
+          0.38,
+        );
+      } else if (themeId === 'pre-meeting-buffer') {
+        drawAcousticTransducer(
+          ctx,
+          cx,
+          cy,
+          R,
+          sim.smoothExpansion,
+          sim.outerRot,
+          sim.innerRot,
+          tipColor,
+          midColor,
+          deepColor,
+          sim.time,
+          sim.weights.hold,
+          calmDim,
+        );
+      } else if (themeId === 'emergency-cooling') {
+        drawIceCrystal(
+          ctx,
+          cx,
+          cy,
+          R,
+          sim.smoothExpansion,
+          sim.outerRot,
+          sim.innerRot,
+          tipColor,
+          midColor,
+          deepColor,
+          calmDim,
+        );
+      } else if (themeId === 'smart-working-reset') {
+        drawTwilightFiligree(
+          ctx,
+          cx,
+          cy,
+          R,
+          sim.smoothExpansion,
+          sim.outerRot * 0.7,
+          calmDim,
+        );
+        drawOrganicCrown(
+          ctx,
+          cx,
+          cy,
+          12,
+          sim.outerRot,
+          R * (0.2 + 0.04 * sim.smoothExpansion),
+          R * (0.56 + 0.29 * sim.smoothExpansion),
+          0.4 + 0.07 * sim.smoothExpansion,
+          tipColor,
+          midColor,
+          deepColor,
+          GOLD_RGB,
+          sim.time,
+          sim.weights.hold,
+          lotusOpacity,
+          0.42,
+          true,
+        );
+        drawOrganicCrown(
+          ctx,
+          cx,
+          cy,
+          12,
+          sim.innerRot,
+          R * (0.17 + 0.03 * sim.smoothExpansion),
+          R * (0.44 + 0.22 * sim.smoothExpansion),
+          0.44 + 0.06 * sim.smoothExpansion,
+          CHAMPAGNE_RGB,
+          [212, 175, 55],
+          deepColor,
+          GOLD_RGB,
+          sim.time + 0.9,
+          sim.weights.hold,
+          lotusOpacity * 0.76,
+          0.65,
+          true,
+        );
+      } else {
+        // 'incremental-peace' — Classic 3-layer Emerald & Champagne Gold Lotus
+        drawOrganicCrown(
+          ctx,
+          cx,
+          cy,
+          8,
+          sim.outerRot,
+          R * (0.19 + 0.04 * sim.smoothExpansion),
+          R * (0.57 + 0.3 * sim.smoothExpansion),
+          0.44 + 0.08 * sim.smoothExpansion,
+          tipColor,
+          midColor,
+          deepColor,
+          GOLD_RGB,
+          sim.time,
+          sim.weights.hold,
+          lotusOpacity,
+          0.35,
+        );
+        drawOrganicCrown(
+          ctx,
+          cx,
+          cy,
+          8,
+          sim.innerRot,
+          R * (0.17 + 0.03 * sim.smoothExpansion),
+          R * (0.48 + 0.25 * sim.smoothExpansion),
+          0.48 + 0.07 * sim.smoothExpansion,
+          tipColor,
+          midColor,
+          deepColor,
+          CHAMPAGNE_RGB,
+          sim.time + 0.8,
+          sim.weights.hold,
+          lotusOpacity * 0.94,
+          0.52,
+        );
+        drawOrganicCrown(
+          ctx,
+          cx,
+          cy,
+          8,
+          sim.outerRot + Math.PI / 16,
+          R * (0.16 + 0.025 * sim.smoothExpansion),
+          R * (0.37 + 0.18 * sim.smoothExpansion),
+          0.45 + 0.05 * sim.smoothExpansion,
+          CHAMPAGNE_RGB,
+          [212, 175, 55],
+          deepColor,
+          GOLD_RGB,
+          sim.time + 1.4,
+          sim.weights.hold,
+          lotusOpacity * 0.68,
+          0.8,
+        );
+      }
 
       // Soft inner core bloom right behind glass button
       ctx.save();
@@ -775,12 +1520,30 @@ export function BreathingOrb({
       ctx.fill();
       ctx.restore();
 
-      // 5. 36 soft light particles
+      // 5. Soft light particles
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       for (const p of sim.particles) {
+        let px: number;
+        let py: number;
+        let radialNorm: number;
+
+        if (isDawn) {
+          const swayX = Math.sin(sim.time * 0.8 + p.twinklePhase) * 0.05;
+          const nx = p.ascX + swayX;
+          const ny = p.ascY;
+          radialNorm = Math.hypot(nx, ny);
+          px = cx + nx * R;
+          py = cy + ny * R;
+        } else {
+          radialNorm = p.normDist;
+          const distPx = radialNorm * R;
+          px = cx + Math.cos(p.angle) * distPx;
+          py = cy + Math.sin(p.angle) * distPx;
+        }
+
         const edgeFade =
-          smoothstep(0.24, 0.37, p.normDist) * smoothstep(0.95, 0.78, p.normDist);
+          smoothstep(0.24, 0.37, radialNorm) * smoothstep(0.95, 0.76, radialNorm);
         const twinkle =
           0.58 + 0.42 * Math.sin(sim.time * p.twinkleSpeed + p.twinklePhase);
         const holdBoost = 1 + sim.weights.hold * 0.28;
@@ -790,28 +1553,16 @@ export function BreathingOrb({
           continue;
         }
 
-        const distPx = p.normDist * R;
-        const px = cx + Math.cos(p.angle) * distPx;
-        const py = cy + Math.sin(p.angle) * distPx;
         const pRadius = p.size * (0.85 + 0.3 * sim.smoothExpansion);
-
-        let pRgb: Rgb;
-        if (p.hue === 'gold') {
-          pRgb =
-            sim.weights.hold > 0.15
-              ? [253, 224, 136]
-              : [188, 246, 240];
-        } else if (p.hue === 'mint') {
-          pRgb = [138, 248, 228];
-        } else if (p.hue === 'ice') {
-          pRgb = [214, 248, 255];
-        } else {
-          pRgb = [78, 224, 242];
-        }
+        const baseRgb = spec.particleColors[p.slot];
+        const pRgb =
+          sim.weights.hold > 0.18
+            ? mixRgb(baseRgb, CHAMPAGNE_RGB, sim.weights.hold * 0.55)
+            : baseRgb;
 
         const pGrad = ctx.createRadialGradient(px, py, 0, px, py, pRadius * 2.4);
-        pGrad.addColorStop(0, rgbaStr([245, 255, 255], pAlpha));
-        pGrad.addColorStop(0.35, rgbaStr(pRgb, pAlpha * 0.75));
+        pGrad.addColorStop(0, rgbaStr([248, 254, 255], pAlpha));
+        pGrad.addColorStop(0.35, rgbaStr(pRgb, pAlpha * 0.76));
         pGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
 
         ctx.fillStyle = pGrad;
@@ -830,9 +1581,10 @@ export function BreathingOrb({
     };
   }, []);
 
+  const spec = THEME_SPECS[activeThemeId];
   const state = computeBreathState(pattern, elapsedSec);
   const isStarted = elapsedSec > 0.05;
-  const accent = getButtonAccent(state.key, running);
+  const accent = getButtonAccent(state.key, running, spec);
 
   const schemaText =
     pattern.restSec > 0
@@ -899,7 +1651,7 @@ export function BreathingOrb({
             borderRadius: '9999px',
             border: `1.5px solid ${accent.border}`,
             background:
-              'radial-gradient(circle at 50% 24%, rgba(30, 50, 72, 0.56), rgba(9, 16, 26, 0.72))',
+              'radial-gradient(circle at 50% 24%, rgba(30, 50, 72, 0.58), rgba(9, 16, 26, 0.74))',
             backdropFilter: 'blur(10px)',
             WebkitBackdropFilter: 'blur(10px)',
             color: '#f0f8ff',
@@ -910,8 +1662,8 @@ export function BreathingOrb({
             gap: 2,
             padding: 8,
             boxShadow: hovered
-              ? `0 8px 30px rgba(3, 8, 16, 0.6), 0 0 28px ${accent.glow}, inset 0 1px 1px rgba(255, 255, 255, 0.24)`
-              : `0 8px 26px rgba(3, 8, 16, 0.54), 0 0 20px ${accent.glow}, inset 0 1px 1px rgba(255, 255, 255, 0.18)`,
+              ? `0 8px 30px rgba(3, 8, 16, 0.62), 0 0 28px ${accent.glow}, inset 0 1px 1px rgba(246, 226, 156, 0.28)`
+              : `0 8px 26px rgba(3, 8, 16, 0.56), 0 0 20px ${accent.glow}, inset 0 1px 1px rgba(246, 226, 156, 0.2)`,
             transition:
               'transform 0.2s ease, border-color 0.35s ease, box-shadow 0.35s ease',
           }}
@@ -962,7 +1714,7 @@ export function BreathingOrb({
                   display: 'inline-flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  color: '#a5f3fc',
+                  color: accent.playColor,
                   transform: 'translateX(1px)',
                   marginBottom: 2,
                 }}
@@ -985,7 +1737,7 @@ export function BreathingOrb({
                 className="mono"
                 style={{
                   fontSize: '0.65rem',
-                  color: 'rgba(178, 212, 232, 0.72)',
+                  color: 'rgba(196, 218, 236, 0.76)',
                   marginTop: 2,
                   letterSpacing: '0.04em',
                 }}

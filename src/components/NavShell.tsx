@@ -66,15 +66,8 @@ export function NavShell({ activeView, onNavigate, children }: NavShellProps) {
               className="top-brand-left"
               onClick={() => onNavigate({ view: 'home' })}
               aria-label="Torna alla Home di ANDREA DSP"
-              style={{
-                border: 'none',
-                background: 'transparent',
-                padding: 0,
-                textAlign: 'left',
-                cursor: 'pointer',
-              }}
             >
-              <BrandLogo size={32} />
+              <BrandLogo size={42} />
               <div className="top-brand-copy">
                 <h1 className="top-brand-title">
                   <span>ANDREA DSP</span>

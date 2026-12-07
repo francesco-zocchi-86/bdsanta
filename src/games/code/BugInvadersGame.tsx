@@ -402,6 +402,7 @@ export function BugInvadersGame() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const synthRef = useRef<ChiptuneSynth | null>(null);
   const lastTsRef = useRef<number>(performance.now());
+  const bounceCooldownRef = useRef<number>(0);
   const joypadRef = useRef<JoypadState>({
     up: false,
     down: false,
@@ -501,6 +502,7 @@ export function BugInvadersGame() {
   const resetGame = useCallback(() => {
     const s = simRef.current;
     lastTsRef.current = performance.now();
+    bounceCooldownRef.current = 0;
     s.level = 1;
     s.score = 0;
     s.hp = 3;
@@ -723,9 +725,13 @@ export function BugInvadersGame() {
           firePatch();
         }
 
+        if (bounceCooldownRef.current > 0) {
+          bounceCooldownRef.current = Math.max(0, bounceCooldownRef.current - dt);
+        }
+
         // Update regular enemies (check bounce safely on baseX so RaceCond oscillation cannot double-trigger)
         if (s.enemies.length > 0) {
-          const speed = 28 + s.level * 8 + Math.max(0, 20 - s.enemies.length) * 1.6;
+          const speed = 20 + s.level * 5 + Math.max(0, 20 - s.enemies.length) * 0.85;
           let hitEdgeRight = false;
           let hitEdgeLeft = false;
 
@@ -754,13 +760,20 @@ export function BugInvadersGame() {
 
           if (hitEdgeRight || hitEdgeLeft) {
             s.enemyDir = hitEdgeRight ? -1 : 1;
+            const canStepDown = bounceCooldownRef.current <= 0;
+            const stepDownY = canStepDown ? (s.boss.active ? 4 : 6) : 0;
+            if (canStepDown) {
+              bounceCooldownRef.current = 0.9;
+            }
             const nudgeX = hitEdgeRight ? -3 : 3;
             let reachedBottom = false;
 
             for (const e of s.enemies) {
-              e.baseX += nudgeX;
+              const oscMargin = e.kind === 'RaceCond' ? 14 : 0;
+              const halfW = (e.w * e.scale) / 2 + oscMargin;
+              e.baseX = Math.max(10 + halfW, Math.min(CANVAS_W - 10 - halfW, e.baseX + nudgeX));
               e.x = e.kind === 'RaceCond' ? e.baseX + Math.sin(s.time * 5.8 + e.phase) * 14 : e.baseX;
-              e.y += s.boss.active ? 4 : 9;
+              e.y += stepDownY;
               if (e.y + (e.h * e.scale) / 2 >= PLAYER_Y - 16) {
                 reachedBottom = true;
               }
@@ -1046,6 +1059,8 @@ export function BugInvadersGame() {
             s.score += 250;
             s.bolts = [];
             s.invulnTimer = 0.8;
+            s.enemyDir = 1;
+            bounceCooldownRef.current = 0;
             if (sfxOnRef.current) synthRef.current?.playLevelUp();
 
             if (s.level === 2 || s.level === 4) {
