@@ -1,29 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ChevronRight,
-  RotateCcw,
+  Lock,
   Sparkles,
   Trophy,
   Volume2,
   VolumeX,
   Zap,
 } from 'lucide-react';
-import { VirtualJoypad, type JoypadState } from '../../components/VirtualJoypad';
+import { ArcadeStage } from '../../components/ArcadeStage';
+import { RotaryKnob } from '../../components/RotaryKnob';
 import { ChiptuneSynth } from '../../utils/chiptune';
 import { isGlobalAudioMuted, subscribeGlobalAudioMuted } from '../../utils/audioSettings';
-
-type AxisId = 'amp' | 'freq' | 'phase' | 'harm';
-
-interface AxisCommand {
-  axis: AxisId;
-  sign: 1 | -1;
-  strength: number;
-}
-
-interface ActiveAxisUi {
-  axis: AxisId;
-  sign: 1 | -1;
-}
 
 interface LevelDef {
   level: number;
@@ -82,7 +70,7 @@ const LEVELS: readonly LevelDef[] = [
   {
     level: 1,
     title: 'Sinusoide Pura',
-    subtitle: '8-Way: ↑↓ AMP · ↗↙ FASE, poi premi LOCK.',
+    subtitle: 'Trascina l’onda sullo schermo (Fase/Amp) o usa le manopole, poi premi LOCK.',
     varyFreq: false,
     hasHarmonic2: false,
     hasHarmonic3: false,
@@ -91,7 +79,7 @@ const LEVELS: readonly LevelDef[] = [
   {
     level: 2,
     title: 'Cambio Frequenza',
-    subtitle: '8-Way: ←→ FREQ insieme ad AMP e FASE.',
+    subtitle: 'Allinea FREQ con la manopola oro insieme ad AMP e FASE.',
     varyFreq: true,
     hasHarmonic2: false,
     hasHarmonic3: false,
@@ -100,7 +88,7 @@ const LEVELS: readonly LevelDef[] = [
   {
     level: 3,
     title: 'Doppia Armonica',
-    subtitle: 'Diagonale ↖↘ HARM per domare la 2ª armonica.',
+    subtitle: 'Regola la manopola HARM per domare la 2ª armonica.',
     varyFreq: true,
     hasHarmonic2: true,
     hasHarmonic3: false,
@@ -109,7 +97,7 @@ const LEVELS: readonly LevelDef[] = [
   {
     level: 4,
     title: 'Deriva Termica',
-    subtitle: 'Target in deriva: tieni [FINE] per trim 0.28× e blocca ≥ 94%!',
+    subtitle: 'Target in deriva termica: tieni Shift sulle manopole per micro-trim e blocca ≥ 94%!',
     varyFreq: true,
     hasHarmonic2: true,
     hasHarmonic3: false,
@@ -118,7 +106,7 @@ const LEVELS: readonly LevelDef[] = [
   {
     level: 5,
     title: 'Master Harmonic Lock',
-    subtitle: 'Precisione multi-armonica (H1+H2+H3) · 8 settori + FINE 0.28×.',
+    subtitle: 'Precisione multi-armonica (H1+H2+H3) · sincro da banco completo.',
     varyFreq: true,
     hasHarmonic2: true,
     hasHarmonic3: true,
@@ -126,7 +114,7 @@ const LEVELS: readonly LevelDef[] = [
   },
 ];
 
-const SAMPLE_COUNT = 220;
+const SAMPLE_COUNT = 240;
 const LOCK_THRESHOLD_PCT = 94;
 const TARGET_AUDIO_HZ = 220;
 
@@ -142,23 +130,6 @@ function clamp(val: number, min: number, max: number): number {
 
 function randRange(min: number, max: number): number {
   return min + Math.random() * (max - min);
-}
-
-/** Maps joypad vector (x, y) onto 8 x 45-degree sectors. */
-function resolveJoypadAxis8Way(x: number, y: number): AxisCommand | null {
-  const mag = Math.hypot(x, y);
-  if (mag < 0.2) return null;
-  const deg = (Math.atan2(y, x) * 180) / Math.PI;
-  const strength = Math.min(1, mag);
-
-  if (deg > -22.5 && deg <= 22.5) return { axis: 'freq', sign: 1, strength };
-  if (deg > 22.5 && deg <= 67.5) return { axis: 'harm', sign: -1, strength };
-  if (deg > 67.5 && deg <= 112.5) return { axis: 'amp', sign: -1, strength };
-  if (deg > 112.5 && deg <= 157.5) return { axis: 'phase', sign: -1, strength };
-  if (deg > 157.5 || deg <= -157.5) return { axis: 'freq', sign: -1, strength };
-  if (deg > -157.5 && deg <= -112.5) return { axis: 'harm', sign: 1, strength };
-  if (deg > -112.5 && deg <= -67.5) return { axis: 'amp', sign: 1, strength };
-  return { axis: 'phase', sign: 1, strength };
 }
 
 function generateRandomStage(levelNum: number): {
@@ -306,8 +277,8 @@ export function PhaseLockGame() {
   const [userAmp, setUserAmp] = useState<number>(stage.initialUser.amp);
   const [userHarmonic, setUserHarmonic] = useState<number>(stage.initialUser.harmonic);
 
-  const [activeAxis, setActiveAxis] = useState<ActiveAxisUi | null>(null);
-  const [fineHeld, setFineHeld] = useState<boolean>(false);
+  const [paused, setPaused] = useState<boolean>(false);
+  const [isDraggingWave, setIsDraggingWave] = useState<boolean>(false);
   const [score, setScore] = useState<number>(0);
   const [combo, setCombo] = useState<number>(1);
   const [localAudioOn, setLocalAudioOn] = useState<boolean>(true);
@@ -326,23 +297,15 @@ export function PhaseLockGame() {
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const sizeRef = useRef<{ width: number; height: number }>({ width: 340, height: 214 });
+  const sizeRef = useRef<{ width: number; height: number }>({ width: 520, height: 260 });
 
   const sfxRef = useRef<ChiptuneSynth | null>(null);
   const harmonicAudioRef = useRef<HarmonicAudioNodes | null>(null);
-  const elapsedSecRef = useRef<number>(0);
+  const simElapsedRef = useRef<number>(0);
+  const scrollPhaseRef = useRef<number>(0);
+  const lockAnimTimerRef = useRef<number>(0);
   const bannerTimerRef = useRef<number | null>(null);
-
-  const joypadRef = useRef<JoypadState>({
-    up: false,
-    down: false,
-    left: false,
-    right: false,
-    x: 0,
-    y: 0,
-    actionA: false,
-    actionB: false,
-  });
+  const modalDelayTimerRef = useRef<number | null>(null);
 
   const particlesRef = useRef<BurstParticle[]>([]);
   const trailHistoryRef = useRef<number[][]>([]);
@@ -362,6 +325,7 @@ export function PhaseLockGame() {
     userAmp,
     userHarmonic,
     audioActive,
+    paused,
     correlationPct,
   });
 
@@ -372,6 +336,7 @@ export function PhaseLockGame() {
     userAmp,
     userHarmonic,
     audioActive,
+    paused,
     correlationPct,
   };
 
@@ -393,7 +358,7 @@ export function PhaseLockGame() {
   }, [localAudioOn]);
 
   useEffect(() => {
-    if (!audioActive) {
+    if (!audioActive || paused) {
       const nodes = harmonicAudioRef.current;
       if (nodes) {
         try {
@@ -518,11 +483,12 @@ export function PhaseLockGame() {
       window.removeEventListener('pointerdown', unlockHandler);
       window.removeEventListener('keydown', unlockHandler);
     };
-  }, [audioActive]);
+  }, [audioActive, paused]);
 
   useEffect(() => {
     return () => {
       if (bannerTimerRef.current !== null) window.clearTimeout(bannerTimerRef.current);
+      if (modalDelayTimerRef.current !== null) window.clearTimeout(modalDelayTimerRef.current);
 
       const nodes = harmonicAudioRef.current;
       if (nodes) {
@@ -548,8 +514,9 @@ export function PhaseLockGame() {
     if (!el) return;
     const updateSize = () => {
       const rect = el.getBoundingClientRect();
-      const width = Math.max(250, Math.floor(rect.width - 16));
-      sizeRef.current = { width, height: 214 };
+      const width = Math.max(260, Math.floor(rect.width));
+      const height = Math.max(200, Math.floor(rect.height));
+      sizeRef.current = { width, height };
     };
     updateSize();
     if (typeof ResizeObserver === 'undefined') {
@@ -563,21 +530,21 @@ export function PhaseLockGame() {
 
   const spawnBurst = useCallback(() => {
     const { width, height } = sizeRef.current;
-    const colors = ['#10B981', '#00E6FF', '#D4AF37', '#F6E29C', '#E2E8F0'];
+    const colors = ['#00E6FF', '#F6E29C', '#D4AF37', '#10B981', '#FFFFFF'];
     const cx = width * 0.5;
     const cy = height * 0.5;
     const next: BurstParticle[] = [];
-    for (let i = 0; i < 56; i += 1) {
-      const angle = (i / 56) * Math.PI * 2 + (Math.random() - 0.5) * 0.25;
-      const speed = 75 + Math.random() * 195;
+    for (let i = 0; i < 72; i += 1) {
+      const angle = (i / 72) * Math.PI * 2 + (Math.random() - 0.5) * 0.22;
+      const speed = 90 + Math.random() * 240;
       next.push({
-        x: cx + (Math.random() - 0.5) * (width * 0.42),
-        y: cy + (Math.random() - 0.5) * 32,
+        x: cx + (Math.random() - 0.5) * (width * 0.55),
+        y: cy + (Math.random() - 0.5) * 34,
         vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed * 0.78,
+        vy: Math.sin(angle) * speed * 0.72,
         life: 0,
-        maxLife: 0.6 + Math.random() * 0.5,
-        radius: 2 + Math.random() * 3,
+        maxLife: 0.7 + Math.random() * 0.5,
+        radius: 1.8 + Math.random() * 3.2,
         color: colors[i % colors.length],
       });
     }
@@ -586,56 +553,40 @@ export function PhaseLockGame() {
 
   useEffect(() => {
     let rafId = 0;
-    const startMs = performance.now();
-    let prevMs = startMs;
+    let prevMs = performance.now();
     let lastUiSyncMs = 0;
-    let lastAxisKey = '';
-    let lastFineState = false;
 
     const renderFrame = (nowMs: number) => {
       const dtSec = Math.min(0.035, Math.max(0.001, (nowMs - prevMs) / 1000));
       prevMs = nowMs;
-      const elapsedSec = (nowMs - startMs) / 1000;
-      elapsedSecRef.current = elapsedSec;
 
       const cur = liveRef.current;
-      const joy = joypadRef.current;
-      const cmd = resolveJoypadAxis8Way(joy.x, joy.y);
-
-      const axisKey = cmd ? `${cmd.axis}:${cmd.sign}` : '';
-      if (axisKey !== lastAxisKey) {
-        lastAxisKey = axisKey;
-        setActiveAxis(cmd ? { axis: cmd.axis, sign: cmd.sign } : null);
-      }
-      if (joy.actionB !== lastFineState) {
-        lastFineState = joy.actionB;
-        setFineHeld(joy.actionB);
-      }
-
-      // 8-Way Joypad mapping with 0.28x FINE precision modifier while actionB is held
-      if (cmd && !lockFrozenRef.current) {
-        const fineScale = joy.actionB ? 0.28 : 1;
-        const speedScale = cmd.strength * fineScale;
-
-        if (cmd.axis === 'amp') {
-          cur.userAmp = clamp(cur.userAmp + cmd.sign * 0.58 * speedScale * dtSec, 0.25, 1.05);
-        } else if (cmd.axis === 'freq') {
-          cur.userFreq = clamp(cur.userFreq + cmd.sign * 1.05 * speedScale * dtSec, 0.8, 3.2);
-        } else if (cmd.axis === 'phase') {
-          cur.userPhaseDeg = wrapDeg(cur.userPhaseDeg + cmd.sign * 175 * speedScale * dtSec);
-        } else if (cmd.axis === 'harm') {
-          cur.userHarmonic = clamp(cur.userHarmonic + cmd.sign * 0.36 * speedScale * dtSec, 0, 0.5);
-        }
-
-        if (nowMs - lastUiSyncMs >= 38) {
-          setUserAmp(Number(cur.userAmp.toFixed(2)));
-          setUserFreq(Number(cur.userFreq.toFixed(2)));
-          setUserPhaseDeg(Math.round(cur.userPhaseDeg));
-          setUserHarmonic(Number(cur.userHarmonic.toFixed(2)));
+      if (!cur.paused) {
+        if (!lockFrozenRef.current) {
+          simElapsedRef.current += dtSec;
+          scrollPhaseRef.current += dtSec * 1.18;
+        } else {
+          // Cinematic standing-wave convergence on lock
+          lockAnimTimerRef.current = Math.min(1.4, lockAnimTimerRef.current + dtSec);
         }
       }
 
+      const elapsedSec = simElapsedRef.current;
       const targetNow = computeTargetAtTime(cur.target, elapsedSec);
+
+      // When locked, smoothly converge user parameters onto target for a pure standing wave
+      let renderFreq = cur.userFreq;
+      let renderPhaseDeg = cur.userPhaseDeg;
+      let renderAmp = cur.userAmp;
+      let renderHarmonic = cur.userHarmonic;
+      if (lockFrozenRef.current) {
+        const snap = clamp(lockAnimTimerRef.current * 4.5, 0, 1);
+        renderFreq = cur.userFreq + (targetNow.freq - cur.userFreq) * snap;
+        renderPhaseDeg = cur.userPhaseDeg + wrapDeg(targetNow.phaseDeg - cur.userPhaseDeg) * snap;
+        renderAmp = cur.userAmp + (targetNow.amp - cur.userAmp) * snap;
+        renderHarmonic = cur.userHarmonic + (cur.target.harmonic - cur.userHarmonic) * snap;
+      }
+
       const corr = computeCorrelationPct(
         {
           freq: targetNow.freq,
@@ -659,7 +610,7 @@ export function PhaseLockGame() {
       }
 
       const nodes = harmonicAudioRef.current;
-      if (nodes && cur.audioActive && nodes.ctx.state === 'running') {
+      if (nodes && cur.audioActive && !cur.paused && nodes.ctx.state === 'running') {
         const freqErr = cur.userFreq - targetNow.freq;
         const phaseDiffRad = (wrapDeg(cur.userPhaseDeg - targetNow.phaseDeg) * Math.PI) / 180;
         const ampErr = Math.abs(cur.userAmp - targetNow.amp);
@@ -693,15 +644,15 @@ export function PhaseLockGame() {
         );
       }
 
-      if (particlesRef.current.length > 0) {
+      if (particlesRef.current.length > 0 && !cur.paused) {
         const alive: BurstParticle[] = [];
         for (const p of particlesRef.current) {
           const nextLife = p.life + dtSec;
           if (nextLife < p.maxLife) {
             p.x += p.vx * dtSec;
             p.y += p.vy * dtSec;
-            p.vx *= 0.96;
-            p.vy *= 0.96;
+            p.vx *= 0.955;
+            p.vy *= 0.955;
             p.life = nextLife;
             alive.push(p);
           }
@@ -727,24 +678,32 @@ export function PhaseLockGame() {
           ctx.save();
           ctx.scale(dpr, dpr);
 
-          // Smoked optical glass CRT background
+          // Hanmatek / Tektronix deep smoked-phosphor CRT backdrop
           const bgGrad = ctx.createRadialGradient(
             width * 0.5,
             height * 0.48,
-            18,
+            24,
             width * 0.5,
             height * 0.5,
-            width * 0.74,
+            width * 0.72,
           );
-          bgGrad.addColorStop(0, '#132136');
-          bgGrad.addColorStop(0.62, '#0B1220');
-          bgGrad.addColorStop(1, '#060A13');
+          bgGrad.addColorStop(0, '#0D1E2E');
+          bgGrad.addColorStop(0.62, '#07111C');
+          bgGrad.addColorStop(1, '#03070E');
           ctx.fillStyle = bgGrad;
           ctx.fillRect(0, 0, width, height);
 
-          // Precision lab graticule grid (gold/cyan hairline)
+          // Subtle CRT scanline texture
           ctx.save();
-          ctx.strokeStyle = 'rgba(0, 230, 255, 0.1)';
+          ctx.fillStyle = 'rgba(0, 230, 255, 0.02)';
+          for (let sy = 0; sy < height; sy += 3) {
+            ctx.fillRect(0, sy, width, 1);
+          }
+          ctx.restore();
+
+          // Precision Tektronix 10x8 graticule grid
+          ctx.save();
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.13)';
           ctx.lineWidth = 1;
           for (let gx = 1; gx < 10; gx += 1) {
             const x = (gx / 10) * width;
@@ -753,8 +712,8 @@ export function PhaseLockGame() {
             ctx.lineTo(x, height);
             ctx.stroke();
           }
-          for (let gy = 1; gy < 6; gy += 1) {
-            const y = (gy / 6) * height;
+          for (let gy = 1; gy < 8; gy += 1) {
+            const y = (gy / 8) * height;
             ctx.beginPath();
             ctx.moveTo(0, y);
             ctx.lineTo(width, y);
@@ -762,26 +721,48 @@ export function PhaseLockGame() {
           }
           ctx.restore();
 
+          const centerX = width * 0.5;
           const centerY = height * 0.5;
-          const ampScale = height * 0.36;
-          const scrollRad = elapsedSec * 1.18;
+          const ampScale = height * 0.35;
+          const scrollRad = scrollPhaseRef.current;
 
-          // Center axis + gold sub-division ticks
+          // Center axes with fine 0.2-div vernier ticks (Hanmatek style)
           ctx.save();
           ctx.strokeStyle = 'rgba(212, 175, 55, 0.32)';
+          ctx.lineWidth = 1;
           ctx.beginPath();
           ctx.moveTo(0, centerY);
           ctx.lineTo(width, centerY);
-          for (let t = 1; t < 20; t += 1) {
-            const tx = (t / 20) * width;
-            ctx.moveTo(tx, centerY - 3);
-            ctx.lineTo(tx, centerY + 3);
+          ctx.moveTo(centerX, 0);
+          ctx.lineTo(centerX, height);
+          for (let t = 1; t < 50; t += 1) {
+            const tx = (t / 50) * width;
+            const tickH = t % 5 === 0 ? 4.5 : 2.2;
+            ctx.moveTo(tx, centerY - tickH);
+            ctx.lineTo(tx, centerY + tickH);
+          }
+          for (let t = 1; t < 40; t += 1) {
+            const ty = (t / 40) * height;
+            const tickW = t % 5 === 0 ? 4.5 : 2.2;
+            ctx.moveTo(centerX - tickW, ty);
+            ctx.lineTo(centerX + tickW, ty);
           }
           ctx.stroke();
           ctx.restore();
 
+          // Right-edge Trigger Level Arrow
+          ctx.save();
+          ctx.fillStyle = '#F6E29C';
+          ctx.beginPath();
+          ctx.moveTo(width - 2, centerY - 5);
+          ctx.lineTo(width - 10, centerY);
+          ctx.lineTo(width - 2, centerY + 5);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+
           const tPhase = (targetNow.phaseDeg * Math.PI) / 180;
-          const uPhase = (cur.userPhaseDeg * Math.PI) / 180;
+          const uPhase = (renderPhaseDeg * Math.PI) / 180;
           const targetYs: number[] = [];
           const userYs: number[] = [];
 
@@ -804,10 +785,10 @@ export function PhaseLockGame() {
               centerY -
                 evalWave(
                   nx,
-                  cur.userFreq,
+                  renderFreq,
                   uPhase,
-                  cur.userAmp,
-                  cur.userHarmonic,
+                  renderAmp,
+                  renderHarmonic,
                   cur.target.harmonic3Scale,
                   scrollRad,
                 ) *
@@ -815,20 +796,22 @@ export function PhaseLockGame() {
             );
           }
 
-          trailHistoryRef.current.unshift(userYs);
-          if (trailHistoryRef.current.length > 4) {
-            trailHistoryRef.current.length = 4;
+          if (!cur.paused) {
+            trailHistoryRef.current.unshift(userYs);
+            if (trailHistoryRef.current.length > 7) {
+              trailHistoryRef.current.length = 7;
+            }
           }
 
           const lockedNow = corr >= LOCK_THRESHOLD_PCT || lockFrozenRef.current;
 
-          // Target wave: luminous optical cyan #00E6FF dashed trace
+          // Target wave: luminous CH1 cyan #00E6FF phosphor trace
           ctx.save();
-          ctx.strokeStyle = 'rgba(0, 230, 255, 0.25)';
-          ctx.lineWidth = 6;
+          ctx.strokeStyle = 'rgba(0, 230, 255, 0.22)';
+          ctx.lineWidth = 7;
           ctx.shadowColor = '#00E6FF';
-          ctx.shadowBlur = 12;
-          ctx.setLineDash([8, 6]);
+          ctx.shadowBlur = 14;
+          ctx.setLineDash([9, 5]);
           ctx.beginPath();
           for (let i = 0; i <= SAMPLE_COUNT; i += 1) {
             const x = (i / SAMPLE_COUNT) * width;
@@ -837,19 +820,19 @@ export function PhaseLockGame() {
           }
           ctx.stroke();
 
-          ctx.shadowBlur = 5;
-          ctx.strokeStyle = '#00E6FF';
-          ctx.lineWidth = 2;
+          ctx.shadowBlur = 6;
+          ctx.strokeStyle = '#38BDF8';
+          ctx.lineWidth = 2.1;
           ctx.stroke();
           ctx.restore();
 
-          // User wave afterglow trails
+          // Phosphor persistence afterglow trails (7 frames)
           for (let tIdx = trailHistoryRef.current.length - 1; tIdx >= 1; tIdx -= 1) {
             const ghost = trailHistoryRef.current[tIdx];
             ctx.save();
-            ctx.globalAlpha = 0.14 / tIdx;
-            ctx.strokeStyle = lockedNow ? '#10B981' : '#D4AF37';
-            ctx.lineWidth = 2.2;
+            ctx.globalAlpha = 0.24 / (tIdx * 0.9);
+            ctx.strokeStyle = lockedNow ? '#34D399' : '#D4AF37';
+            ctx.lineWidth = Math.max(1.2, 2.8 - tIdx * 0.25);
             ctx.beginPath();
             for (let i = 0; i <= SAMPLE_COUNT; i += 2) {
               const x = (i / SAMPLE_COUNT) * width;
@@ -860,12 +843,16 @@ export function PhaseLockGame() {
             ctx.restore();
           }
 
-          // User wave primary trace (champagne gold -> emerald on lock)
+          // User wave primary trace (CH2 gold -> bright cyan/emerald standing wave on lock)
           ctx.save();
-          ctx.strokeStyle = lockedNow ? 'rgba(16, 185, 129, 0.38)' : 'rgba(212, 175, 55, 0.34)';
-          ctx.shadowColor = lockedNow ? '#10B981' : '#D4AF37';
-          ctx.shadowBlur = lockedNow ? 18 : 12;
-          ctx.lineWidth = lockedNow ? 7.5 : 6;
+          ctx.strokeStyle = lockFrozenRef.current
+            ? 'rgba(0, 230, 255, 0.45)'
+            : lockedNow
+              ? 'rgba(16, 185, 129, 0.42)'
+              : 'rgba(212, 175, 55, 0.36)';
+          ctx.shadowColor = lockFrozenRef.current ? '#00E6FF' : lockedNow ? '#10B981' : '#F59E0B';
+          ctx.shadowBlur = lockFrozenRef.current ? 24 : lockedNow ? 18 : 13;
+          ctx.lineWidth = lockFrozenRef.current ? 9 : lockedNow ? 7.5 : 6;
           ctx.beginPath();
           for (let i = 0; i <= SAMPLE_COUNT; i += 1) {
             const x = (i / SAMPLE_COUNT) * width;
@@ -874,21 +861,73 @@ export function PhaseLockGame() {
           }
           ctx.stroke();
 
-          ctx.shadowBlur = 4;
-          ctx.strokeStyle = lockedNow ? '#34D399' : '#F6E29C';
-          ctx.lineWidth = lockedNow ? 2.8 : 2.3;
+          ctx.shadowBlur = 6;
+          ctx.strokeStyle = lockFrozenRef.current
+            ? '#FFFFFF'
+            : lockedNow
+              ? '#34D399'
+              : '#FDE68A';
+          ctx.lineWidth = lockFrozenRef.current ? 3.1 : lockedNow ? 2.8 : 2.3;
           ctx.stroke();
           ctx.restore();
 
-          // Mini Harmonic Spectrum Analyzer in glass & gold housing
-          const boxX = 8;
-          const boxY = 8;
-          const boxW = 82;
-          const boxH = 46;
+          // Cinematic Lock Synchronization Flash & Expanding Harmonic Ring
+          if (lockFrozenRef.current && lockAnimTimerRef.current < 1.35) {
+            const tAnim = lockAnimTimerRef.current;
+            const flashAlpha = Math.max(0, 1 - tAnim / 0.55);
+            if (flashAlpha > 0) {
+              const flashGrad = ctx.createLinearGradient(0, centerY - 40, 0, centerY + 40);
+              flashGrad.addColorStop(0, 'rgba(0, 230, 255, 0)');
+              flashGrad.addColorStop(0.5, `rgba(246, 226, 156, ${flashAlpha * 0.48})`);
+              flashGrad.addColorStop(1, 'rgba(0, 230, 255, 0)');
+              ctx.fillStyle = flashGrad;
+              ctx.fillRect(0, 0, width, height);
+            }
+
+            const ringProgress = clamp(tAnim / 0.9, 0, 1);
+            ctx.save();
+            ctx.globalAlpha = 1 - ringProgress;
+            ctx.strokeStyle = '#00E6FF';
+            ctx.shadowColor = '#00E6FF';
+            ctx.shadowBlur = 16;
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.ellipse(
+              centerX,
+              centerY,
+              24 + ringProgress * width * 0.52,
+              16 + ringProgress * height * 0.45,
+              0,
+              0,
+              Math.PI * 2,
+            );
+            ctx.stroke();
+
+            ctx.strokeStyle = '#F6E29C';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.ellipse(
+              centerX,
+              centerY,
+              12 + ringProgress * width * 0.38,
+              8 + ringProgress * height * 0.32,
+              0,
+              0,
+              Math.PI * 2,
+            );
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          // Mini Harmonic Spectrum Analyzer in glass & gold housing (top-left)
+          const boxX = 10;
+          const boxY = 10;
+          const boxW = 92;
+          const boxH = 48;
           ctx.save();
-          ctx.fillStyle = 'rgba(11, 18, 32, 0.84)';
-          ctx.strokeStyle = 'rgba(212, 175, 55, 0.55)';
-          ctx.lineWidth = 1.2;
+          ctx.fillStyle = 'rgba(6, 12, 22, 0.86)';
+          ctx.strokeStyle = 'rgba(212, 175, 55, 0.52)';
+          ctx.lineWidth = 1.1;
           ctx.beginPath();
           ctx.roundRect(boxX, boxY, boxW, boxH, 5);
           ctx.fill();
@@ -896,7 +935,7 @@ export function PhaseLockGame() {
 
           ctx.font = '700 8px JetBrains Mono, monospace';
           ctx.fillStyle = '#E2E8F0';
-          ctx.fillText('FFT H1·H2·H3', boxX + 6, boxY + 11);
+          ctx.fillText('FFT H1·H2·H3', boxX + 7, boxY + 11);
 
           const targetBars = [
             targetNow.amp,
@@ -904,19 +943,19 @@ export function PhaseLockGame() {
             cur.target.harmonic * cur.target.harmonic3Scale * 2.5,
           ];
           const userBars = [
-            cur.userAmp,
-            cur.userHarmonic * 1.9,
-            cur.userHarmonic * cur.target.harmonic3Scale * 2.5,
+            renderAmp,
+            renderHarmonic * 1.9,
+            renderHarmonic * cur.target.harmonic3Scale * 2.5,
           ];
 
           for (let b = 0; b < 3; b += 1) {
-            const bx = boxX + 9 + b * 23;
-            const maxBarH = 22;
+            const bx = boxX + 12 + b * 25;
+            const maxBarH = 23;
             const baseY = boxY + boxH - 9;
             const th = clamp(targetBars[b], 0.04, 1) * maxBarH;
             const uh = clamp(userBars[b], 0.04, 1) * maxBarH;
 
-            ctx.fillStyle = 'rgba(0, 230, 255, 0.85)';
+            ctx.fillStyle = 'rgba(0, 230, 255, 0.88)';
             ctx.fillRect(bx, baseY - th, 7, th);
 
             ctx.fillStyle = lockedNow ? '#10B981' : '#D4AF37';
@@ -926,6 +965,36 @@ export function PhaseLockGame() {
             ctx.font = '600 7px JetBrains Mono, monospace';
             ctx.fillText(`H${b + 1}`, bx + 3, boxY + boxH - 1.5);
           }
+          ctx.restore();
+
+          // Channel / Timebase bench annotations (top-right & bottom-left)
+          ctx.save();
+          ctx.font = '700 9.5px JetBrains Mono, monospace';
+          ctx.textAlign = 'right';
+          ctx.fillStyle = lockedNow ? '#34D399' : '#E2E8F0';
+          ctx.fillText(
+            lockFrozenRef.current
+              ? 'STANDING WAVE LOCKED'
+              : lockedNow
+                ? 'SYNC ≥94% · PREMI [LOCK]'
+                : 'DRAG ONDA (FASE/AMP) · MANOPOLE',
+            width - 14,
+            20,
+          );
+          ctx.font = '700 8.5px JetBrains Mono, monospace';
+          ctx.fillStyle = '#38BDF8';
+          ctx.textAlign = 'left';
+          ctx.fillText(
+            `CH1 REF ${targetNow.freq.toFixed(2)}×`,
+            12,
+            height - 10,
+          );
+          ctx.fillStyle = '#F6E29C';
+          ctx.fillText(
+            `CH2 DUT ${renderFreq.toFixed(2)}× · ${Math.round(renderPhaseDeg)}°`,
+            122,
+            height - 10,
+          );
           ctx.restore();
 
           // Particle burst overlay
@@ -942,27 +1011,18 @@ export function PhaseLockGame() {
             ctx.restore();
           }
 
-          // Top-right HUD lock status
-          ctx.fillStyle = lockedNow ? '#10B981' : '#E2E8F0';
-          ctx.font = '700 9.5px JetBrains Mono, monospace';
-          ctx.textAlign = 'right';
-          ctx.fillText(
-            lockedNow ? 'LOCK READY · PREMI [LOCK]' : '8-WAY JOYPAD · [FINE] 0.28×',
-            width - 10,
-            17,
-          );
-          ctx.textAlign = 'left';
-
-          // Optical smoked glass diagonal specular reflection & inner gold bezel rim
+          // CRT glass specular reflection + dark vignette bezel
           const sheen = ctx.createLinearGradient(0, 0, width * 0.85, height);
           sheen.addColorStop(0, 'rgba(255, 255, 255, 0.08)');
-          sheen.addColorStop(0.28, 'rgba(255, 255, 255, 0.02)');
+          sheen.addColorStop(0.25, 'rgba(255, 255, 255, 0.015)');
           sheen.addColorStop(0.32, 'rgba(255, 255, 255, 0)');
-          sheen.addColorStop(1, 'rgba(0, 0, 0, 0.22)');
+          sheen.addColorStop(1, 'rgba(0, 0, 0, 0.28)');
           ctx.fillStyle = sheen;
           ctx.fillRect(0, 0, width, height);
 
-          ctx.strokeStyle = 'rgba(212, 175, 55, 0.45)';
+          ctx.strokeStyle = lockedNow
+            ? 'rgba(16, 185, 129, 0.65)'
+            : 'rgba(212, 175, 55, 0.45)';
           ctx.lineWidth = 2;
           ctx.strokeRect(1, 1, width - 2, height - 2);
 
@@ -978,9 +1038,14 @@ export function PhaseLockGame() {
   }, []);
 
   const loadLevel = useCallback((lvlNum: number) => {
+    if (modalDelayTimerRef.current !== null) {
+      window.clearTimeout(modalDelayTimerRef.current);
+      modalDelayTimerRef.current = null;
+    }
     const next = generateRandomStage(lvlNum);
     trailHistoryRef.current = [];
     lockFrozenRef.current = false;
+    lockAnimTimerRef.current = 0;
     setStage(next);
     setUserFreq(next.initialUser.freq);
     setUserPhaseDeg(next.initialUser.phaseDeg);
@@ -991,12 +1056,13 @@ export function PhaseLockGame() {
   }, []);
 
   const handleAttemptLock = useCallback(() => {
-    if (lockFrozenRef.current || levelModal) return;
+    if (lockFrozenRef.current || levelModal || paused) return;
     const currentCorr = liveRef.current.correlationPct;
     const curLevel = liveRef.current.target.level;
 
     if (currentCorr >= LOCK_THRESHOLD_PCT) {
       lockFrozenRef.current = true;
+      lockAnimTimerRef.current = 0;
       setBannerState('locked');
       spawnBurst();
       sfxRef.current?.playLevelUp();
@@ -1005,12 +1071,18 @@ export function PhaseLockGame() {
       setScore((prev) => prev + gained);
       setCombo((prev) => Math.min(8, prev + 1));
 
-      setLevelModal({
-        completedLevel: curLevel,
-        gained,
-        accuracy: currentCorr,
-        isCampaignWin: curLevel >= LEVELS.length,
-      });
+      if (modalDelayTimerRef.current !== null) {
+        window.clearTimeout(modalDelayTimerRef.current);
+      }
+      modalDelayTimerRef.current = window.setTimeout(() => {
+        modalDelayTimerRef.current = null;
+        setLevelModal({
+          completedLevel: curLevel,
+          gained,
+          accuracy: currentCorr,
+          isCampaignWin: curLevel >= LEVELS.length,
+        });
+      }, 820);
     } else {
       setCombo(1);
       setBannerState('miss');
@@ -1020,9 +1092,29 @@ export function PhaseLockGame() {
         setBannerState('idle');
       }, 950);
     }
-  }, [combo, levelModal, spawnBurst]);
+  }, [combo, levelModal, paused, spawnBurst]);
+
+  // Keyboard Space/Enter shortcut for LOCK
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.key === ' ' || e.key === 'Enter') {
+        if (document.activeElement?.getAttribute('role') === 'slider') {
+          e.preventDefault();
+          handleAttemptLock();
+        } else if (e.key === ' ') {
+          e.preventDefault();
+          handleAttemptLock();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [handleAttemptLock]);
 
   const handleReset = useCallback(() => {
+    setPaused(false);
     setScore(0);
     setCombo(1);
     loadLevel(1);
@@ -1041,378 +1133,445 @@ export function PhaseLockGame() {
     sfxRef.current?.playBlip(true);
   }, [levelModal, loadLevel]);
 
-  const handleJoypadChange = useCallback((next: JoypadState) => {
-    joypadRef.current = next;
-  }, []);
-
   const isReadyToLock = correlationPct >= LOCK_THRESHOLD_PCT;
   const levelProgressPct = (stage.target.level / LEVELS.length) * 100;
 
-  const axisCards: Array<{
-    id: AxisId;
-    glyph: string;
-    label: string;
-    value: string;
-    accent: 'cyan' | 'gold';
-  }> = [
-    {
-      id: 'amp',
-      glyph: '↑↓',
-      label: 'AMP',
-      value: `${Math.round(userAmp * 100)}%`,
-      accent: 'cyan',
-    },
-    {
-      id: 'freq',
-      glyph: '←→',
-      label: 'FREQ',
-      value: `${userFreq.toFixed(2)}×`,
-      accent: 'gold',
-    },
-    {
-      id: 'phase',
-      glyph: '↗↙',
-      label: 'FASE',
-      value: `${Math.round(userPhaseDeg) > 0 ? `+${Math.round(userPhaseDeg)}` : Math.round(userPhaseDeg)}°`,
-      accent: 'cyan',
-    },
-    {
-      id: 'harm',
-      glyph: '↖↘',
-      label: levelDef.hasHarmonic3 ? 'HARM 2+3' : 'HARM',
-      value: `${Math.round(userHarmonic * 100)}%`,
-      accent: 'gold',
-    },
-  ];
-
-  return (
-    <div className="panel stack" style={{ gap: 10 }}>
-      <div className="panel-header" style={{ marginBottom: 0 }}>
-        <div>
-          <h3 className="panel-title">Phase Lock Lab · 8-Way</h3>
-          <p className="panel-subtitle">{levelDef.subtitle}</p>
-        </div>
-        <div className="row">
-          <button
-            type="button"
-            className={`btn ${audioActive ? 'btn-primary' : 'btn-ghost'}`}
-            onClick={() => setLocalAudioOn((prev) => !prev)}
-            aria-pressed={audioActive}
-            aria-label="Attiva o disattiva audio armonico"
-            style={{ minHeight: 40, padding: '4px 10px' }}
-          >
-            {audioActive ? <Volume2 size={17} /> : <VolumeX size={17} />}
-            <span style={{ fontSize: '0.76rem' }}>{globalMuted ? 'MUTO' : 'TONE'}</span>
-          </button>
-          <button
-            type="button"
-            className="btn btn-ghost"
-            onClick={handleReset}
-            aria-label="Reset partita"
-            style={{ minHeight: 40 }}
-          >
-            <RotateCcw size={17} />
-          </button>
-        </div>
+  const hudTop = (
+    <div
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 8,
+        flexWrap: 'wrap',
+        width: '100%',
+        padding: '6px 10px',
+        borderRadius: 12,
+        background: 'rgba(11, 18, 32, 0.86)',
+        border: '1px solid rgba(212, 175, 55, 0.32)',
+        backdropFilter: 'blur(8px)',
+      }}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+        <span className="badge badge-cyan mono" style={{ fontSize: '0.72rem' }}>
+          LV {stage.target.level}/{LEVELS.length} · {levelDef.title}
+        </span>
+        <span className="badge badge-amber mono" style={{ fontSize: '0.72rem' }}>
+          SCORE {score} · x{combo}
+        </span>
+        <span
+          className={`badge mono ${isReadyToLock ? 'badge-success' : 'badge-amber'}`}
+          style={{ fontSize: '0.74rem', fontWeight: 800 }}
+        >
+          CORR {correlationPct.toFixed(1)}%
+        </span>
       </div>
 
-      {/* Level Badge & Progress Bar */}
-      <div className="stack" style={{ gap: 5 }}>
-        <div className="row-between">
-          <span className="badge badge-cyan mono" style={{ fontSize: '0.74rem' }}>
-            LV {stage.target.level}/{LEVELS.length} · {levelDef.title}
-          </span>
-          <span
-            className="mono"
-            style={{
-              fontSize: '0.72rem',
-              color: fineHeld ? '#D4AF37' : '#94A3B8',
-              fontWeight: fineHeld ? 800 : 600,
-            }}
-          >
-            {fineHeld ? 'FINE TRIM 0.28× ATTIVO' : 'PRECISIONE 1.0×'}
-          </span>
-        </div>
-        <div className="progress-bar" style={{ height: 6 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div
+          style={{
+            width: 56,
+            height: 6,
+            borderRadius: 999,
+            background: 'rgba(15, 23, 42, 0.9)',
+            overflow: 'hidden',
+            border: '1px solid rgba(148, 163, 184, 0.25)',
+          }}
+          aria-hidden="true"
+        >
           <div
-            className="progress-bar-fill"
             style={{
               width: `${levelProgressPct}%`,
+              height: '100%',
               background: 'linear-gradient(90deg, #D4AF37, #00E6FF, #10B981)',
             }}
           />
         </div>
+        <button
+          type="button"
+          className={`btn ${audioActive ? 'btn-primary' : 'btn-ghost'}`}
+          onClick={() => setLocalAudioOn((prev) => !prev)}
+          aria-pressed={audioActive}
+          aria-label="Attiva o disattiva audio armonico"
+          style={{ minHeight: 30, padding: '3px 9px', fontSize: '0.72rem' }}
+        >
+          {audioActive ? <Volume2 size={14} /> : <VolumeX size={14} />}
+          <span>{globalMuted ? 'MUTO' : 'TONE'}</span>
+        </button>
       </div>
+    </div>
+  );
 
-      {/* Score / Level / Combo / Correlation HUD */}
-      <div className="telemetry-grid">
-        <div className="telemetry-cell">
-          <span className="telemetry-label">SCORE</span>
-          <span className="telemetry-value" style={{ color: '#00E6FF' }}>
-            {score}
-          </span>
-        </div>
-        <div className="telemetry-cell">
-          <span className="telemetry-label">LEVEL</span>
-          <span className="telemetry-value">
-            {stage.target.level}/{LEVELS.length}
-          </span>
-        </div>
-        <div className="telemetry-cell">
-          <span className="telemetry-label">COMBO</span>
-          <span className="telemetry-value" style={{ color: '#D4AF37' }}>
-            x{combo}
-          </span>
-        </div>
-        <div className="telemetry-cell">
-          <span className="telemetry-label">CORR</span>
-          <span
-            className="telemetry-value"
-            style={{ color: isReadyToLock ? '#10B981' : '#D4AF37' }}
-          >
-            {correlationPct.toFixed(0)}%
-          </span>
-        </div>
-      </div>
-
-      {/* Laboratory Optical Glass & Champagne Gold Oscilloscope Housing */}
-      <div
-        ref={containerRef}
-        className="vu-canvas-wrap"
-        style={{
-          position: 'relative',
-          padding: 8,
-          borderRadius: 14,
-          background: 'linear-gradient(145deg, #2C3E50 0%, #172434 55%, #0B1220 100%)',
-          border: '2px solid rgba(212, 175, 55, 0.72)',
-          boxShadow:
-            'inset 0 1px 0 rgba(246, 226, 156, 0.35), 0 10px 26px rgba(0, 0, 0, 0.55)',
-        }}
-      >
-        <canvas
-          ref={canvasRef}
-          className="vu-canvas"
-          style={{
-            height: 214,
-            touchAction: 'none',
-            cursor: 'grab',
-            borderRadius: 8,
-            boxShadow: 'inset 0 0 18px rgba(0, 0, 0, 0.8)',
-          }}
-          onPointerDown={(e) => {
-            if (lockFrozenRef.current || levelModal) return;
-            e.preventDefault();
-            e.currentTarget.setPointerCapture(e.pointerId);
-            dragPointerIdRef.current = e.pointerId;
-            dragStartRef.current = {
-              x: e.clientX,
-              y: e.clientY,
-              phase: userPhaseDeg,
-              amp: userAmp,
-            };
-          }}
-          onPointerMove={(e) => {
-            if (dragPointerIdRef.current !== e.pointerId || !dragStartRef.current) return;
-            e.preventDefault();
-            const dx = e.clientX - dragStartRef.current.x;
-            const dy = e.clientY - dragStartRef.current.y;
-            const { width, height } = sizeRef.current;
-
-            const nextPhase = Math.round(
-              wrapDeg(dragStartRef.current.phase + (dx / Math.max(180, width)) * 360),
-            );
-            const nextAmp = Number(
-              clamp(
-                dragStartRef.current.amp - (dy / Math.max(120, height)) * 0.9,
-                0.25,
-                1.05,
-              ).toFixed(2),
-            );
-            setUserPhaseDeg(nextPhase);
-            setUserAmp(nextAmp);
-          }}
-          onPointerUp={(e) => {
-            if (dragPointerIdRef.current !== e.pointerId) return;
-            dragPointerIdRef.current = null;
-            dragStartRef.current = null;
-          }}
-          onPointerCancel={(e) => {
-            if (dragPointerIdRef.current !== e.pointerId) return;
-            dragPointerIdRef.current = null;
-            dragStartRef.current = null;
-          }}
-        />
-
-        {levelModal && (
-          <div
-            style={{
-              position: 'absolute',
-              inset: 8,
-              borderRadius: 10,
-              background: 'rgba(11, 18, 32, 0.92)',
-              border: '1.5px solid rgba(16, 185, 129, 0.78)',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 8,
-              padding: 14,
-              textAlign: 'center',
-              backdropFilter: 'blur(5px)',
-            }}
-          >
-            <div className="row" style={{ color: '#10B981', fontWeight: 800, fontSize: '1.05rem' }}>
-              {levelModal.isCampaignWin ? <Trophy size={20} /> : <Sparkles size={20} />}
-              <span>
-                {levelModal.isCampaignWin
-                  ? 'MASTER HARMONIC LOCK COMPLETATO!'
-                  : `LIVELLO ${levelModal.completedLevel}/5 COMPLETATO!`}
-              </span>
-            </div>
-            <div className="mono" style={{ fontSize: '0.8rem', color: '#E2E8F0' }}>
-              PRECISIONE {levelModal.accuracy.toFixed(1)}% · BONUS +{levelModal.gained} PT
-            </div>
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={handleNextLevel}
-              style={{ minHeight: 44, padding: '8px 18px', fontWeight: 700 }}
-            >
-              <span>
-                {levelModal.isCampaignWin ? 'NUOVA SFIDA RANDOM' : `LIVELLO ${levelModal.completedLevel + 1}`}
-              </span>
-              <ChevronRight size={17} />
-            </button>
-          </div>
-        )}
-      </div>
-
-      {/* 4 Live Illuminated 8-Way Axis Indicators (Gold / Cyan) */}
+  const benchControls = (
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 8,
+        padding: '10px 12px',
+        borderRadius: 14,
+        background:
+          'linear-gradient(180deg, rgba(30, 41, 59, 0.94) 0%, rgba(15, 23, 42, 0.98) 100%)',
+        border: '1.5px solid rgba(212, 175, 55, 0.38)',
+        boxShadow: '0 10px 28px rgba(2, 6, 14, 0.6), inset 0 1px 0 rgba(246, 226, 156, 0.14)',
+      }}
+    >
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
-          gap: 6,
+          gridTemplateColumns: 'repeat(4, minmax(0, 1fr)) minmax(76px, 0.95fr)',
+          gap: 8,
+          alignItems: 'center',
         }}
       >
-        {axisCards.map((card) => {
-          const isActive = activeAxis?.axis === card.id;
-          const activeColor = card.accent === 'cyan' ? '#00E6FF' : '#D4AF37';
-          const activeGlow =
-            card.accent === 'cyan'
-              ? '0 0 14px rgba(0, 230, 255, 0.45), inset 0 1px 0 rgba(255,255,255,0.22)'
-              : '0 0 14px rgba(212, 175, 55, 0.45), inset 0 1px 0 rgba(255,245,200,0.25)';
+        <RotaryKnob
+          label="AMP"
+          value={userAmp}
+          min={0.25}
+          max={1.05}
+          step={0.01}
+          defaultValue={stage.initialUser.amp}
+          accent="cyan"
+          size={62}
+          formatValue={(v) => `${Math.round(v * 100)}%`}
+          onChange={(next) => {
+            if (lockFrozenRef.current || paused) return;
+            setUserAmp(next);
+          }}
+        />
+        <RotaryKnob
+          label="FREQ"
+          value={userFreq}
+          min={0.8}
+          max={3.2}
+          step={0.01}
+          defaultValue={stage.initialUser.freq}
+          accent="gold"
+          size={62}
+          formatValue={(v) => `${v.toFixed(2)}×`}
+          onChange={(next) => {
+            if (lockFrozenRef.current || paused) return;
+            setUserFreq(next);
+          }}
+        />
+        <RotaryKnob
+          label="FASE"
+          value={userPhaseDeg}
+          min={-180}
+          max={180}
+          step={1}
+          unit="°"
+          defaultValue={stage.initialUser.phaseDeg}
+          accent="cyan"
+          size={62}
+          formatValue={(v) => `${Math.round(v) > 0 ? `+${Math.round(v)}` : Math.round(v)}`}
+          onChange={(next) => {
+            if (lockFrozenRef.current || paused) return;
+            setUserPhaseDeg(Math.round(next));
+          }}
+        />
+        <RotaryKnob
+          label={levelDef.hasHarmonic3 ? 'HARM 2+3' : 'HARM'}
+          value={userHarmonic}
+          min={0}
+          max={0.5}
+          step={0.01}
+          defaultValue={stage.initialUser.harmonic}
+          accent="gold"
+          size={62}
+          formatValue={(v) => `${Math.round(v * 100)}%`}
+          onChange={(next) => {
+            if (lockFrozenRef.current || paused) return;
+            setUserHarmonic(next);
+          }}
+        />
 
-          return (
-            <div
-              key={card.id}
-              className="mono"
-              style={{
-                padding: '7px 5px',
-                borderRadius: 10,
-                background: isActive
-                  ? card.accent === 'cyan'
-                    ? 'linear-gradient(180deg, rgba(0, 230, 255, 0.2), rgba(11, 18, 32, 0.96))'
-                    : 'linear-gradient(180deg, rgba(212, 175, 55, 0.24), rgba(11, 18, 32, 0.96))'
-                  : 'linear-gradient(180deg, #172434, #0B1220)',
-                border: `1.5px solid ${isActive ? activeColor : 'rgba(212, 175, 55, 0.24)'}`,
-                boxShadow: isActive ? activeGlow : 'inset 0 1px 0 rgba(255,255,255,0.06)',
-                textAlign: 'center',
-                transition: 'all 90ms ease',
-              }}
-            >
-              <div
-                style={{
-                  fontSize: '0.66rem',
-                  fontWeight: 800,
-                  color: isActive ? activeColor : '#94A3B8',
-                  letterSpacing: '0.02em',
-                }}
-              >
-                {card.glyph} {card.label}
-                {isActive ? (activeAxis.sign > 0 ? ' +' : ' -') : ''}
-              </div>
-              <div
-                style={{
-                  fontSize: '0.78rem',
-                  fontWeight: 800,
-                  color: isActive ? '#E2E8F0' : card.accent === 'cyan' ? '#67E8F9' : '#F6E29C',
-                  marginTop: 2,
-                }}
-              >
-                {card.value}
-              </div>
-            </div>
-          );
-        })}
+        <button
+          type="button"
+          onClick={handleAttemptLock}
+          disabled={paused || Boolean(levelModal)}
+          className="mono"
+          style={{
+            height: '100%',
+            minHeight: 92,
+            borderRadius: 12,
+            border: isReadyToLock
+              ? '2px solid #10B981'
+              : bannerState === 'miss'
+                ? '2px solid #EF4444'
+                : '2px solid rgba(0, 230, 255, 0.55)',
+            background: isReadyToLock
+              ? 'linear-gradient(180deg, rgba(16, 185, 129, 0.92), rgba(5, 150, 105, 0.98))'
+              : bannerState === 'miss'
+                ? 'linear-gradient(180deg, rgba(239, 68, 68, 0.32), rgba(127, 29, 29, 0.65))'
+                : 'linear-gradient(180deg, rgba(0, 230, 255, 0.2), rgba(11, 18, 32, 0.95))',
+            color: isReadyToLock ? '#04120C' : '#E2E8F0',
+            boxShadow: isReadyToLock
+              ? '0 0 22px rgba(16, 185, 129, 0.55), inset 0 1px 0 rgba(255,255,255,0.35)'
+              : '0 4px 14px rgba(0,0,0,0.45)',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 5,
+            fontWeight: 900,
+            fontSize: '0.82rem',
+            letterSpacing: '0.06em',
+            cursor: 'pointer',
+            touchAction: 'manipulation',
+            transition: 'all 120ms ease',
+          }}
+        >
+          {isReadyToLock ? <Sparkles size={20} /> : <Lock size={19} />}
+          <span>LOCK</span>
+          <span style={{ fontSize: '0.64rem', opacity: 0.85 }}>
+            {correlationPct.toFixed(0)}%
+          </span>
+        </button>
       </div>
 
-      {/* Status Banner */}
+      {/* Compact Oscilloscope Status Strip */}
       <div
-        className={`status-banner ${
-          bannerState === 'locked' || isReadyToLock
-            ? 'status-ok badge-success'
-            : bannerState === 'miss'
-              ? 'status-err badge-danger'
-              : 'status-warn badge-amber'
-        }`}
+        className="mono"
         style={{
-          padding: '8px 12px',
-          borderRadius: 'var(--radius-sm)',
-          border: `1px solid ${
-            bannerState === 'locked' || isReadyToLock
-              ? 'rgba(16, 185, 129, 0.55)'
-              : bannerState === 'miss'
-                ? 'rgba(239, 68, 68, 0.5)'
-                : 'rgba(212, 175, 55, 0.48)'
-          }`,
-          background:
-            bannerState === 'locked' || isReadyToLock
-              ? 'rgba(16, 185, 129, 0.14)'
-              : bannerState === 'miss'
-                ? 'rgba(239, 68, 68, 0.14)'
-                : 'rgba(212, 175, 55, 0.12)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
           gap: 8,
-          fontSize: '0.8rem',
-          fontWeight: 600,
+          fontSize: '0.72rem',
+          color:
+            bannerState === 'locked' || isReadyToLock
+              ? '#6EE7B7'
+              : bannerState === 'miss'
+                ? '#FCA5A5'
+                : '#CBD5E1',
+          padding: '2px 4px',
         }}
       >
-        <span className="row" style={{ gap: 6 }}>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
           {bannerState === 'locked' ? (
             <>
-              <Sparkles size={15} />
-              <span>PHASE LOCKED ✓ — Livello {stage.target.level} superato!</span>
+              <Sparkles size={13} />
+              <span>PHASE LOCKED ✓ — Onda stazionaria agganciata!</span>
             </>
           ) : bannerState === 'miss' ? (
             <>
-              <Zap size={15} />
+              <Zap size={13} />
               <span>Serve ≥ {LOCK_THRESHOLD_PCT}% di correlazione per il LOCK</span>
             </>
           ) : isReadyToLock ? (
             <>
-              <Sparkles size={15} />
-              <span>In fase! Premi LOCK [A] per confermare</span>
+              <Sparkles size={13} />
+              <span>In fase! Premi LOCK per sincronizzare!</span>
             </>
           ) : (
-            <span>Usa gli 8 settori del joypad · tieni FINE (0.28×) per rifinire</span>
+            <span>Trascina sullo schermo (↔ Fase, ↕ Amp) o ruota le 4 manopole (Shift = fine)</span>
           )}
         </span>
-        <span className="mono">{correlationPct.toFixed(1)}%</span>
       </div>
-
-      {/* 8-Way Virtual Joypad */}
-      <VirtualJoypad
-        mode="8way"
-        labelA="LOCK"
-        toneA="cyan"
-        labelB="FINE"
-        toneB="amber"
-        onChange={handleJoypadChange}
-        onPressA={handleAttemptLock}
-      />
     </div>
+  );
+
+  return (
+    <ArcadeStage
+      title="Phase Lock"
+      subtitle={`Oscilloscopio da Banco · ${levelDef.subtitle}`}
+      tutorialHint="Trascina le forme d’onda sullo schermo CRT (↔ Fase, ↕ Amp) o usa le 4 manopole, poi premi LOCK ≥ 94%."
+      paused={paused}
+      onTogglePause={() => setPaused((prev) => !prev)}
+      onRestart={handleReset}
+      hudTop={hudTop}
+      overlayControls={benchControls}
+    >
+      {/* Tektronix / Hanmatek Bench Oscilloscope Chassis */}
+      <div
+        style={{
+          position: 'relative',
+          width: '100%',
+          height: '100%',
+          minHeight: 238,
+          padding: 10,
+          borderRadius: 14,
+          background:
+            'linear-gradient(160deg, #334155 0%, #1E293B 45%, #0F172A 100%)',
+          border: '2px solid rgba(212, 175, 55, 0.65)',
+          boxShadow:
+            'inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 12px 30px rgba(0, 0, 0, 0.55)',
+          display: 'flex',
+          flexDirection: 'column',
+          boxSizing: 'border-box',
+        }}
+      >
+        {/* Top Bezel Instrument Markings */}
+        <div
+          className="mono"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            fontSize: '0.66rem',
+            fontWeight: 800,
+            letterSpacing: '0.06em',
+            color: '#94A3B8',
+            padding: '0 6px 6px',
+          }}
+        >
+          <span style={{ color: '#F6E29C' }}>BDS-2500 DIGITAL STORAGE OSCILLOSCOPE</span>
+          <span>100 MHz · 1 GS/s · {isDraggingWave ? 'DIRECT DRAG' : 'TRIG: AUTO'}</span>
+        </div>
+
+        {/* Recessed Phosphor CRT Viewport */}
+        <div
+          ref={containerRef}
+          style={{
+            position: 'relative',
+            flex: '1 1 auto',
+            minHeight: 204,
+            borderRadius: 10,
+            overflow: 'hidden',
+            background: '#03070E',
+            border: '2px solid #0B1220',
+            boxShadow: 'inset 0 0 24px rgba(0, 0, 0, 0.92)',
+          }}
+        >
+          <canvas
+            ref={canvasRef}
+            style={{
+              display: 'block',
+              width: '100%',
+              height: '100%',
+              touchAction: 'none',
+              cursor: isDraggingWave ? 'grabbing' : 'grab',
+            }}
+            onPointerDown={(e) => {
+              if (lockFrozenRef.current || levelModal || paused) return;
+              e.preventDefault();
+              e.currentTarget.setPointerCapture(e.pointerId);
+              dragPointerIdRef.current = e.pointerId;
+              setIsDraggingWave(true);
+              dragStartRef.current = {
+                x: e.clientX,
+                y: e.clientY,
+                phase: userPhaseDeg,
+                amp: userAmp,
+              };
+            }}
+            onPointerMove={(e) => {
+              if (dragPointerIdRef.current !== e.pointerId || !dragStartRef.current) return;
+              e.preventDefault();
+              const dx = e.clientX - dragStartRef.current.x;
+              const dy = e.clientY - dragStartRef.current.y;
+              const { width, height } = sizeRef.current;
+
+              const nextPhase = Math.round(
+                wrapDeg(dragStartRef.current.phase + (dx / Math.max(180, width)) * 360),
+              );
+              const nextAmp = Number(
+                clamp(
+                  dragStartRef.current.amp - (dy / Math.max(120, height)) * 0.9,
+                  0.25,
+                  1.05,
+                ).toFixed(2),
+              );
+              setUserPhaseDeg(nextPhase);
+              setUserAmp(nextAmp);
+            }}
+            onPointerUp={(e) => {
+              if (dragPointerIdRef.current !== e.pointerId) return;
+              dragPointerIdRef.current = null;
+              dragStartRef.current = null;
+              setIsDraggingWave(false);
+            }}
+            onPointerCancel={(e) => {
+              if (dragPointerIdRef.current !== e.pointerId) return;
+              dragPointerIdRef.current = null;
+              dragStartRef.current = null;
+              setIsDraggingWave(false);
+            }}
+          />
+
+          {paused && !levelModal && (
+            <div
+              style={{
+                position: 'absolute',
+                inset: 0,
+                background: 'rgba(3, 7, 14, 0.72)',
+                backdropFilter: 'blur(4px)',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 8,
+              }}
+            >
+              <span
+                className="mono"
+                style={{
+                  fontSize: '1.1rem',
+                  fontWeight: 900,
+                  color: '#00E6FF',
+                  letterSpacing: '0.12em',
+                }}
+              >
+                OSCILLOSCOPIO IN PAUSA
+              </span>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => setPaused(false)}
+                style={{ minHeight: 40, padding: '6px 16px', fontWeight: 700 }}
+              >
+                Riprendi
+              </button>
+            </div>
+          )}
+
+          {levelModal && (
+            <div
+              style={{
+                position: 'absolute',
+                inset: 10,
+                borderRadius: 10,
+                background: 'rgba(6, 12, 22, 0.9)',
+                border: '1.5px solid rgba(16, 185, 129, 0.82)',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 8,
+                padding: 14,
+                textAlign: 'center',
+                backdropFilter: 'blur(5px)',
+              }}
+            >
+              <div className="row" style={{ color: '#10B981', fontWeight: 800, fontSize: '1.05rem' }}>
+                {levelModal.isCampaignWin ? <Trophy size={20} /> : <Sparkles size={20} />}
+                <span>
+                  {levelModal.isCampaignWin
+                    ? 'MASTER HARMONIC LOCK COMPLETATO!'
+                    : `LIVELLO ${levelModal.completedLevel}/5 COMPLETATO!`}
+                </span>
+              </div>
+              <div className="mono" style={{ fontSize: '0.8rem', color: '#E2E8F0' }}>
+                PRECISIONE {levelModal.accuracy.toFixed(1)}% · BONUS +{levelModal.gained} PT
+              </div>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={handleNextLevel}
+                style={{ minHeight: 44, padding: '8px 18px', fontWeight: 700 }}
+              >
+                <span>
+                  {levelModal.isCampaignWin
+                    ? 'NUOVA SFIDA RANDOM'
+                    : `LIVELLO ${levelModal.completedLevel + 1}`}
+                </span>
+                <ChevronRight size={17} />
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    </ArcadeStage>
   );
 }

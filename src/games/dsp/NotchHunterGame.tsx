@@ -2,8 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bomb,
   ChevronRight,
-  Crosshair,
-  RotateCcw,
   ShieldCheck,
   Sparkles,
   Trophy,
@@ -11,7 +9,9 @@ import {
   VolumeX,
   Zap,
 } from 'lucide-react';
-import { VirtualJoypad, type JoypadState } from '../../components/VirtualJoypad';
+import { ArcadeStage } from '../../components/ArcadeStage';
+import { RotaryKnob } from '../../components/RotaryKnob';
+import { pollPrimaryGamepad } from '../../hooks/useGamepad';
 import { ChiptuneSynth } from '../../utils/chiptune';
 import { isGlobalAudioMuted, subscribeGlobalAudioMuted } from '../../utils/audioSettings';
 
@@ -49,13 +49,13 @@ interface LaserBeamFx {
   isBomb?: boolean;
 }
 
-interface ZapRingFx {
+interface ImplosionFx {
   x: number;
   y: number;
   life: number;
   maxLife: number;
   color: string;
-  maxRadius?: number;
+  maxRadius: number;
 }
 
 interface SparkParticle {
@@ -69,17 +69,11 @@ interface SparkParticle {
   size: number;
 }
 
-interface QPreset {
-  id: 'narrow' | 'medium' | 'wide';
-  label: string;
-  q: number;
-}
-
 const LEVELS: readonly LevelDef[] = [
   {
     level: 1,
     title: 'Fischi Fissi',
-    subtitle: '1 picco alla volta: centra il fischio e premi ZAP.',
+    subtitle: 'Trascina la maniglia oro sul picco pulsante e premi ZAP.',
     totalToClear: 3,
     maxSimultaneous: 1,
     sweepMode: false,
@@ -119,19 +113,13 @@ const LEVELS: readonly LevelDef[] = [
   {
     level: 5,
     title: 'Room Storm',
-    subtitle: 'Ondate veloci! Carica e attiva [B: Q-BOMB] per azzerare la banda.',
+    subtitle: 'Ondate veloci! Carica e attiva Q-BOMB per azzerare la banda.',
     totalToClear: 7,
     maxSimultaneous: 3,
     sweepMode: true,
     harmonicCascade: true,
     roomStorm: true,
   },
-];
-
-const Q_PRESETS: readonly QPreset[] = [
-  { id: 'narrow', label: 'Q14', q: 14 },
-  { id: 'medium', label: 'Q7.5', q: 7.5 },
-  { id: 'wide', label: 'Q3.5', q: 3.5 },
 ];
 
 const FS_HZ = 48000;
@@ -141,8 +129,8 @@ const DB_MIN = -54;
 const DB_MAX = 6;
 const CLIP_LIMIT_DB = 0;
 const SUPPRESS_THRESHOLD_DB = -18;
-const BIN_COUNT = 160;
-const BAR_COUNT = 48;
+const BIN_COUNT = 180;
+const BAR_COUNT = 56;
 const FREQ_TICKS = [200, 500, 1000, 2000, 4000, 8000] as const;
 
 function clamp(v: number, min: number, max: number): number {
@@ -210,7 +198,6 @@ function createRandomPeak(
 ): DynamicPeak {
   let baseFreqHz = forcedFreqHz ?? 1000;
   if (forcedFreqHz === undefined) {
-    // Pick a log-uniform frequency separated from existing peaks
     for (let attempt = 0; attempt < 8; attempt += 1) {
       const u = 0.1 + Math.random() * 0.8;
       const candidate = Math.round(normToFreqHz(u));
@@ -267,18 +254,18 @@ function waterfallColorForDb(db: number): [number, number, number] {
   const t = clamp((db - DB_MIN) / (DB_MAX - DB_MIN), 0, 1);
   if (t < 0.28) {
     const k = t / 0.28;
-    return [Math.round(6 + k * 8), Math.round(14 + k * 42), Math.round(32 + k * 78)];
+    return [Math.round(5 + k * 7), Math.round(12 + k * 34), Math.round(28 + k * 62)];
   }
   if (t < 0.56) {
     const k = (t - 0.28) / 0.28;
-    return [Math.round(14 + k * 18), Math.round(56 + k * 145), Math.round(110 + k * 100)];
+    return [Math.round(12 + k * 20), Math.round(46 + k * 140), Math.round(90 + k * 105)];
   }
   if (t < 0.8) {
     const k = (t - 0.56) / 0.24;
-    return [Math.round(32 + k * 213), Math.round(201 - k * 40), Math.round(210 - k * 180)];
+    return [Math.round(32 + k * 213), Math.round(186 - k * 30), Math.round(195 - k * 165)];
   }
   const k = (t - 0.8) / 0.2;
-  return [245, Math.round(161 - k * 105), Math.round(30 + k * 68)];
+  return [245, Math.round(156 - k * 100), Math.round(30 + k * 68)];
 }
 
 export function NotchHunterGame() {
@@ -287,20 +274,21 @@ export function NotchHunterGame() {
   const [clearedInLevel, setClearedInLevel] = useState<number>(0);
   const [headroomPct, setHeadroomPct] = useState<number>(100);
   const [notchNorm, setNotchNorm] = useState<number>(0.44);
-  const [qPresetIdx, setQPresetIdx] = useState<number>(1);
+  const [qFactor, setQFactor] = useState<number>(7.5);
+  const [paused, setPaused] = useState<boolean>(false);
+  const [isDraggingFilter, setIsDraggingFilter] = useState<boolean>(false);
   const [localAudioOn, setLocalAudioOn] = useState<boolean>(true);
   const [globalMuted, setGlobalMuted] = useState<boolean>(() => isGlobalAudioMuted());
   const [activePeakCount, setActivePeakCount] = useState<number>(1);
   const [bombChargePct, setBombChargePct] = useState<number>(100);
   const [statusMsg, setStatusMsg] = useState<string>(
-    'Centra il fischio rosso sullo spettro e premi ZAP!',
+    'Trascina la maniglia dorata sul picco rosso e premi ZAP!',
   );
   const [levelBanner, setLevelBanner] = useState<{
     completedLevel: number;
     isVictory: boolean;
   } | null>(null);
 
-  const qPreset = Q_PRESETS[qPresetIdx];
   const levelDef = LEVELS[levelNum - 1];
   const notchHz = useMemo(() => normToFreqHz(notchNorm), [notchNorm]);
   const audioActive = localAudioOn && !globalMuted;
@@ -308,24 +296,20 @@ export function NotchHunterGame() {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const waterfallCanvasRef = useRef<HTMLCanvasElement | null>(null);
-  const sizeRef = useRef<{ width: number; height: number }>({ width: 340, height: 224 });
+  const sizeRef = useRef<{ width: number; height: number }>({ width: 520, height: 260 });
 
   const synthRef = useRef<ChiptuneSynth | null>(null);
-  const joypadRef = useRef<JoypadState>({
-    up: false,
-    down: false,
-    left: false,
-    right: false,
-    x: 0,
-    y: 0,
-    actionA: false,
-    actionB: false,
+  const keyNavRef = useRef<{ left: boolean; right: boolean }>({ left: false, right: false });
+  const prevGamepadBtnRef = useRef<{ a: boolean; b: boolean; pause: boolean }>({
+    a: false,
+    b: false,
+    pause: false,
   });
 
   const nextPeakIdRef = useRef<number>(2);
   const peaksRef = useRef<DynamicPeak[]>([createRandomPeak(1, LEVELS[0], [])]);
   const lasersRef = useRef<LaserBeamFx[]>([]);
-  const ringsRef = useRef<ZapRingFx[]>([]);
+  const implosionsRef = useRef<ImplosionFx[]>([]);
   const particlesRef = useRef<SparkParticle[]>([]);
   const dragPointerRef = useRef<number | null>(null);
 
@@ -336,18 +320,19 @@ export function NotchHunterGame() {
     spawnedInLevel: 1,
     headroomPct: 100,
     notchNorm: 0.44,
-    qFactor: qPreset.q,
+    qFactor: 7.5,
     elapsedSec: 0,
     softResetFlash: 0,
     bombCharge: 100,
     bombFlash: 0,
     pausedForLevelModal: false,
+    paused: false,
     spawnCooldown: 0.4,
   });
 
-  simRef.current.qFactor = qPreset.q;
+  simRef.current.qFactor = qFactor;
+  simRef.current.paused = paused;
 
-  // ChiptuneSynth music ('dsp-chill') + SFX active by default, respecting global mute
   useEffect(() => {
     const synth = new ChiptuneSynth();
     synthRef.current = synth;
@@ -363,16 +348,17 @@ export function NotchHunterGame() {
   }, []);
 
   useEffect(() => {
-    synthRef.current?.setLocalMuted(!localAudioOn);
-  }, [localAudioOn]);
+    synthRef.current?.setLocalMuted(!localAudioOn || paused);
+  }, [localAudioOn, paused]);
 
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
     const updateSize = () => {
       const rect = el.getBoundingClientRect();
-      const width = Math.max(250, Math.floor(rect.width - 16));
-      sizeRef.current = { width, height: 224 };
+      const width = Math.max(260, Math.floor(rect.width));
+      const height = Math.max(200, Math.floor(rect.height));
+      sizeRef.current = { width, height };
     };
     updateSize();
     if (typeof ResizeObserver === 'undefined') {
@@ -384,19 +370,19 @@ export function NotchHunterGame() {
     return () => observer.disconnect();
   }, []);
 
-  const spawnZapParticles = useCallback((x: number, y: number, color: string, count = 16) => {
+  const spawnImplosionParticles = useCallback((x: number, y: number, color: string, count = 22) => {
     for (let i = 0; i < count; i += 1) {
       const ang = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.35;
-      const spd = 45 + Math.random() * 130;
+      const spd = 55 + Math.random() * 155;
       particlesRef.current.push({
         x,
         y,
         vx: Math.cos(ang) * spd,
         vy: Math.sin(ang) * spd,
         life: 0,
-        maxLife: 0.38 + Math.random() * 0.28,
+        maxLife: 0.42 + Math.random() * 0.28,
         color,
-        size: 1.8 + Math.random() * 2.2,
+        size: 1.8 + Math.random() * 2.4,
       });
     }
   }, []);
@@ -424,7 +410,7 @@ export function NotchHunterGame() {
     sim.spawnedInLevel = initialCount;
     peaksRef.current = fresh;
     lasersRef.current = [];
-    ringsRef.current = [];
+    implosionsRef.current = [];
     particlesRef.current = [];
 
     setLevelNum(lvlNum);
@@ -453,8 +439,8 @@ export function NotchHunterGame() {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
-    const padL = 8;
-    const padR = 8;
+    const padL = 10;
+    const padR = 10;
     const plotW = Math.max(100, rect.width - padL - padR);
     const u = clamp((clientX - rect.left - padL) / plotW, 0, 1);
     simRef.current.notchNorm = u;
@@ -463,18 +449,18 @@ export function NotchHunterGame() {
 
   const handleZap = useCallback(() => {
     const sim = simRef.current;
-    if (sim.pausedForLevelModal) return;
+    if (sim.pausedForLevelModal || sim.paused) return;
 
     const { width, height } = sizeRef.current;
-    const padL = 8;
-    const padR = 8;
-    const padT = 14;
-    const padB = 22;
+    const padL = 10;
+    const padR = 10;
+    const padT = 16;
+    const padB = 24;
     const plotW = width - padL - padR;
     const plotH = height - padT - padB;
     const crosshairX = padL + sim.notchNorm * plotW;
     const currentNotchHz = normToFreqHz(sim.notchNorm);
-    const captureHalfWidthNorm = sim.qFactor <= 4 ? 0.115 : sim.qFactor <= 8 ? 0.08 : 0.058;
+    const captureHalfWidthNorm = sim.qFactor <= 4.5 ? 0.115 : sim.qFactor <= 9 ? 0.08 : 0.058;
 
     let hitCount = 0;
     const remaining: DynamicPeak[] = [];
@@ -490,14 +476,15 @@ export function NotchHunterGame() {
         const dbNorm = (clamp(peak.currentDb, DB_MIN, DB_MAX) - DB_MIN) / (DB_MAX - DB_MIN);
         const px = padL + peakNorm * plotW;
         const py = padT + plotH * (1 - dbNorm);
-        ringsRef.current.push({
+        implosionsRef.current.push({
           x: px,
           y: py,
           life: 0,
-          maxLife: 0.45,
-          color: '#22d3ee',
+          maxLife: 0.52,
+          color: peak.isHarmonicChild ? '#F472B6' : '#00E6FF',
+          maxRadius: 42,
         });
-        spawnZapParticles(px, py, peak.isHarmonicChild ? '#f472b6' : '#fbbf24', 18);
+        spawnImplosionParticles(px, py, peak.isHarmonicChild ? '#F472B6' : '#F6E29C', 24);
       } else {
         remaining.push(peak);
       }
@@ -506,7 +493,7 @@ export function NotchHunterGame() {
     lasersRef.current.push({
       x: crosshairX,
       life: 0,
-      maxLife: 0.25,
+      maxLife: 0.28,
       hit: hitCount > 0,
     });
 
@@ -534,27 +521,31 @@ export function NotchHunterGame() {
         peaksRef.current = [];
         completeCurrentLevel();
       } else {
-        setStatusMsg(`ZAP! +${points} pt · ${Math.max(0, lvl.totalToClear - sim.clearedInLevel)} rimasti`);
+        setStatusMsg(
+          `ZAP! +${points} pt · ${Math.max(0, lvl.totalToClear - sim.clearedInLevel)} rimasti`,
+        );
       }
     } else {
-      setStatusMsg('Fuori bersaglio: centra il picco rosso col mirino cyan!');
+      setStatusMsg('Fuori bersaglio: trascina la maniglia oro sul picco rosso!');
     }
-  }, [completeCurrentLevel, spawnZapParticles]);
+  }, [completeCurrentLevel, spawnImplosionParticles]);
 
   const handleTriggerQBomb = useCallback(() => {
     const sim = simRef.current;
-    if (sim.pausedForLevelModal) return;
+    if (sim.pausedForLevelModal || sim.paused) return;
     if (sim.bombCharge < 100) {
-      setStatusMsg(`Q-BOMB in carica (${Math.round(sim.bombCharge)}%) — zappa picchi per ricaricare!`);
+      setStatusMsg(
+        `Q-BOMB in carica (${Math.round(sim.bombCharge)}%) — elimina picchi per ricaricare!`,
+      );
       synthRef.current?.playBlip(false);
       return;
     }
 
     const { width, height } = sizeRef.current;
-    const padL = 8;
-    const padR = 8;
-    const padT = 14;
-    const padB = 22;
+    const padL = 10;
+    const padR = 10;
+    const padT = 16;
+    const padB = 24;
     const plotW = width - padL - padR;
     const plotH = height - padT - padB;
 
@@ -565,15 +556,15 @@ export function NotchHunterGame() {
       const dbNorm = (clamp(peak.currentDb, DB_MIN, DB_MAX) - DB_MIN) / (DB_MAX - DB_MIN);
       const px = padL + peakNorm * plotW;
       const py = padT + plotH * (1 - dbNorm);
-      ringsRef.current.push({
+      implosionsRef.current.push({
         x: px,
         y: py,
         life: 0,
         maxLife: 0.65,
-        color: '#a855f7',
-        maxRadius: 54,
+        color: '#A855F7',
+        maxRadius: 58,
       });
-      spawnZapParticles(px, py, '#22d3ee', 22);
+      spawnImplosionParticles(px, py, '#00E6FF', 26);
     }
 
     lasersRef.current.push({
@@ -606,24 +597,47 @@ export function NotchHunterGame() {
     } else {
       setStatusMsg(`Q-BOMB DETONATA! Banda azzerata (+${pts} pt)`);
     }
-  }, [completeCurrentLevel, spawnZapParticles]);
+  }, [completeCurrentLevel, spawnImplosionParticles]);
 
-  const handleCycleQ = useCallback(() => {
-    setQPresetIdx((prev) => {
-      const next = (prev + 1) % Q_PRESETS.length;
-      synthRef.current?.playBlip(false);
-      return next;
-    });
-  }, []);
+  // Keyboard support for sweeping + ZAP + Q-BOMB
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (document.activeElement?.getAttribute('role') === 'slider') return;
 
-  const handlePressB = useCallback(() => {
-    const lvl = LEVELS[simRef.current.levelNum - 1];
-    if (lvl.roomStorm) {
-      handleTriggerQBomb();
-    } else {
-      handleCycleQ();
-    }
-  }, [handleCycleQ, handleTriggerQBomb]);
+      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+        e.preventDefault();
+        keyNavRef.current.left = true;
+      } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+        e.preventDefault();
+        keyNavRef.current.right = true;
+      } else if (e.key === ' ' || e.key === 'z' || e.key === 'Z') {
+        e.preventDefault();
+        handleZap();
+      } else if (e.key === 'x' || e.key === 'X' || e.key === 'b' || e.key === 'B') {
+        if (LEVELS[simRef.current.levelNum - 1].roomStorm) {
+          e.preventDefault();
+          handleTriggerQBomb();
+        }
+      }
+    };
+
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+        keyNavRef.current.left = false;
+      } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+        keyNavRef.current.right = false;
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+    };
+  }, [handleTriggerQBomb, handleZap]);
 
   const handleNextLevel = useCallback(() => {
     if (!levelBanner) return;
@@ -636,19 +650,14 @@ export function NotchHunterGame() {
   }, [initLevelState, levelBanner]);
 
   const handleReset = useCallback(() => {
+    setPaused(false);
     initLevelState(1, true);
     synthRef.current?.playBlip(false);
   }, [initLevelState]);
 
-  const handleJoypadChange = useCallback((next: JoypadState) => {
-    joypadRef.current = next;
-  }, []);
-
-  // Main 60fps simulation + Waterfall + Neon Bars FFT render loop
   useEffect(() => {
     let rafId = 0;
-    const startMs = performance.now();
-    let prevMs = startMs;
+    let prevMs = performance.now();
     let lastHudSyncMs = 0;
     let lastWaterfallMs = 0;
 
@@ -657,158 +666,174 @@ export function NotchHunterGame() {
       prevMs = nowMs;
 
       const sim = simRef.current;
-      sim.elapsedSec = (nowMs - startMs) / 1000;
-      if (sim.softResetFlash > 0) sim.softResetFlash = Math.max(0, sim.softResetFlash - dtSec);
-      if (sim.bombFlash > 0) sim.bombFlash = Math.max(0, sim.bombFlash - dtSec * 1.9);
+      const gp = pollPrimaryGamepad();
+
+      if (gp.pausePressed && !prevGamepadBtnRef.current.pause) {
+        setPaused((p) => !p);
+      }
+      prevGamepadBtnRef.current.pause = gp.pausePressed;
+
+      if (!sim.paused) {
+        if (gp.actionA && !prevGamepadBtnRef.current.a) {
+          handleZap();
+        }
+        if (gp.actionB && !prevGamepadBtnRef.current.b && LEVELS[sim.levelNum - 1].roomStorm) {
+          handleTriggerQBomb();
+        }
+      }
+      prevGamepadBtnRef.current.a = gp.actionA;
+      prevGamepadBtnRef.current.b = gp.actionB;
 
       const lvl = LEVELS[sim.levelNum - 1];
-
-      // 2-way Joypad movement
-      const joy = joypadRef.current;
-      if (joy.x !== 0 && !sim.pausedForLevelModal) {
-        sim.notchNorm = clamp(sim.notchNorm + joy.x * 0.58 * dtSec, 0, 1);
-      }
-
-      const currentNotchHz = normToFreqHz(sim.notchNorm);
       let clippingOverflowDb = 0;
 
-      if (!sim.pausedForLevelModal) {
-        // Passive Q-BOMB recharge in Room Storm
-        if (lvl.roomStorm && sim.bombCharge < 100) {
-          sim.bombCharge = Math.min(100, sim.bombCharge + 9.5 * dtSec);
+      if (!sim.paused) {
+        sim.elapsedSec += dtSec;
+        if (sim.softResetFlash > 0) sim.softResetFlash = Math.max(0, sim.softResetFlash - dtSec);
+        if (sim.bombFlash > 0) sim.bombFlash = Math.max(0, sim.bombFlash - dtSec * 1.9);
+
+        const keyAxis = (keyNavRef.current.right ? 1 : 0) - (keyNavRef.current.left ? 1 : 0);
+        const moveX = keyAxis !== 0 ? keyAxis : gp.x;
+        if (Math.abs(moveX) > 0.05 && !sim.pausedForLevelModal) {
+          sim.notchNorm = clamp(sim.notchNorm + moveX * 0.58 * dtSec, 0, 1);
         }
 
-        // Spawn needed peaks up to maxSimultaneous while clearedInLevel < totalToClear
-        const remainingNeeded = lvl.totalToClear - sim.clearedInLevel;
-        if (peaksRef.current.length < Math.min(lvl.maxSimultaneous, remainingNeeded)) {
-          sim.spawnCooldown -= dtSec;
-          if (sim.spawnCooldown <= 0) {
-            const np = createRandomPeak(nextPeakIdRef.current, lvl, peaksRef.current);
-            nextPeakIdRef.current += 1;
-            peaksRef.current = [...peaksRef.current, np];
-            sim.spawnedInLevel += 1;
-            sim.spawnCooldown = lvl.roomStorm ? 0.35 : 0.65;
-          }
-        }
-
-        // Update peaks, harmonic cascades, and notch suppression
-        const nextPeaks: DynamicPeak[] = [];
-        const newlySpawnedChildren: DynamicPeak[] = [];
-        let suppressedAny = false;
-
-        for (const peak of peaksRef.current) {
-          const centerHz = peakCenterAt(peak, sim.elapsedSec);
-          const notchGain = computeNotchMagSq(centerHz, currentNotchHz, sim.qFactor);
-          const notchAttenDb = -10 * Math.log10(Math.max(1e-4, notchGain));
-
-          if (notchAttenDb > 10) {
-            peak.currentDb -= (3.0 + notchAttenDb * 0.2) * dtSec;
-          } else {
-            peak.currentDb = Math.min(
-              peak.targetDb,
-              peak.currentDb + peak.growthRateDbPerSec * dtSec,
-            );
+        if (!sim.pausedForLevelModal) {
+          if (lvl.roomStorm && sim.bombCharge < 100) {
+            sim.bombCharge = Math.min(100, sim.bombCharge + 9.5 * dtSec);
           }
 
-          // Lv.4 & Lv.5 Harmonic Cascade: spawn 2nd harmonic if fundamental lingers too long
-          if (lvl.harmonicCascade && !peak.cascadeSpawned && peak.cascadeTimerSec > 0) {
-            peak.cascadeTimerSec -= dtSec;
-            if (peak.cascadeTimerSec <= 0) {
-              peak.cascadeSpawned = true;
-              const harmHz = clamp(centerHz * 2, F_MIN_HZ + 120, F_MAX_HZ - 240);
-              const child = createRandomPeak(
-                nextPeakIdRef.current,
-                lvl,
-                peaksRef.current,
-                harmHz,
-                true,
-              );
+          const remainingNeeded = lvl.totalToClear - sim.clearedInLevel;
+          if (peaksRef.current.length < Math.min(lvl.maxSimultaneous, remainingNeeded)) {
+            sim.spawnCooldown -= dtSec;
+            if (sim.spawnCooldown <= 0) {
+              const np = createRandomPeak(nextPeakIdRef.current, lvl, peaksRef.current);
               nextPeakIdRef.current += 1;
-              newlySpawnedChildren.push(child);
-              synthRef.current?.playHit();
-              setStatusMsg(`CASCATA ARMONICA! 2ª armonica generata a ${formatHz(harmHz)}`);
+              peaksRef.current = [...peaksRef.current, np];
+              sim.spawnedInLevel += 1;
+              sim.spawnCooldown = lvl.roomStorm ? 0.35 : 0.65;
             }
           }
 
-          const effectiveDb = peak.currentDb - notchAttenDb * 0.85;
-          if (effectiveDb > CLIP_LIMIT_DB) {
-            clippingOverflowDb += effectiveDb - CLIP_LIMIT_DB + 0.8;
+          const currentNotchHz = normToFreqHz(sim.notchNorm);
+          const nextPeaks: DynamicPeak[] = [];
+          const newlySpawnedChildren: DynamicPeak[] = [];
+          let suppressedAny = false;
+
+          for (const peak of peaksRef.current) {
+            const centerHz = peakCenterAt(peak, sim.elapsedSec);
+            const notchGain = computeNotchMagSq(centerHz, currentNotchHz, sim.qFactor);
+            const notchAttenDb = -10 * Math.log10(Math.max(1e-4, notchGain));
+
+            if (notchAttenDb > 10) {
+              peak.currentDb -= (3.2 + notchAttenDb * 0.22) * dtSec;
+            } else {
+              peak.currentDb = Math.min(
+                peak.targetDb,
+                peak.currentDb + peak.growthRateDbPerSec * dtSec,
+              );
+            }
+
+            if (lvl.harmonicCascade && !peak.cascadeSpawned && peak.cascadeTimerSec > 0) {
+              peak.cascadeTimerSec -= dtSec;
+              if (peak.cascadeTimerSec <= 0) {
+                peak.cascadeSpawned = true;
+                const harmHz = clamp(centerHz * 2, F_MIN_HZ + 120, F_MAX_HZ - 240);
+                const child = createRandomPeak(
+                  nextPeakIdRef.current,
+                  lvl,
+                  peaksRef.current,
+                  harmHz,
+                  true,
+                );
+                nextPeakIdRef.current += 1;
+                newlySpawnedChildren.push(child);
+                synthRef.current?.playHit();
+                setStatusMsg(`CASCATA ARMONICA! 2ª armonica generata a ${formatHz(harmHz)}`);
+              }
+            }
+
+            const effectiveDb = peak.currentDb - notchAttenDb * 0.85;
+            if (effectiveDb > CLIP_LIMIT_DB) {
+              clippingOverflowDb += effectiveDb - CLIP_LIMIT_DB + 0.8;
+            }
+
+            if (peak.currentDb < -34) {
+              suppressedAny = true;
+              sim.score += 100 + sim.levelNum * 20;
+              sim.clearedInLevel += 1;
+              const peakNorm = freqHzToNorm(centerHz);
+              const { width, height } = sizeRef.current;
+              const px = 10 + peakNorm * (width - 20);
+              const py = height * 0.55;
+              implosionsRef.current.push({
+                x: px,
+                y: py,
+                life: 0,
+                maxLife: 0.48,
+                color: '#10B981',
+                maxRadius: 38,
+              });
+              spawnImplosionParticles(px, py, '#4ADE80', 18);
+            } else {
+              nextPeaks.push(peak);
+            }
           }
 
-          if (peak.currentDb < -34) {
-            suppressedAny = true;
-            sim.score += 100 + sim.levelNum * 20;
-            sim.clearedInLevel += 1;
-            const peakNorm = freqHzToNorm(centerHz);
-            const { width, height } = sizeRef.current;
-            const px = 8 + peakNorm * (width - 16);
-            const py = height * 0.55;
-            ringsRef.current.push({
-              x: px,
-              y: py,
-              life: 0,
-              maxLife: 0.42,
-              color: '#22c55e',
-            });
-            spawnZapParticles(px, py, '#4ade80', 14);
+          peaksRef.current =
+            newlySpawnedChildren.length > 0 ? [...nextPeaks, ...newlySpawnedChildren] : nextPeaks;
+
+          if (suppressedAny) {
+            synthRef.current?.playPoint();
+            if (sim.clearedInLevel >= lvl.totalToClear) {
+              peaksRef.current = [];
+              completeCurrentLevel();
+            }
+          }
+
+          if (clippingOverflowDb > 0) {
+            sim.headroomPct = Math.max(
+              0,
+              sim.headroomPct - (5.4 + clippingOverflowDb * 2.2) * dtSec,
+            );
           } else {
-            nextPeaks.push(peak);
+            sim.headroomPct = Math.min(100, sim.headroomPct + 3.4 * dtSec);
+          }
+
+          if (sim.headroomPct <= 0) {
+            sim.headroomPct = 100;
+            sim.softResetFlash = 1.0;
+            const resetPeak = createRandomPeak(nextPeakIdRef.current, lvl, []);
+            nextPeakIdRef.current += 1;
+            peaksRef.current = [resetPeak];
+            setStatusMsg('PROTEZIONE CLIP — Ripartenza morbida anti-stress!');
+            synthRef.current?.playHit();
           }
         }
 
-        if (newlySpawnedChildren.length > 0) {
-          peaksRef.current = [...nextPeaks, ...newlySpawnedChildren];
-        } else {
-          peaksRef.current = nextPeaks;
-        }
-
-        if (suppressedAny) {
-          synthRef.current?.playPoint();
-          if (sim.clearedInLevel >= lvl.totalToClear) {
-            peaksRef.current = [];
-            completeCurrentLevel();
+        lasersRef.current = lasersRef.current.filter((l) => {
+          l.life += dtSec;
+          return l.life < l.maxLife;
+        });
+        implosionsRef.current = implosionsRef.current.filter((r) => {
+          r.life += dtSec;
+          return r.life < r.maxLife;
+        });
+        const aliveParticles: SparkParticle[] = [];
+        for (const p of particlesRef.current) {
+          p.life += dtSec;
+          if (p.life < p.maxLife) {
+            p.x += p.vx * dtSec;
+            p.y += p.vy * dtSec;
+            p.vx *= 0.93;
+            p.vy *= 0.93;
+            aliveParticles.push(p);
           }
         }
-
-        // Headroom drain on clip & gentle recovery
-        if (clippingOverflowDb > 0) {
-          sim.headroomPct = Math.max(0, sim.headroomPct - (5.4 + clippingOverflowDb * 2.2) * dtSec);
-        } else {
-          sim.headroomPct = Math.min(100, sim.headroomPct + 3.4 * dtSec);
-        }
-
-        if (sim.headroomPct <= 0) {
-          sim.headroomPct = 100;
-          sim.softResetFlash = 1.0;
-          const resetPeak = createRandomPeak(nextPeakIdRef.current, lvl, []);
-          nextPeakIdRef.current += 1;
-          peaksRef.current = [resetPeak];
-          setStatusMsg('PROTEZIONE CLIP — Ripartenza morbida anti-stress!');
-          synthRef.current?.playHit();
-        }
+        particlesRef.current = aliveParticles;
       }
 
-      // Advance FX
-      lasersRef.current = lasersRef.current.filter((l) => {
-        l.life += dtSec;
-        return l.life < l.maxLife;
-      });
-      ringsRef.current = ringsRef.current.filter((r) => {
-        r.life += dtSec;
-        return r.life < r.maxLife;
-      });
-      const aliveParticles: SparkParticle[] = [];
-      for (const p of particlesRef.current) {
-        p.life += dtSec;
-        if (p.life < p.maxLife) {
-          p.x += p.vx * dtSec;
-          p.y += p.vy * dtSec;
-          p.vx *= 0.94;
-          p.vy *= 0.94;
-          aliveParticles.push(p);
-        }
-      }
-      particlesRef.current = aliveParticles;
+      const currentNotchHz = normToFreqHz(sim.notchNorm);
 
       if (nowMs - lastHudSyncMs >= 55) {
         lastHudSyncMs = nowMs;
@@ -827,8 +852,8 @@ export function NotchHunterGame() {
         const u = i / (BIN_COUNT - 1);
         const f = normToFreqHz(u);
         const shimmer =
-          0.65 * Math.sin(sim.elapsedSec * 7.8 + i * 0.45) +
-          0.38 * Math.cos(sim.elapsedSec * 11.4 + i * 0.85);
+          0.6 * Math.sin(sim.elapsedSec * 7.8 + i * 0.45) +
+          0.35 * Math.cos(sim.elapsedSec * 11.4 + i * 0.85);
         const basePwr = evalSpectrumPower(f, peaksRef.current, sim.elapsedSec);
         const g = computeNotchMagSq(f, currentNotchHz, sim.qFactor);
         const outDb = 10 * Math.log10(Math.max(1e-9, basePwr * g)) + shimmer;
@@ -836,7 +861,6 @@ export function NotchHunterGame() {
         if (outDb > hottestDb) hottestDb = outDb;
       }
 
-      // Update scrolling Waterfall Spectrogram offscreen buffer
       if (!waterfallCanvasRef.current) {
         const wf = document.createElement('canvas');
         wf.width = BIN_COUNT;
@@ -850,11 +874,10 @@ export function NotchHunterGame() {
       }
 
       const wf = waterfallCanvasRef.current;
-      if (wf && nowMs - lastWaterfallMs >= 42) {
+      if (wf && !sim.paused && nowMs - lastWaterfallMs >= 42) {
         lastWaterfallMs = nowMs;
         const wfCtx = wf.getContext('2d');
         if (wfCtx) {
-          // Scroll existing spectrogram down by 2px
           wfCtx.drawImage(wf, 0, 0, wf.width, wf.height - 2, 0, 2, wf.width, wf.height - 2);
           const rowImg = wfCtx.createImageData(BIN_COUNT, 2);
           for (let i = 0; i < BIN_COUNT; i += 1) {
@@ -871,7 +894,6 @@ export function NotchHunterGame() {
         }
       }
 
-      // Draw HiDPI FFT Canvas
       const canvas = canvasRef.current;
       if (canvas) {
         const { width, height } = sizeRef.current;
@@ -890,10 +912,10 @@ export function NotchHunterGame() {
           ctx.save();
           ctx.scale(dpr, dpr);
 
-          const padL = 8;
-          const padR = 8;
-          const padT = 14;
-          const padB = 22;
+          const padL = 10;
+          const padR = 10;
+          const padT = 16;
+          const padB = 24;
           const plotW = width - padL - padR;
           const plotH = height - padT - padB;
 
@@ -902,72 +924,67 @@ export function NotchHunterGame() {
             return padT + plotH * (1 - norm);
           };
 
-          // Smoked optical glass FFT backdrop
-          const bgGrad = ctx.createRadialGradient(
-            width * 0.5,
-            height * 0.45,
-            16,
-            width * 0.5,
-            height * 0.5,
-            width * 0.75,
-          );
-          bgGrad.addColorStop(0, '#172434');
-          bgGrad.addColorStop(0.65, '#0B1220');
-          bgGrad.addColorStop(1, '#060A13');
+          // FabFilter Pro-Q / Cubase Multi-Layer Studio Analyzer Backdrop
+          const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
+          bgGrad.addColorStop(0, '#0C1322');
+          bgGrad.addColorStop(0.55, '#09101C');
+          bgGrad.addColorStop(1, '#050811');
           ctx.fillStyle = bgGrad;
           ctx.fillRect(0, 0, width, height);
 
-          // Draw scrolling colorful waterfall spectrogram behind optical bars
+          // Depth Waterfall Undertone
           if (wf) {
             ctx.save();
-            ctx.globalAlpha = 0.52;
+            ctx.globalAlpha = 0.42;
             ctx.imageSmoothingEnabled = true;
             ctx.drawImage(wf, padL, padT, plotW, plotH);
             ctx.restore();
           }
 
           if (sim.softResetFlash > 0) {
-            ctx.fillStyle = `rgba(245, 158, 11, ${sim.softResetFlash * 0.18})`;
+            ctx.fillStyle = `rgba(245, 158, 11, ${sim.softResetFlash * 0.2})`;
             ctx.fillRect(0, 0, width, height);
           }
           if (sim.bombFlash > 0) {
-            ctx.fillStyle = `rgba(168, 85, 247, ${sim.bombFlash * 0.28})`;
+            ctx.fillStyle = `rgba(168, 85, 247, ${sim.bombFlash * 0.3})`;
             ctx.fillRect(0, 0, width, height);
           }
 
-          // Grid lines
-          ctx.strokeStyle = 'rgba(148, 163, 184, 0.18)';
+          // Crisp dB & Hz Grid (Pro-Q style)
           ctx.lineWidth = 1;
-          ctx.font = '600 10px JetBrains Mono, monospace';
-          for (const dbTick of [0, -18, -36, -48]) {
+          ctx.font = '600 9.5px JetBrains Mono, monospace';
+          for (const dbTick of [0, -12, -24, -36, -48]) {
             const y = dbToY(dbTick);
+            ctx.strokeStyle =
+              dbTick === 0 ? 'rgba(248, 113, 113, 0.35)' : 'rgba(148, 163, 184, 0.14)';
             ctx.beginPath();
             ctx.moveTo(padL, y);
             ctx.lineTo(padL + plotW, y);
             ctx.stroke();
-            ctx.fillStyle = dbTick === 0 ? 'rgba(248, 113, 113, 0.9)' : 'rgba(203, 213, 225, 0.65)';
-            ctx.fillText(`${dbTick}`, padL + 2, y - 3);
+            ctx.fillStyle =
+              dbTick === 0 ? 'rgba(248, 113, 113, 0.92)' : 'rgba(148, 163, 184, 0.72)';
+            ctx.fillText(`${dbTick} dB`, padL + 3, y - 3);
           }
 
           for (const tickHz of FREQ_TICKS) {
             const u = freqHzToNorm(tickHz);
             const x = padL + u * plotW;
-            ctx.strokeStyle = 'rgba(148, 163, 184, 0.18)';
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
             ctx.beginPath();
             ctx.moveTo(x, padT);
             ctx.lineTo(x, padT + plotH);
             ctx.stroke();
-            ctx.fillStyle = '#94a3b8';
+            ctx.fillStyle = '#94A3B8';
             const label = tickHz >= 1000 ? `${tickHz / 1000}k` : `${tickHz}`;
-            const offset = tickHz === 8000 ? -18 : tickHz === 200 ? 0 : -10;
-            ctx.fillText(label, x + offset, height - 6);
+            const offset = tickHz === 8000 ? -18 : tickHz === 200 ? 2 : -10;
+            ctx.fillText(label, x + offset, height - 7);
           }
 
           // 0 dB Clip Warning Line
           const zeroY = dbToY(0);
           ctx.save();
           ctx.strokeStyle =
-            clippingOverflowDb > 0 ? 'rgba(239, 68, 68, 0.95)' : 'rgba(245, 158, 11, 0.5)';
+            clippingOverflowDb > 0 ? 'rgba(239, 68, 68, 0.95)' : 'rgba(245, 158, 11, 0.55)';
           ctx.setLineDash([4, 4]);
           ctx.beginPath();
           ctx.moveTo(padL, zeroY);
@@ -975,34 +992,56 @@ export function NotchHunterGame() {
           ctx.stroke();
           ctx.restore();
 
-          // Neon Vertical FFT Bars
+          // Shaded Spectrum Fill Under FFT Curve (Pro-Q translucent fill)
+          ctx.save();
+          const fillGrad = ctx.createLinearGradient(0, padT, 0, padT + plotH);
+          fillGrad.addColorStop(0, 'rgba(244, 63, 94, 0.28)');
+          fillGrad.addColorStop(0.45, 'rgba(212, 175, 55, 0.18)');
+          fillGrad.addColorStop(1, 'rgba(0, 230, 255, 0.04)');
+          ctx.fillStyle = fillGrad;
+          ctx.beginPath();
+          ctx.moveTo(padL, padT + plotH);
+          for (let i = 0; i < BIN_COUNT; i += 1) {
+            const x = padL + (i / (BIN_COUNT - 1)) * plotW;
+            const y = dbToY(binDbs[i]);
+            ctx.lineTo(x, y);
+          }
+          ctx.lineTo(padL + plotW, padT + plotH);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+
+          // Fine Vertical Studio Bars
           const barSlotW = plotW / BAR_COUNT;
-          const barW = Math.max(2, barSlotW - 1.5);
+          const barW = Math.max(1.5, barSlotW - 2);
           for (let b = 0; b < BAR_COUNT; b += 1) {
-            const binIdx = Math.min(BIN_COUNT - 1, Math.round((b / (BAR_COUNT - 1)) * (BIN_COUNT - 1)));
+            const binIdx = Math.min(
+              BIN_COUNT - 1,
+              Math.round((b / (BAR_COUNT - 1)) * (BIN_COUNT - 1)),
+            );
             const db = binDbs[binIdx];
             const barTopY = dbToY(db);
             const barH = Math.max(2, padT + plotH - barTopY);
-            const bx = padL + b * barSlotW + 0.75;
+            const bx = padL + b * barSlotW + 1;
             const barColor =
-              db > 0 ? '#F43F5E' : db > SUPPRESS_THRESHOLD_DB ? '#D4AF37' : '#00E6FF';
+              db > 0 ? '#F43F5E' : db > SUPPRESS_THRESHOLD_DB ? '#F59E0B' : '#00E6FF';
             ctx.save();
             ctx.fillStyle = barColor;
-            ctx.globalAlpha = 0.65;
+            ctx.globalAlpha = 0.52;
             ctx.fillRect(bx, barTopY, barW, barH);
-            ctx.globalAlpha = 0.95;
-            ctx.fillStyle = db > SUPPRESS_THRESHOLD_DB ? '#FFF2B8' : '#E2E8F0';
-            ctx.fillRect(bx, barTopY, barW, 2);
+            ctx.globalAlpha = 0.92;
+            ctx.fillStyle = db > SUPPRESS_THRESHOLD_DB ? '#FEF08A' : '#E2E8F0';
+            ctx.fillRect(bx, barTopY, barW, 1.8);
             ctx.restore();
           }
 
           // Glowing FFT Envelope Curve
           ctx.save();
           ctx.strokeStyle =
-            hottestDb > 0 ? '#FB7185' : hottestDb > SUPPRESS_THRESHOLD_DB ? '#D4AF37' : '#10B981';
+            hottestDb > 0 ? '#FB7185' : hottestDb > SUPPRESS_THRESHOLD_DB ? '#F6E29C' : '#34D399';
           ctx.shadowColor = hottestDb > 0 ? '#EF4444' : '#00E6FF';
-          ctx.shadowBlur = 10;
-          ctx.lineWidth = 2;
+          ctx.shadowBlur = 11;
+          ctx.lineWidth = 2.1;
           ctx.beginPath();
           for (let i = 0; i < BIN_COUNT; i += 1) {
             const x = padL + (i / (BIN_COUNT - 1)) * plotW;
@@ -1013,53 +1052,89 @@ export function NotchHunterGame() {
           ctx.stroke();
           ctx.restore();
 
-          // Resonant Peak Target Reticles (with harmonic cascade countdown ring!)
+          // Pulsing Undesired Resonance Peaks with Aura & Frequency Callout
           for (const peak of peaksRef.current) {
             const centerHz = peakCenterAt(peak, sim.elapsedSec);
             const px = padL + freqHzToNorm(centerHz) * plotW;
             const py = dbToY(peak.currentDb);
             const isDanger = peak.currentDb >= -2;
-            const pulse = 6 + Math.sin(sim.elapsedSec * 9 + peak.id) * 1.8;
+            const pulseWave = 0.5 + 0.5 * Math.sin(sim.elapsedSec * 9.5 + peak.id);
+            const ringR = 9 + pulseWave * 6;
+            const peakColor = peak.isHarmonicChild
+              ? '#E879F9'
+              : isDanger
+                ? '#EF4444'
+                : '#F59E0B';
 
             ctx.save();
-            ctx.strokeStyle = peak.isHarmonicChild
-              ? '#e879f9'
-              : isDanger
-                ? '#ef4444'
-                : '#fbbf24';
-            ctx.fillStyle = peak.isHarmonicChild
-              ? 'rgba(232, 121, 249, 0.9)'
-              : isDanger
-                ? 'rgba(239, 68, 68, 0.9)'
-                : 'rgba(245, 158, 11, 0.9)';
-            ctx.shadowColor = ctx.strokeStyle;
-            ctx.shadowBlur = 10;
-            ctx.lineWidth = 1.8;
-
+            // Outer pulsing aura
+            const aura = ctx.createRadialGradient(px, py, 2, px, py, ringR * 2.1);
+            aura.addColorStop(
+              0,
+              peak.isHarmonicChild
+                ? 'rgba(232, 121, 249, 0.5)'
+                : isDanger
+                  ? 'rgba(239, 68, 68, 0.55)'
+                  : 'rgba(245, 158, 11, 0.45)',
+            );
+            aura.addColorStop(1, 'rgba(11, 18, 32, 0)');
+            ctx.fillStyle = aura;
             ctx.beginPath();
-            ctx.arc(px, py, pulse, 0, Math.PI * 2);
+            ctx.arc(px, py, ringR * 2.1, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.strokeStyle = peakColor;
+            ctx.shadowColor = peakColor;
+            ctx.shadowBlur = 12;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(px, py, ringR, 0, Math.PI * 2);
             ctx.stroke();
 
             // Cascade countdown warning arc for Lv 4 & 5 fundamentals
             if (!peak.cascadeSpawned && peak.cascadeTimerSec > 0) {
               const frac = clamp(peak.cascadeTimerSec / 5.2, 0, 1);
-              ctx.strokeStyle = '#f43f5e';
-              ctx.lineWidth = 2.4;
+              ctx.strokeStyle = '#F43F5E';
+              ctx.lineWidth = 2.6;
               ctx.beginPath();
-              ctx.arc(px, py, pulse + 4, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * frac);
+              ctx.arc(px, py, ringR + 4.5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * frac);
               ctx.stroke();
             }
 
+            ctx.fillStyle = peakColor;
             ctx.beginPath();
-            ctx.arc(px, py, 3.2, 0, Math.PI * 2);
+            ctx.arc(px, py, 4, 0, Math.PI * 2);
             ctx.fill();
+
+            // Peak frequency callout badge
+            ctx.shadowBlur = 0;
+            ctx.font = '700 8.5px JetBrains Mono, monospace';
+            ctx.textAlign = 'center';
+            ctx.fillStyle = '#FFF2B8';
+            ctx.fillText(formatHz(centerHz), px, Math.max(padT + 10, py - ringR - 5));
             ctx.restore();
           }
 
-          // Glowing Notch Filter Curve
+          // Pro-Q Shaded Notch Attenuation Fill + Glowing Notch Curve
           ctx.save();
-          ctx.strokeStyle = 'rgba(34, 211, 238, 0.35)';
-          ctx.shadowColor = '#22d3ee';
+          ctx.beginPath();
+          ctx.moveTo(padL, zeroY);
+          for (let i = 0; i < BIN_COUNT; i += 1) {
+            const u = i / (BIN_COUNT - 1);
+            const f = normToFreqHz(u);
+            const g = computeNotchMagSq(f, currentNotchHz, sim.qFactor);
+            const filterDb = 10 * Math.log10(Math.max(1e-5, g));
+            const x = padL + u * plotW;
+            const y = dbToY(filterDb);
+            ctx.lineTo(x, y);
+          }
+          ctx.lineTo(padL + plotW, zeroY);
+          ctx.closePath();
+          ctx.fillStyle = 'rgba(212, 175, 55, 0.14)';
+          ctx.fill();
+
+          ctx.strokeStyle = 'rgba(212, 175, 55, 0.38)';
+          ctx.shadowColor = '#D4AF37';
           ctx.shadowBlur = 12;
           ctx.lineWidth = 5;
           ctx.beginPath();
@@ -1075,41 +1150,72 @@ export function NotchHunterGame() {
           }
           ctx.stroke();
 
-          ctx.strokeStyle = '#67e8f9';
-          ctx.lineWidth = 2;
-          ctx.setLineDash([5, 4]);
+          ctx.strokeStyle = '#F6E29C';
+          ctx.lineWidth = 2.2;
           ctx.stroke();
           ctx.restore();
 
-          // Precision Optical Cyan #00E6FF Crosshair Reticle
+          // FabFilter Pro-Q Golden Circular Draggable Notch Handle + Crosshair
           const crosshairX = padL + sim.notchNorm * plotW;
+          const handleY = dbToY(-18);
           ctx.save();
-          ctx.strokeStyle = 'rgba(0, 230, 255, 0.95)';
-          ctx.shadowColor = '#00E6FF';
-          ctx.shadowBlur = 10;
-          ctx.lineWidth = 1.8;
+          ctx.strokeStyle = 'rgba(0, 230, 255, 0.72)';
+          ctx.lineWidth = 1.4;
+          ctx.setLineDash([4, 4]);
           ctx.beginPath();
           ctx.moveTo(crosshairX, padT);
           ctx.lineTo(crosshairX, padT + plotH);
           ctx.stroke();
+          ctx.setLineDash([]);
 
-          // Precision reticle horizontal vernier ticks & center ring
-          const reticleY = padT + plotH * 0.42;
+          // Outer golden handle halo
+          const handleR = dragPointerRef.current !== null ? 14 : 11.5;
+          ctx.fillStyle = 'rgba(212, 175, 55, 0.25)';
           ctx.beginPath();
-          ctx.arc(crosshairX, reticleY, 10, 0, Math.PI * 2);
-          ctx.moveTo(crosshairX - 15, reticleY);
-          ctx.lineTo(crosshairX - 6, reticleY);
-          ctx.moveTo(crosshairX + 6, reticleY);
-          ctx.lineTo(crosshairX + 15, reticleY);
-          ctx.stroke();
+          ctx.arc(crosshairX, handleY, handleR + 5, 0, Math.PI * 2);
+          ctx.fill();
 
+          // Golden metallic ring handle
+          const knobGrad = ctx.createRadialGradient(
+            crosshairX - 3,
+            handleY - 3,
+            1,
+            crosshairX,
+            handleY,
+            handleR,
+          );
+          knobGrad.addColorStop(0, '#FFFBEB');
+          knobGrad.addColorStop(0.45, '#F6E29C');
+          knobGrad.addColorStop(1, '#B45309');
+          ctx.fillStyle = knobGrad;
+          ctx.shadowColor = '#D4AF37';
+          ctx.shadowBlur = 14;
+          ctx.beginPath();
+          ctx.arc(crosshairX, handleY, handleR, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#FFFFFF';
+          ctx.lineWidth = 1.4;
+          ctx.stroke();
+          ctx.shadowBlur = 0;
+
+          // Inner cyan precision dot + frequency tag
+          ctx.fillStyle = '#0B1220';
+          ctx.beginPath();
+          ctx.arc(crosshairX, handleY, 4.2, 0, Math.PI * 2);
+          ctx.fill();
           ctx.fillStyle = '#00E6FF';
           ctx.beginPath();
-          ctx.moveTo(crosshairX - 6, padT);
-          ctx.lineTo(crosshairX + 6, padT);
-          ctx.lineTo(crosshairX, padT + 8);
-          ctx.closePath();
+          ctx.arc(crosshairX, handleY, 2.2, 0, Math.PI * 2);
           ctx.fill();
+
+          ctx.font = '800 9px JetBrains Mono, monospace';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#F6E29C';
+          ctx.fillText(
+            `${formatHz(currentNotchHz)} · Q${sim.qFactor.toFixed(1)}`,
+            clamp(crosshairX, padL + 46, padL + plotW - 46),
+            padT + 10,
+          );
           ctx.restore();
 
           // Laser Zap Beams
@@ -1121,10 +1227,10 @@ export function NotchHunterGame() {
               ctx.fillStyle = 'rgba(168, 85, 247, 0.45)';
               ctx.fillRect(padL, padT, plotW, plotH);
             } else {
-              ctx.strokeStyle = laser.hit ? '#fbbf24' : '#38bdf8';
+              ctx.strokeStyle = laser.hit ? '#F6E29C' : '#38BDF8';
               ctx.lineWidth = laser.hit ? 7 : 4;
-              ctx.shadowColor = laser.hit ? '#f59e0b' : '#22d3ee';
-              ctx.shadowBlur = 14;
+              ctx.shadowColor = laser.hit ? '#D4AF37' : '#00E6FF';
+              ctx.shadowBlur = 16;
               ctx.beginPath();
               ctx.moveTo(laser.x, padT);
               ctx.lineTo(laser.x, padT + plotH);
@@ -1133,18 +1239,38 @@ export function NotchHunterGame() {
             ctx.restore();
           }
 
-          // Shockwave Zap Rings
-          for (const ring of ringsRef.current) {
-            const progress = ring.life / ring.maxLife;
+          // Energetic Implosion Animation on eliminated peaks
+          for (const imp of implosionsRef.current) {
+            const progress = clamp(imp.life / imp.maxLife, 0, 1);
+            const alpha = 1 - progress;
+            const implodingR = Math.max(2, imp.maxRadius * (1 - progress * 0.92));
+            const shockR = 6 + progress * imp.maxRadius * 1.15;
+
             ctx.save();
-            ctx.globalAlpha = Math.max(0, 1 - progress);
-            ctx.strokeStyle = ring.color;
-            ctx.shadowColor = ring.color;
-            ctx.shadowBlur = 10;
-            ctx.lineWidth = 2.6;
+            ctx.globalAlpha = alpha;
+            // Contracting implosion ring
+            ctx.strokeStyle = '#FFFFFF';
+            ctx.shadowColor = imp.color;
+            ctx.shadowBlur = 16;
+            ctx.lineWidth = 3 * (1 - progress * 0.6);
             ctx.beginPath();
-            ctx.arc(ring.x, ring.y, 6 + progress * (ring.maxRadius ?? 36), 0, Math.PI * 2);
+            ctx.arc(imp.x, imp.y, implodingR, 0, Math.PI * 2);
             ctx.stroke();
+
+            // Expanding shockwave ring
+            ctx.strokeStyle = imp.color;
+            ctx.lineWidth = 2.2;
+            ctx.beginPath();
+            ctx.arc(imp.x, imp.y, shockR, 0, Math.PI * 2);
+            ctx.stroke();
+
+            // Bright implosion core flash
+            if (progress < 0.4) {
+              ctx.fillStyle = '#FFFFFF';
+              ctx.beginPath();
+              ctx.arc(imp.x, imp.y, (1 - progress / 0.4) * 12, 0, Math.PI * 2);
+              ctx.fill();
+            }
             ctx.restore();
           }
 
@@ -1162,16 +1288,16 @@ export function NotchHunterGame() {
             ctx.restore();
           }
 
-          // Smoked optical glass specular reflection + champagne gold inner rim
+          // Studio glass sheen + champagne gold inner rim
           const sheen = ctx.createLinearGradient(0, 0, width * 0.85, height);
-          sheen.addColorStop(0, 'rgba(255, 255, 255, 0.09)');
-          sheen.addColorStop(0.28, 'rgba(255, 255, 255, 0.02)');
+          sheen.addColorStop(0, 'rgba(255, 255, 255, 0.08)');
+          sheen.addColorStop(0.28, 'rgba(255, 255, 255, 0.015)');
           sheen.addColorStop(0.32, 'rgba(255, 255, 255, 0)');
-          sheen.addColorStop(1, 'rgba(0, 0, 0, 0.25)');
+          sheen.addColorStop(1, 'rgba(0, 0, 0, 0.24)');
           ctx.fillStyle = sheen;
           ctx.fillRect(0, 0, width, height);
 
-          ctx.strokeStyle = 'rgba(212, 175, 55, 0.52)';
+          ctx.strokeStyle = 'rgba(212, 175, 55, 0.48)';
           ctx.lineWidth = 2;
           ctx.strokeRect(1, 1, width - 2, height - 2);
 
@@ -1184,151 +1310,246 @@ export function NotchHunterGame() {
 
     rafId = requestAnimationFrame(renderFrame);
     return () => cancelAnimationFrame(rafId);
-  }, [completeCurrentLevel, spawnZapParticles]);
+  }, [completeCurrentLevel, handleTriggerQBomb, handleZap, spawnImplosionParticles]);
 
   const headroomTone =
     headroomPct > 55 ? 'var(--level-1)' : headroomPct > 25 ? 'var(--amber-bright)' : 'var(--danger)';
   const levelProgressPct = clamp((clearedInLevel / levelDef.totalToClear) * 100, 0, 100);
 
-  return (
-    <div className="panel stack" style={{ gap: 10 }}>
-      <div className="panel-header" style={{ marginBottom: 0 }}>
-        <div>
-          <h3 className="panel-title">Notch Hunter Arcade</h3>
-          <p className="panel-subtitle">{levelDef.subtitle}</p>
-        </div>
-        <div className="row">
-          <button
-            type="button"
-            className={`btn ${audioActive ? 'btn-primary' : 'btn-ghost'}`}
-            onClick={() => setLocalAudioOn((prev) => !prev)}
-            aria-pressed={audioActive}
-            aria-label="Attiva o disattiva musica e SFX"
-            style={{ minHeight: 40, padding: '4px 10px' }}
-          >
-            {audioActive ? <Volume2 size={17} /> : <VolumeX size={17} />}
-            <span style={{ fontSize: '0.76rem' }}>{globalMuted ? 'MUTO' : 'AUDIO'}</span>
-          </button>
-          <button
-            type="button"
-            className="btn btn-ghost"
-            onClick={handleReset}
-            aria-label="Reset"
-            style={{ minHeight: 40 }}
-          >
-            <RotateCcw size={17} />
-          </button>
-        </div>
+  const hudTop = (
+    <div
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 8,
+        flexWrap: 'wrap',
+        width: '100%',
+        padding: '6px 10px',
+        borderRadius: 12,
+        background: 'rgba(11, 18, 32, 0.88)',
+        border: '1px solid rgba(212, 175, 55, 0.34)',
+        backdropFilter: 'blur(8px)',
+      }}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+        <span className="badge badge-cyan mono" style={{ fontSize: '0.72rem' }}>
+          LV {levelNum}/{LEVELS.length} · {clearedInLevel}/{levelDef.totalToClear} FISCHI
+        </span>
+        <span className="badge badge-amber mono" style={{ fontSize: '0.72rem' }}>
+          SCORE {score}
+        </span>
+        <span className="badge mono" style={{ fontSize: '0.72rem', color: headroomTone }}>
+          HEADROOM {headroomPct}%
+        </span>
+        <span className="badge badge-cyan mono" style={{ fontSize: '0.72rem' }}>
+          {formatHz(notchHz)} · {activePeakCount} ATTIVI
+        </span>
       </div>
 
-      {/* Level Badge + Progress Bar */}
-      <div className="stack" style={{ gap: 5 }}>
-        <div className="row-between">
-          <span className="badge badge-cyan mono" style={{ fontSize: '0.74rem' }}>
-            LV {levelNum}/{LEVELS.length} · {levelDef.title}
-          </span>
-          <span className="mono muted" style={{ fontSize: '0.72rem' }}>
-            {clearedInLevel}/{levelDef.totalToClear} FISCHI
-          </span>
-        </div>
-        <div className="progress-bar" style={{ height: 6 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div
+          style={{
+            width: 52,
+            height: 6,
+            borderRadius: 999,
+            background: 'rgba(15, 23, 42, 0.9)',
+            overflow: 'hidden',
+            border: '1px solid rgba(148, 163, 184, 0.25)',
+          }}
+          aria-hidden="true"
+        >
           <div
-            className="progress-bar-fill"
             style={{
               width: `${levelProgressPct}%`,
-              background: 'linear-gradient(90deg, #22d3ee, #f59e0b)',
+              height: '100%',
+              background: 'linear-gradient(90deg, #00E6FF, #D4AF37)',
             }}
           />
         </div>
+        <button
+          type="button"
+          className={`btn ${audioActive ? 'btn-primary' : 'btn-ghost'}`}
+          onClick={() => setLocalAudioOn((prev) => !prev)}
+          aria-pressed={audioActive}
+          aria-label="Attiva o disattiva musica e SFX"
+          style={{ minHeight: 30, padding: '3px 9px', fontSize: '0.72rem' }}
+        >
+          {audioActive ? <Volume2 size={14} /> : <VolumeX size={14} />}
+          <span>{globalMuted ? 'MUTO' : 'AUDIO'}</span>
+        </button>
       </div>
+    </div>
+  );
 
-      {/* Telemetry: SCORE, LV, HEADROOM %, NOTCH */}
-      <div className="telemetry-grid">
-        <div className="telemetry-cell">
-          <span className="telemetry-label">SCORE</span>
-          <span className="telemetry-value" style={{ color: 'var(--amber-bright)' }}>
-            {score}
-          </span>
-        </div>
-        <div className="telemetry-cell">
-          <span className="telemetry-label">ATTIVI</span>
-          <span className="telemetry-value" style={{ color: '#f472b6' }}>
-            {activePeakCount}
-          </span>
-        </div>
-        <div className="telemetry-cell">
-          <span className="telemetry-label">HEADROOM</span>
-          <span className="telemetry-value" style={{ color: headroomTone }}>
-            {headroomPct}%
-          </span>
-        </div>
-        <div className="telemetry-cell">
-          <span className="telemetry-label">NOTCH</span>
-          <span className="telemetry-value" style={{ fontSize: '0.9rem', color: 'var(--accent)' }}>
+  const proQControls = (
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 8,
+        padding: '10px 12px',
+        borderRadius: 14,
+        background:
+          'linear-gradient(180deg, rgba(23, 36, 52, 0.95) 0%, rgba(11, 18, 32, 0.98) 100%)',
+        border: '1.5px solid rgba(212, 175, 55, 0.4)',
+        boxShadow: '0 10px 26px rgba(2, 6, 14, 0.58)',
+      }}
+    >
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: levelDef.roomStorm
+            ? 'auto minmax(0, 1fr) minmax(92px, auto)'
+            : 'auto minmax(0, 1fr)',
+          gap: 10,
+          alignItems: 'center',
+        }}
+      >
+        <RotaryKnob
+          label="Q-FACTOR"
+          value={qFactor}
+          min={2}
+          max={18}
+          step={0.5}
+          defaultValue={7.5}
+          accent="gold"
+          size={62}
+          formatValue={(v) => `Q ${v.toFixed(1)}`}
+          onChange={(next) => setQFactor(next)}
+        />
+
+        <button
+          type="button"
+          onClick={handleZap}
+          disabled={paused || Boolean(levelBanner)}
+          className="mono"
+          style={{
+            height: '100%',
+            minHeight: 88,
+            borderRadius: 12,
+            border: '2px solid rgba(212, 175, 55, 0.85)',
+            background:
+              'linear-gradient(180deg, rgba(245, 158, 11, 0.34), rgba(180, 83, 9, 0.52))',
+            color: '#FEF3C7',
+            boxShadow:
+              '0 0 22px rgba(245, 158, 11, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.22)',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 4,
+            fontWeight: 900,
+            fontSize: '0.92rem',
+            letterSpacing: '0.07em',
+            cursor: 'pointer',
+            touchAction: 'manipulation',
+          }}
+        >
+          <Zap size={22} color="#FDE047" />
+          <span>ZAP NOTCH</span>
+          <span style={{ fontSize: '0.66rem', color: '#FDE68A' }}>
             {formatHz(notchHz)}
           </span>
-        </div>
-      </div>
+        </button>
 
-      {/* Q Preset Selector + Room Storm Q-BOMB Gauge */}
-      <div className="row-between" style={{ flexWrap: 'wrap', gap: 6 }}>
-        <div className="row" role="group" aria-label="Larghezza Notch Q" style={{ gap: 6 }}>
-          {Q_PRESETS.map((preset, idx) => (
-            <button
-              key={preset.id}
-              type="button"
-              className={`chip mono ${qPresetIdx === idx ? 'chip-active' : ''}`}
-              onClick={() => {
-                setQPresetIdx(idx);
-                synthRef.current?.playBlip(false);
-              }}
-              style={{ minHeight: 36, padding: '4px 10px', fontSize: '0.72rem' }}
-            >
-              <Crosshair size={12} />
-              <span>{preset.label}</span>
-            </button>
-          ))}
-        </div>
-
-        {levelDef.roomStorm ? (
-          <span
-            className={`badge mono ${bombChargePct >= 100 ? 'badge-amber' : 'badge-cyan'}`}
-            style={{ fontSize: '0.72rem' }}
+        {levelDef.roomStorm && (
+          <button
+            type="button"
+            onClick={handleTriggerQBomb}
+            disabled={paused || Boolean(levelBanner)}
+            className="mono"
+            style={{
+              height: '100%',
+              minHeight: 88,
+              padding: '8px 12px',
+              borderRadius: 12,
+              border:
+                bombChargePct >= 100
+                  ? '2px solid #A855F7'
+                  : '1.5px solid rgba(148, 163, 184, 0.36)',
+              background:
+                bombChargePct >= 100
+                  ? 'linear-gradient(180deg, rgba(168, 85, 247, 0.55), rgba(88, 28, 135, 0.82))'
+                  : 'rgba(15, 23, 42, 0.85)',
+              color: bombChargePct >= 100 ? '#FAF5FF' : '#94A3B8',
+              boxShadow:
+                bombChargePct >= 100 ? '0 0 20px rgba(168, 85, 247, 0.48)' : 'none',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 4,
+              fontWeight: 800,
+              fontSize: '0.78rem',
+              cursor: 'pointer',
+              touchAction: 'manipulation',
+            }}
           >
-            <Bomb size={13} />
-            <span>Q-BOMB {bombChargePct}%</span>
-          </span>
-        ) : (
-          <span className="badge badge-amber mono" style={{ fontSize: '0.72rem' }}>
-            <Zap size={13} />
-            <span>{activePeakCount} picchi</span>
-          </span>
+            <Bomb size={19} />
+            <span>Q-BOMB</span>
+            <span style={{ fontSize: '0.65rem' }}>{bombChargePct}%</span>
+          </button>
         )}
       </div>
 
-      {/* HiDPI Optical Smoked-Glass FFT Display in Champagne Gold Bezel */}
+      <div
+        className="mono"
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 6,
+          fontSize: '0.72rem',
+          color: headroomPct > 35 ? '#86EFAC' : '#FDE68A',
+        }}
+      >
+        <ShieldCheck size={14} style={{ flexShrink: 0 }} />
+        <span>{statusMsg}</span>
+      </div>
+    </div>
+  );
+
+  return (
+    <ArcadeStage
+      title="Notch Hunter"
+      subtitle={`Analizzatore Spettrale Pro-Q · ${levelDef.subtitle}`}
+      tutorialHint="Tocca o trascina la maniglia oro sullo spettro per centrare i picchi rossi, regola Q-Factor e premi ZAP!"
+      paused={paused}
+      onTogglePause={() => setPaused((p) => !p)}
+      onRestart={handleReset}
+      hudTop={hudTop}
+      overlayControls={proQControls}
+    >
       <div
         ref={containerRef}
-        className="vu-canvas-wrap"
         style={{
           position: 'relative',
-          padding: 8,
+          width: '100%',
+          height: '100%',
+          minHeight: 242,
           borderRadius: 14,
-          background: 'linear-gradient(145deg, #2C3E50 0%, #172434 55%, #0B1220 100%)',
-          border: '2px solid rgba(212, 175, 55, 0.72)',
+          background: 'linear-gradient(145deg, #1E293B 0%, #0F172A 55%, #060A13 100%)',
+          border: '2px solid rgba(212, 175, 55, 0.65)',
           boxShadow:
-            'inset 0 1px 0 rgba(246, 226, 156, 0.32), 0 10px 26px rgba(0, 0, 0, 0.55)',
+            'inset 0 1px 0 rgba(246, 226, 156, 0.28), 0 12px 28px rgba(0, 0, 0, 0.58)',
+          overflow: 'hidden',
         }}
       >
         <canvas
           ref={canvasRef}
-          className="vu-canvas"
-          style={{ height: 224, touchAction: 'none', cursor: 'crosshair' }}
+          style={{
+            display: 'block',
+            width: '100%',
+            height: '100%',
+            touchAction: 'none',
+            cursor: isDraggingFilter ? 'grabbing' : 'crosshair',
+          }}
           onPointerDown={(e) => {
-            if (simRef.current.pausedForLevelModal) return;
+            if (simRef.current.pausedForLevelModal || simRef.current.paused) return;
             e.preventDefault();
             e.currentTarget.setPointerCapture(e.pointerId);
             dragPointerRef.current = e.pointerId;
+            setIsDraggingFilter(true);
             setNotchFromClientX(e.clientX);
           }}
           onPointerMove={(e) => {
@@ -1339,21 +1560,59 @@ export function NotchHunterGame() {
           onPointerUp={(e) => {
             if (dragPointerRef.current !== e.pointerId) return;
             dragPointerRef.current = null;
+            setIsDraggingFilter(false);
           }}
           onPointerCancel={(e) => {
             if (dragPointerRef.current !== e.pointerId) return;
             dragPointerRef.current = null;
+            setIsDraggingFilter(false);
           }}
         />
+
+        {paused && !levelBanner && (
+          <div
+            style={{
+              position: 'absolute',
+              inset: 0,
+              background: 'rgba(5, 8, 17, 0.72)',
+              backdropFilter: 'blur(4px)',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 8,
+            }}
+          >
+            <span
+              className="mono"
+              style={{
+                fontSize: '1.08rem',
+                fontWeight: 900,
+                color: '#F6E29C',
+                letterSpacing: '0.1em',
+              }}
+            >
+              ANALIZZATORE IN PAUSA
+            </span>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => setPaused(false)}
+              style={{ minHeight: 40, padding: '6px 16px', fontWeight: 700 }}
+            >
+              Riprendi
+            </button>
+          </div>
+        )}
 
         {levelBanner && (
           <div
             style={{
               position: 'absolute',
-              inset: 8,
+              inset: 10,
               borderRadius: 10,
-              background: 'rgba(5, 10, 18, 0.9)',
-              border: '1.5px solid rgba(34, 211, 238, 0.72)',
+              background: 'rgba(5, 10, 18, 0.92)',
+              border: '1.5px solid rgba(0, 230, 255, 0.75)',
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
@@ -1361,10 +1620,10 @@ export function NotchHunterGame() {
               gap: 8,
               padding: 14,
               textAlign: 'center',
-              backdropFilter: 'blur(4px)',
+              backdropFilter: 'blur(5px)',
             }}
           >
-            <div className="row" style={{ color: '#22d3ee', fontWeight: 800, fontSize: '1.05rem' }}>
+            <div className="row" style={{ color: '#00E6FF', fontWeight: 800, fontSize: '1.05rem' }}>
               {levelBanner.isVictory ? <Trophy size={20} /> : <Sparkles size={20} />}
               <span>
                 {levelBanner.isVictory
@@ -1372,7 +1631,7 @@ export function NotchHunterGame() {
                   : `LIVELLO ${levelBanner.completedLevel}/5 COMPLETATO!`}
               </span>
             </div>
-            <div className="mono" style={{ fontSize: '0.8rem', color: '#cbd5e1' }}>
+            <div className="mono" style={{ fontSize: '0.8rem', color: '#CBD5E1' }}>
               SCORE TOTALE {score} PT · HEADROOM {headroomPct}%
             </div>
             <button
@@ -1382,47 +1641,15 @@ export function NotchHunterGame() {
               style={{ minHeight: 44, padding: '8px 18px', fontWeight: 700 }}
             >
               <span>
-                {levelBanner.isVictory ? 'NUOVA PARTITA' : `LIVELLO ${levelBanner.completedLevel + 1}`}
+                {levelBanner.isVictory
+                  ? 'NUOVA PARTITA'
+                  : `LIVELLO ${levelBanner.completedLevel + 1}`}
               </span>
               <ChevronRight size={17} />
             </button>
           </div>
         )}
       </div>
-
-      {/* Status Bar */}
-      <div
-        className={`status-banner ${headroomPct > 35 ? 'status-ok badge-success' : 'status-warn badge-amber'}`}
-        style={{
-          padding: '8px 12px',
-          borderRadius: 'var(--radius-sm)',
-          border: `1px solid ${headroomPct > 35 ? 'rgba(34, 197, 94, 0.42)' : 'rgba(245, 158, 11, 0.5)'}`,
-          background: headroomPct > 35 ? 'var(--success-soft)' : 'var(--amber-soft)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 8,
-          fontSize: '0.8rem',
-          fontWeight: 600,
-        }}
-      >
-        <span className="row" style={{ gap: 6 }}>
-          <ShieldCheck size={15} />
-          <span>{statusMsg}</span>
-        </span>
-      </div>
-
-      {/* Virtual Joypad (2-way + ZAP + Q-WIDE / Q-BOMB) */}
-      <VirtualJoypad
-        mode="2way"
-        labelA="ZAP"
-        toneA="amber"
-        labelB={levelDef.roomStorm ? 'Q-BOMB' : 'Q-WIDE'}
-        toneB={levelDef.roomStorm && bombChargePct >= 100 ? 'danger' : 'cyan'}
-        onChange={handleJoypadChange}
-        onPressA={handleZap}
-        onPressB={handlePressB}
-      />
-    </div>
+    </ArcadeStage>
   );
 }

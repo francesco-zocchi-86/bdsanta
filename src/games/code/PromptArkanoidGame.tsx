@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Music, RotateCcw, Sparkles, Volume2, VolumeX } from 'lucide-react';
+import { ArcadeStage } from '../../components/ArcadeStage';
 import { VirtualJoypad } from '../../components/VirtualJoypad';
 import type { JoypadState } from '../../components/VirtualJoypad';
+import { pollPrimaryGamepad } from '../../hooks/useGamepad';
+import { isGlobalAudioMuted } from '../../utils/audioSettings';
 import { ChiptuneSynth } from '../../utils/chiptune';
 
 type BrickKind = 'Allucinazione' | 'Bias' | 'Over-Hype' | 'Token' | 'Halluc. Core';
@@ -56,20 +59,142 @@ interface BrickParticle {
   color: string;
 }
 
+interface ShardFragment {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  rot: number;
+  vRot: number;
+  w: number;
+  h: number;
+  life: number;
+  maxLife: number;
+  color: string;
+  highlight: string;
+}
+
+class BrickAudioFx {
+  private ctx: AudioContext | null = null;
+  private disposed = false;
+
+  private ensureCtx(): AudioContext | null {
+    if (this.disposed || isGlobalAudioMuted() || typeof window === 'undefined') {
+      return null;
+    }
+    if (!this.ctx) {
+      const win = window as Window & { webkitAudioContext?: typeof AudioContext };
+      const Ctor = window.AudioContext ?? win.webkitAudioContext;
+      if (!Ctor) return null;
+      try {
+        this.ctx = new Ctor();
+      } catch {
+        return null;
+      }
+    }
+    if (this.ctx.state === 'suspended') {
+      void this.ctx.resume().catch(() => {});
+    }
+    return this.ctx.state === 'running' ? this.ctx : null;
+  }
+
+  private tone(
+    freq: number,
+    endFreq: number,
+    dur: number,
+    type: OscillatorType,
+    vol: number,
+    delay = 0,
+  ): void {
+    const ctx = this.ensureCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime + delay;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    if (endFreq !== freq) {
+      osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + dur);
+    }
+    gain.gain.setValueAtTime(vol, now);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + dur + 0.015);
+  }
+
+  public playBrickImpact(kind: BrickKind, broken: boolean): void {
+    if (kind === 'Token') {
+      // Translucent Glass chime / shatter
+      this.tone(1480, 1760, 0.08, 'sine', 0.055);
+      if (broken) {
+        this.tone(2217, 2637, 0.09, 'sine', 0.045, 0.03);
+        this.tone(2960, 2400, 0.07, 'triangle', 0.03, 0.06);
+      }
+    } else if (kind === 'Over-Hype') {
+      // Brushed Metal clang
+      this.tone(410, 320, 0.11, 'triangle', 0.06);
+      this.tone(635, 510, 0.09, 'square', 0.024, 0.005);
+      if (broken) {
+        this.tone(890, 520, 0.12, 'triangle', 0.045, 0.035);
+      }
+    } else if (kind === 'Bias') {
+      // Amber Crystal resonant ping
+      this.tone(987, 1174, 0.1, 'sine', 0.055);
+      this.tone(1480, 1480, 0.08, 'triangle', 0.03, 0.02);
+      if (broken) {
+        this.tone(1975, 2349, 0.11, 'sine', 0.045, 0.04);
+      }
+    } else if (kind === 'Allucinazione') {
+      // Ruby Prism crisp snap
+      this.tone(740, 460, 0.085, 'triangle', 0.055);
+      if (broken) {
+        this.tone(1108, 1396, 0.09, 'sine', 0.045, 0.03);
+      }
+    } else {
+      // Halluc. Core: Heavy Armored Core thud / detonation
+      this.tone(155, 68, 0.14, 'sawtooth', 0.065);
+      this.tone(230, 110, 0.11, 'square', 0.035);
+      if (broken) {
+        this.tone(310, 55, 0.25, 'sawtooth', 0.07, 0.03);
+        this.tone(880, 440, 0.18, 'triangle', 0.045, 0.06);
+      }
+    }
+  }
+
+  public playPaddleHit(): void {
+    this.tone(320, 540, 0.065, 'triangle', 0.05);
+  }
+
+  public playWallTick(): void {
+    this.tone(460, 420, 0.04, 'sine', 0.03);
+  }
+
+  public dispose(): void {
+    this.disposed = true;
+    if (this.ctx) {
+      const c = this.ctx;
+      this.ctx = null;
+      void c.close().catch(() => {});
+    }
+  }
+}
+
 const CANVAS_W = 380;
 const CANVAS_H = 322;
-const DPR = 2;
+const DPR = 3;
 const PADDLE_Y = CANVAS_H - 24;
 const BASE_PADDLE_W = 84;
 const PADDLE_H = 13;
 const BALL_R = 6;
 
 const BRICK_COLORS: Record<BrickKind, string> = {
-  Allucinazione: '#f43f5e',
-  Bias: '#f59e0b',
-  'Over-Hype': '#a855f7',
-  Token: '#22d3ee',
-  'Halluc. Core': '#fb7185',
+  Allucinazione: '#F43F5E',
+  Bias: '#F59E0B',
+  'Over-Hype': '#A855F7',
+  Token: '#22D3EE',
+  'Halluc. Core': '#FB7185',
 };
 
 const LEVEL_NAMES: Record<number, string> = {
@@ -85,27 +210,27 @@ const POWERUP_STYLES: Record<
   { color: string; bg: string; text: string; banner: string }
 > = {
   RAG: {
-    color: '#22d3ee',
+    color: '#22D3EE',
     bg: 'rgba(34, 211, 238, 0.24)',
-    text: '#cffafe',
+    text: '#CFFAFE',
     banner: 'RAG · SYSTEM PROMPT ampliato!',
   },
   'MULTI-AGENT': {
-    color: '#4ade80',
+    color: '#4ADE80',
     bg: 'rgba(74, 222, 128, 0.24)',
-    text: '#dcfce7',
+    text: '#DCFCE7',
     banner: 'MULTI-AGENT · Sfere TRUTH multiple!',
   },
   'TEMP 0.1': {
-    color: '#f97316',
+    color: '#F97316',
     bg: 'rgba(249, 115, 22, 0.24)',
-    text: '#ffedd5',
+    text: '#FFEDD5',
     banner: 'TEMP 0.1 · Laser automatici attivi (7s)!',
   },
   'FINE-TUNE': {
-    color: '#fbbf24',
+    color: '#FBBF24',
     bg: 'rgba(251, 191, 36, 0.26)',
-    text: '#fef3c7',
+    text: '#FEF3C7',
     banner: 'FINE-TUNE · Sfera dorata perforante (6s)!',
   },
 };
@@ -137,7 +262,6 @@ function buildBricksForLevel(level: number): BrickItem[] {
   };
 
   if (level === 1) {
-    // Lv.1 Context Wall (classic wall)
     const kinds: BrickKind[] = ['Allucinazione', 'Bias', 'Over-Hype', 'Token'];
     const cols = 5;
     const rows = 4;
@@ -152,7 +276,6 @@ function buildBricksForLevel(level: number): BrickItem[] {
       }
     }
   } else if (level === 2) {
-    // Lv.2 Bias Pyramid (armored 2 HP edges + inner Bias core)
     const colsMax = 7;
     const bw = 44;
     const bh = 18;
@@ -179,7 +302,6 @@ function buildBricksForLevel(level: number): BrickItem[] {
       }
     });
   } else if (level === 3) {
-    // Lv.3 Over-Hype Tunnel (multi-bounce corridors)
     const cols = 6;
     const padX = 16;
     const gap = 6;
@@ -187,9 +309,9 @@ function buildBricksForLevel(level: number): BrickItem[] {
     const bh = 18;
     for (let r = 0; r < 5; r += 1) {
       for (let c = 0; c < cols; c += 1) {
-        // Leave narrow vertical entry tunnels at cols 1 and 4 on lower rows
         if (r >= 2 && (c === 1 || c === 4)) continue;
-        const armored = r === 0 || c === 0 || c === cols - 1 || (r === 2 && (c === 2 || c === 3));
+        const armored =
+          r === 0 || c === 0 || c === cols - 1 || (r === 2 && (c === 2 || c === 3));
         const kind: BrickKind =
           r === 0 ? 'Over-Hype' : c === 0 || c === cols - 1 ? 'Bias' : 'Allucinazione';
         add(
@@ -203,7 +325,6 @@ function buildBricksForLevel(level: number): BrickItem[] {
       }
     }
   } else if (level === 4) {
-    // Lv.4 Token Grid (high-density checkerboard)
     const cols = 7;
     const rows = 6;
     const padX = 14;
@@ -220,21 +341,24 @@ function buildBricksForLevel(level: number): BrickItem[] {
       }
     }
   } else {
-    // Lv.5 Hallucination Core (central 4 HP core protected by ring!)
     const coreW = 86;
     const coreH = 26;
     const cx = (CANVAS_W - coreW) / 2;
     const cy = 78;
     add(cx, cy, coreW, coreH, 'Halluc. Core', 4);
 
-    // Protective ring around the core
-    const ringSlots: Array<{ x: number; y: number; w: number; h: number; kind: BrickKind; hp: number }> = [
-      // Top shield arc
+    const ringSlots: Array<{
+      x: number;
+      y: number;
+      w: number;
+      h: number;
+      kind: BrickKind;
+      hp: number;
+    }> = [
       { x: 54, y: 34, w: 62, h: 17, kind: 'Bias', hp: 2 },
       { x: 124, y: 28, w: 62, h: 17, kind: 'Over-Hype', hp: 2 },
       { x: 194, y: 28, w: 62, h: 17, kind: 'Over-Hype', hp: 2 },
       { x: 264, y: 34, w: 62, h: 17, kind: 'Bias', hp: 2 },
-      // Side guards
       { x: 26, y: 66, w: 54, h: 18, kind: 'Allucinazione', hp: 2 },
       { x: 90, y: 66, w: 48, h: 18, kind: 'Token', hp: 1 },
       { x: 242, y: 66, w: 48, h: 18, kind: 'Token', hp: 1 },
@@ -243,7 +367,6 @@ function buildBricksForLevel(level: number): BrickItem[] {
       { x: 90, y: 94, w: 48, h: 18, kind: 'Bias', hp: 1 },
       { x: 242, y: 94, w: 48, h: 18, kind: 'Bias', hp: 1 },
       { x: 300, y: 94, w: 54, h: 18, kind: 'Allucinazione', hp: 2 },
-      // Bottom shield wall
       { x: 54, y: 124, w: 62, h: 17, kind: 'Token', hp: 2 },
       { x: 124, y: 128, w: 62, h: 17, kind: 'Allucinazione', hp: 2 },
       { x: 194, y: 128, w: 62, h: 17, kind: 'Allucinazione', hp: 2 },
@@ -275,21 +398,25 @@ function randomPowerUpKind(): PowerUpKind {
   return kinds[Math.floor(Math.random() * kinds.length)];
 }
 
-function spawnBrickParticles(
+function spawnBrickDebris(
   particles: BrickParticle[],
-  x: number,
-  y: number,
-  color: string,
-  count: number,
+  shards: ShardFragment[],
+  b: BrickItem,
+  hitX: number,
+  hitY: number,
+  broken: boolean,
+  overrideColor?: string,
 ): void {
-  const palette = [color, '#ffffff', '#67e8f9', '#fde68a'];
-  for (let i = 0; i < count; i += 1) {
-    const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.5;
-    const spd = 40 + Math.random() * 110;
+  const mainColor = overrideColor ?? b.color;
+  const palette = [mainColor, '#FFFFFF', '#67E8F9', '#FDE68A'];
+  const pCount = broken ? 12 : 5;
+  for (let i = 0; i < pCount; i += 1) {
+    const angle = (Math.PI * 2 * i) / pCount + (Math.random() - 0.5) * 0.5;
+    const spd = 45 + Math.random() * 115;
     const life = 0.25 + Math.random() * 0.35;
     particles.push({
-      x,
-      y,
+      x: hitX,
+      y: hitY,
       vx: Math.cos(angle) * spd,
       vy: Math.sin(angle) * spd,
       life,
@@ -298,12 +425,237 @@ function spawnBrickParticles(
       color: palette[i % palette.length],
     });
   }
+
+  // Physical tumbling material fragments with gravity when brick shatters
+  if (broken) {
+    const fragCount = b.kind === 'Halluc. Core' ? 14 : 8;
+    const cols = b.kind === 'Halluc. Core' ? 4 : 4;
+    const rows = 2;
+    const cellW = b.w / cols;
+    const cellH = b.h / rows;
+    for (let i = 0; i < fragCount; i += 1) {
+      const c = i % cols;
+      const r = Math.floor(i / cols) % rows;
+      const sx = b.x + (c + 0.5) * cellW + (Math.random() - 0.5) * 3;
+      const sy = b.y + (r + 0.5) * cellH + (Math.random() - 0.5) * 2;
+      const life = 0.65 + Math.random() * 0.45;
+      shards.push({
+        x: sx,
+        y: sy,
+        vx: (sx - (b.x + b.w / 2)) * 3.4 + (Math.random() - 0.5) * 65,
+        vy: -35 - Math.random() * 95,
+        rot: Math.random() * Math.PI * 2,
+        vRot: (Math.random() - 0.5) * 14,
+        w: 4.5 + Math.random() * 4.5,
+        h: 3.2 + Math.random() * 3.5,
+        life,
+        maxLife: life,
+        color: mainColor,
+        highlight: b.kind === 'Over-Hype' ? '#E2E8F0' : '#FFFFFF',
+      });
+    }
+  }
+}
+
+/** Draws 3D material-specific bricks: Translucent Glass, Brushed Metal, Amber Crystal, Armored Core */
+function drawMaterialBrick(ctx: CanvasRenderingContext2D, b: BrickItem, time: number): void {
+  const flash = b.hitFlash > 0;
+  ctx.save();
+
+  // Soft 2.5D drop shadow under brick
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+  ctx.beginPath();
+  ctx.roundRect(b.x + 1.5, b.y + 2.2, b.w, b.h, 3.5);
+  ctx.fill();
+
+  if (b.kind === 'Token') {
+    // 1. TRANSLUCENT FROSTED GLASS
+    ctx.shadowColor = flash ? '#FFFFFF' : '#22D3EE';
+    ctx.shadowBlur = flash ? 12 : 6;
+    const glassGrad = ctx.createLinearGradient(b.x, b.y, b.x + b.w, b.y + b.h);
+    glassGrad.addColorStop(0, flash ? 'rgba(255,255,255,0.9)' : 'rgba(103, 232, 249, 0.36)');
+    glassGrad.addColorStop(0.5, 'rgba(14, 116, 144, 0.28)');
+    glassGrad.addColorStop(1, 'rgba(8, 51, 68, 0.52)');
+    ctx.fillStyle = glassGrad;
+    ctx.beginPath();
+    ctx.roundRect(b.x, b.y, b.w, b.h, 3.5);
+    ctx.fill();
+
+    // Inner glass refraction sheen & caustic edge
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.26)';
+    ctx.beginPath();
+    ctx.moveTo(b.x + 3, b.y + 1.5);
+    ctx.lineTo(b.x + b.w * 0.48, b.y + 1.5);
+    ctx.lineTo(b.x + b.w * 0.24, b.y + b.h - 1.5);
+    ctx.lineTo(b.x + 3, b.y + b.h - 1.5);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = flash ? '#FFFFFF' : 'rgba(165, 243, 252, 0.85)';
+    ctx.lineWidth = b.hp > 1 ? 1.8 : 1.1;
+    ctx.beginPath();
+    ctx.roundRect(b.x, b.y, b.w, b.h, 3.5);
+    ctx.stroke();
+  } else if (b.kind === 'Over-Hype') {
+    // 2. BRUSHED TITANIUM METAL
+    const metalGrad = ctx.createLinearGradient(b.x, b.y, b.x, b.y + b.h);
+    metalGrad.addColorStop(0, flash ? '#FFFFFF' : '#94A3B8');
+    metalGrad.addColorStop(0.25, '#4C1D95');
+    metalGrad.addColorStop(0.75, '#2E1065');
+    metalGrad.addColorStop(1, '#0F172A');
+    ctx.fillStyle = metalGrad;
+    ctx.beginPath();
+    ctx.roundRect(b.x, b.y, b.w, b.h, 2.5);
+    ctx.fill();
+
+    // Horizontal brushed metal grain streaks
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+    ctx.lineWidth = 0.7;
+    for (let gy = b.y + 3.5; gy < b.y + b.h - 2.5; gy += 3) {
+      ctx.beginPath();
+      ctx.moveTo(b.x + 3, gy);
+      ctx.lineTo(b.x + b.w - 3, gy);
+      ctx.stroke();
+    }
+
+    // Corner metallic rivets
+    ctx.fillStyle = '#E2E8F0';
+    for (const rx of [b.x + 3.2, b.x + b.w - 3.2]) {
+      for (const ry of [b.y + 3.2, b.y + b.h - 3.2]) {
+        ctx.beginPath();
+        ctx.arc(rx, ry, 0.9, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    ctx.strokeStyle = flash ? '#FFFFFF' : '#C084FC';
+    ctx.lineWidth = b.hp > 1 ? 1.8 : 1.2;
+    ctx.beginPath();
+    ctx.roundRect(b.x, b.y, b.w, b.h, 2.5);
+    ctx.stroke();
+  } else if (b.kind === 'Bias') {
+    // 3. AMBER CRYSTAL PRISM
+    ctx.shadowColor = flash ? '#FFFFFF' : '#F59E0B';
+    ctx.shadowBlur = flash ? 13 : 8;
+    const crysGrad = ctx.createLinearGradient(b.x, b.y, b.x + b.w, b.y + b.h);
+    crysGrad.addColorStop(0, flash ? '#FFFFFF' : '#FEF3C7');
+    crysGrad.addColorStop(0.38, '#F59E0B');
+    crysGrad.addColorStop(1, '#78350F');
+    ctx.fillStyle = crysGrad;
+    ctx.beginPath();
+    ctx.roundRect(b.x, b.y, b.w, b.h, 3);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    // Internal crystal diamond facets
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
+    ctx.beginPath();
+    ctx.moveTo(b.x + b.w * 0.5, b.y + 1.5);
+    ctx.lineTo(b.x + b.w - 4, b.y + b.h * 0.5);
+    ctx.lineTo(b.x + b.w * 0.5, b.y + b.h - 1.5);
+    ctx.lineTo(b.x + 4, b.y + b.h * 0.5);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = flash ? '#FFFFFF' : '#FDE68A';
+    ctx.lineWidth = b.hp > 1 ? 1.9 : 1.2;
+    ctx.beginPath();
+    ctx.roundRect(b.x, b.y, b.w, b.h, 3);
+    ctx.stroke();
+  } else if (b.kind === 'Allucinazione') {
+    // 4. RUBY ENAMEL / CERAMIC PRISM
+    ctx.shadowColor = flash ? '#FFFFFF' : '#F43F5E';
+    ctx.shadowBlur = flash ? 12 : 6;
+    const rubyGrad = ctx.createLinearGradient(b.x, b.y, b.x, b.y + b.h);
+    rubyGrad.addColorStop(0, flash ? '#FFFFFF' : '#FDA4AF');
+    rubyGrad.addColorStop(0.4, '#E11D48');
+    rubyGrad.addColorStop(1, '#4C0519');
+    ctx.fillStyle = rubyGrad;
+    ctx.beginPath();
+    ctx.roundRect(b.x, b.y, b.w, b.h, 3.5);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    // Top specular bevel
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.34)';
+    ctx.fillRect(b.x + 3, b.y + 1.5, b.w - 6, 2.2);
+
+    ctx.strokeStyle = flash ? '#FFFFFF' : '#FB7185';
+    ctx.lineWidth = b.hp > 1 ? 1.8 : 1.1;
+    ctx.beginPath();
+    ctx.roundRect(b.x, b.y, b.w, b.h, 3.5);
+    ctx.stroke();
+  } else {
+    // 5. ARMORED REACTOR CORE (Halluc. Core)
+    const pulse = 0.65 + 0.35 * Math.sin(time * 7);
+    ctx.shadowColor = flash ? '#FFFFFF' : '#F43F5E';
+    ctx.shadowBlur = 14;
+    const armorGrad = ctx.createLinearGradient(b.x, b.y, b.x + b.w, b.y + b.h);
+    armorGrad.addColorStop(0, flash ? '#FFFFFF' : '#475569');
+    armorGrad.addColorStop(0.5, '#1E293B');
+    armorGrad.addColorStop(1, '#090D16');
+    ctx.fillStyle = armorGrad;
+    ctx.beginPath();
+    ctx.roundRect(b.x, b.y, b.w, b.h, 4);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    // Hazard side plates & glowing core window
+    ctx.fillStyle = `rgba(244, 63, 94, ${0.45 + 0.4 * pulse})`;
+    ctx.fillRect(b.x + 12, b.y + 4, b.w - 24, b.h - 8);
+    ctx.strokeStyle = '#F6E29C';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(b.x, b.y, b.w, b.h, 4);
+    ctx.stroke();
+  }
+
+  // Damage cracks on damaged multi-HP bricks
+  if (b.hp < b.maxHp) {
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(b.x + b.w * 0.25, b.y + 2);
+    ctx.lineTo(b.x + b.w * 0.42, b.y + b.h * 0.55);
+    ctx.lineTo(b.x + b.w * 0.33, b.y + b.h - 2);
+    ctx.stroke();
+  }
+
+  ctx.font =
+    b.kind === 'Halluc. Core'
+      ? '800 8.5px JetBrains Mono, monospace'
+      : '800 7px JetBrains Mono, monospace';
+  ctx.fillStyle =
+    flash || b.kind === 'Bias' ? '#0B1220' : '#F8FAFC';
+  ctx.textAlign = 'center';
+  const shortLabel =
+    b.kind === 'Allucinazione' && b.w < 54
+      ? 'Alluc.'
+      : b.kind === 'Over-Hype' && b.w < 54
+        ? 'Hype'
+        : b.kind;
+  ctx.fillText(shortLabel, b.x + b.w / 2, b.y + b.h / 2 + 2.6);
+
+  if (b.hp > 1) {
+    ctx.fillStyle = '#F6E29C';
+    ctx.font = '800 6.5px JetBrains Mono, monospace';
+    ctx.textAlign = 'right';
+    ctx.fillText(`×${b.hp}`, b.x + b.w - 3, b.y + 8);
+  }
+  ctx.restore();
 }
 
 export function PromptArkanoidGame() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const synthRef = useRef<ChiptuneSynth | null>(null);
+  const fxRef = useRef<BrickAudioFx | null>(null);
   const draggingRef = useRef<boolean>(false);
+
+  const [paused, setPaused] = useState<boolean>(false);
+  const pausedRef = useRef<boolean>(false);
+  pausedRef.current = paused;
+
   const joypadRef = useRef<JoypadState>({
     up: false,
     down: false,
@@ -313,6 +665,12 @@ export function PromptArkanoidGame() {
     y: 0,
     actionA: false,
     actionB: false,
+  });
+
+  const prevPadRef = useRef({
+    actionA: false,
+    actionB: false,
+    pausePressed: false,
   });
 
   const [musicOn, setMusicOn] = useState<boolean>(true);
@@ -326,6 +684,8 @@ export function PromptArkanoidGame() {
     lives: 3,
     phase: 'playing' as GamePhase,
     paddleX: CANVAS_W / 2,
+    paddleRecoil: 0,
+    paddleSquash: 0,
     ragTimer: 0,
     tempLaserTimer: 0,
     tempLaserFireCd: 0,
@@ -337,6 +697,7 @@ export function PromptArkanoidGame() {
     bricks: buildBricksForLevel(1),
     capsules: [] as FallingCapsule[],
     particles: [] as BrickParticle[],
+    shards: [] as ShardFragment[],
     bannerText: LEVEL_NAMES[1],
     bannerTimer: 2.4,
     time: 0,
@@ -357,24 +718,28 @@ export function PromptArkanoidGame() {
 
   useEffect(() => {
     const synth = new ChiptuneSynth();
+    const fx = new BrickAudioFx();
     synthRef.current = synth;
+    fxRef.current = fx;
     synth.startMusic('arcade-pulse');
     return () => {
       synth.dispose();
+      fx.dispose();
       synthRef.current = null;
+      fxRef.current = null;
     };
   }, []);
 
+  useEffect(() => {
+    synthRef.current?.setLocalMuted(paused || !musicOn);
+  }, [paused, musicOn]);
+
   const toggleMusic = useCallback(() => {
-    const synth = synthRef.current;
-    setMusicOn((prev) => {
-      const next = !prev;
-      if (synth) {
-        if (next) synth.startMusic('arcade-pulse');
-        else synth.stopMusic();
-      }
-      return next;
-    });
+    setMusicOn((prev) => !prev);
+  }, []);
+
+  const handleTogglePause = useCallback(() => {
+    setPaused((prev) => !prev);
   }, []);
 
   const resetGame = useCallback(() => {
@@ -384,6 +749,8 @@ export function PromptArkanoidGame() {
     s.lives = 3;
     s.phase = 'playing';
     s.paddleX = CANVAS_W / 2;
+    s.paddleRecoil = 0;
+    s.paddleSquash = 0;
     s.ragTimer = 0;
     s.tempLaserTimer = 0;
     s.tempLaserFireCd = 0;
@@ -395,11 +762,14 @@ export function PromptArkanoidGame() {
     s.bricks = buildBricksForLevel(1);
     s.capsules = [];
     s.particles = [];
+    s.shards = [];
     s.bannerText = LEVEL_NAMES[1];
     s.bannerTimer = 2.4;
+    setPaused(false);
   }, []);
 
   const handleLaunch = useCallback(() => {
+    if (pausedRef.current) return;
     const s = simRef.current;
     if (s.phase !== 'playing') return;
     let launched = false;
@@ -413,12 +783,15 @@ export function PromptArkanoidGame() {
         launched = true;
       }
     }
-    if (launched && sfxOnRef.current) {
-      synthRef.current?.playBlip(true);
+    if (launched) {
+      s.paddleRecoil = 3.5;
+      s.paddleSquash = 0.14;
+      if (sfxOnRef.current) synthRef.current?.playBlip(true);
     }
   }, []);
 
   const handleLaser = useCallback(() => {
+    if (pausedRef.current) return;
     const s = simRef.current;
     if (s.phase !== 'playing') return;
     if (s.manualLaserCd > 0) return;
@@ -429,8 +802,9 @@ export function PromptArkanoidGame() {
       { x: s.paddleX + paddleW / 2 - 6, y: PADDLE_Y - 10, vy: -360 },
     );
     s.manualLaserCd = s.tempLaserTimer > 0 ? 0.25 : 1.35;
+    s.paddleRecoil = 2.5;
     if (sfxOnRef.current) {
-      synthRef.current?.playBlip(true);
+      synthRef.current?.playShoot();
     }
   }, []);
 
@@ -439,6 +813,7 @@ export function PromptArkanoidGame() {
   }, []);
 
   const movePaddleFromPointer = useCallback((clientX: number) => {
+    if (pausedRef.current) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
@@ -462,320 +837,375 @@ export function PromptArkanoidGame() {
       const dt = Math.min(0.035, Math.max(0.001, (now - lastTs) / 1000));
       lastTs = now;
 
-      const s = simRef.current;
-      const joy = joypadRef.current;
-      s.time += dt;
-
-      if (s.bannerTimer > 0) s.bannerTimer = Math.max(0, s.bannerTimer - dt);
-      if (s.ragTimer > 0) s.ragTimer = Math.max(0, s.ragTimer - dt);
-      if (s.tempLaserTimer > 0) s.tempLaserTimer = Math.max(0, s.tempLaserTimer - dt);
-      if (s.tempLaserFireCd > 0) s.tempLaserFireCd = Math.max(0, s.tempLaserFireCd - dt);
-      if (s.manualLaserCd > 0) s.manualLaserCd = Math.max(0, s.manualLaserCd - dt);
-      if (s.fineTuneTimer > 0) s.fineTuneTimer = Math.max(0, s.fineTuneTimer - dt);
-
-      // Update brick flash & particles
-      for (const b of s.bricks) {
-        if (b.hitFlash > 0) b.hitFlash = Math.max(0, b.hitFlash - dt);
-      }
-      const nextParticles: BrickParticle[] = [];
-      for (const pt of s.particles) {
-        pt.life -= dt;
-        if (pt.life > 0) {
-          pt.x += pt.vx * dt;
-          pt.y += pt.vy * dt;
-          pt.vx *= 0.96;
-          pt.vy *= 0.96;
-          nextParticles.push(pt);
+      const pad = pollPrimaryGamepad();
+      const prevPad = prevPadRef.current;
+      if (pad.connected) {
+        if (pad.pausePressed && !prevPad.pausePressed) {
+          setPaused((p) => !p);
         }
-      }
-      s.particles = nextParticles;
-
-      const paddleW = s.ragTimer > 0 ? BASE_PADDLE_W * 1.48 : BASE_PADDLE_W;
-
-      if (s.phase === 'playing') {
-        if (Math.abs(joy.x) > 0.05) {
-          s.paddleX = Math.max(
-            paddleW / 2 + 6,
-            Math.min(CANVAS_W - paddleW / 2 - 6, s.paddleX + joy.x * 275 * dt),
-          );
-        }
-
-        // TEMP 0.1 auto-lasers on paddle edges
-        if (s.tempLaserTimer > 0 && s.tempLaserFireCd <= 0) {
-          s.tempLaserFireCd = 0.28;
-          s.lasers.push(
-            { x: s.paddleX - paddleW / 2 + 6, y: PADDLE_Y - 10, vy: -360 },
-            { x: s.paddleX + paddleW / 2 - 6, y: PADDLE_Y - 10, vy: -360 },
-          );
-        }
-
-        // Update lasers
-        const activeLasers: PaddleLaser[] = [];
-        for (const lz of s.lasers) {
-          lz.y += lz.vy * dt;
-          if (lz.y < 6) continue;
-          let hitBrick = false;
-          for (const b of s.bricks) {
-            if (b.hp <= 0) continue;
-            if (lz.x >= b.x && lz.x <= b.x + b.w && lz.y >= b.y && lz.y <= b.y + b.h) {
-              b.hp -= 1;
-              b.hitFlash = 0.1;
-              hitBrick = true;
-              s.score += b.hp <= 0 ? 90 : 35;
-              spawnBrickParticles(
-                s.particles,
-                lz.x,
-                lz.y,
-                b.color,
-                b.hp <= 0 ? 11 : 4,
-              );
-              if (sfxOnRef.current) {
-                if (b.hp <= 0) synthRef.current?.playPoint();
-                else synthRef.current?.playBlip(false);
-              }
-              if (b.hp <= 0 && Math.random() < 0.25) {
-                s.capsules.push({
-                  x: b.x + b.w / 2,
-                  y: b.y + b.h / 2,
-                  vy: 90,
-                  kind: randomPowerUpKind(),
-                });
-              }
-              break;
+        if (!pausedRef.current) {
+          if (pad.actionA && !prevPad.actionA) {
+            if (simRef.current.phase !== 'playing') {
+              resetGame();
+            } else {
+              handleLaunch();
             }
           }
-          if (!hitBrick) activeLasers.push(lz);
+          if (pad.actionB && !prevPad.actionB) {
+            handleLaser();
+          }
         }
-        s.lasers = activeLasers;
-        s.bricks = s.bricks.filter((b) => b.hp > 0);
+      }
+      prevPadRef.current = {
+        actionA: pad.actionA,
+        actionB: pad.actionB,
+        pausePressed: pad.pausePressed,
+      };
 
-        // Update TRUTH balls
-        const fineTune = s.fineTuneTimer > 0;
-        const survivingBalls: TruthBall[] = [];
+      const s = simRef.current;
+      const joy = joypadRef.current;
+      const moveX =
+        Math.abs(joy.x) > 0.05 ? joy.x : pad.connected && Math.abs(pad.x) > 0.05 ? pad.x : 0;
+      const paddleW = s.ragTimer > 0 ? BASE_PADDLE_W * 1.48 : BASE_PADDLE_W;
 
-        for (const ball of s.balls) {
-          if (ball.docked) {
-            ball.x = s.paddleX;
-            ball.y = PADDLE_Y - PADDLE_H / 2 - BALL_R - 2;
-            survivingBalls.push(ball);
-            continue;
+      if (!pausedRef.current) {
+        s.time += dt;
+
+        if (s.bannerTimer > 0) s.bannerTimer = Math.max(0, s.bannerTimer - dt);
+        if (s.ragTimer > 0) s.ragTimer = Math.max(0, s.ragTimer - dt);
+        if (s.tempLaserTimer > 0) s.tempLaserTimer = Math.max(0, s.tempLaserTimer - dt);
+        if (s.tempLaserFireCd > 0) s.tempLaserFireCd = Math.max(0, s.tempLaserFireCd - dt);
+        if (s.manualLaserCd > 0) s.manualLaserCd = Math.max(0, s.manualLaserCd - dt);
+        if (s.fineTuneTimer > 0) s.fineTuneTimer = Math.max(0, s.fineTuneTimer - dt);
+
+        // Spring-damped paddle recoil & squash recovery
+        s.paddleRecoil *= Math.exp(-18 * dt);
+        s.paddleSquash *= Math.exp(-18 * dt);
+        if (s.paddleRecoil < 0.05) s.paddleRecoil = 0;
+        if (s.paddleSquash < 0.005) s.paddleSquash = 0;
+
+        for (const b of s.bricks) {
+          if (b.hitFlash > 0) b.hitFlash = Math.max(0, b.hitFlash - dt);
+        }
+
+        const nextParticles: BrickParticle[] = [];
+        for (const pt of s.particles) {
+          pt.life -= dt;
+          if (pt.life > 0) {
+            pt.x += pt.vx * dt;
+            pt.y += pt.vy * dt;
+            pt.vx *= 0.96;
+            pt.vy *= 0.96;
+            nextParticles.push(pt);
           }
+        }
+        s.particles = nextParticles;
 
-          // Decay per-brick pierce cooldowns
-          for (const [bid, cd] of ball.piercedIds.entries()) {
-            if (cd - dt <= 0) ball.piercedIds.delete(bid);
-            else ball.piercedIds.set(bid, cd - dt);
+        const nextShards: ShardFragment[] = [];
+        for (const sh of s.shards) {
+          sh.life -= dt;
+          if (sh.life > 0) {
+            sh.vy += 390 * dt;
+            sh.x += sh.vx * dt;
+            sh.y += sh.vy * dt;
+            sh.rot += sh.vRot * dt;
+            nextShards.push(sh);
           }
+        }
+        s.shards = nextShards;
 
-          ball.x += ball.vx * dt;
-          ball.y += ball.vy * dt;
-
-          ball.trail.push({ x: ball.x, y: ball.y });
-          if (ball.trail.length > 10) ball.trail.shift();
-
-          // Wall collisions
-          if (ball.x - BALL_R < 6) {
-            ball.x = 6 + BALL_R;
-            ball.vx = Math.abs(ball.vx);
-            if (sfxOnRef.current) synthRef.current?.playBlip(false);
-          } else if (ball.x + BALL_R > CANVAS_W - 6) {
-            ball.x = CANVAS_W - 6 - BALL_R;
-            ball.vx = -Math.abs(ball.vx);
-            if (sfxOnRef.current) synthRef.current?.playBlip(false);
-          }
-          if (ball.y - BALL_R < 8) {
-            ball.y = 8 + BALL_R;
-            ball.vy = Math.abs(ball.vy);
-            if (sfxOnRef.current) synthRef.current?.playBlip(false);
-          }
-
-          // Paddle collision
-          if (
-            ball.vy > 0 &&
-            ball.y + BALL_R >= PADDLE_Y - PADDLE_H / 2 &&
-            ball.y - BALL_R <= PADDLE_Y + PADDLE_H / 2 &&
-            Math.abs(ball.x - s.paddleX) <= paddleW / 2 + BALL_R
-          ) {
-            const hitOffset = Math.max(
-              -0.96,
-              Math.min(0.96, (ball.x - s.paddleX) / (paddleW / 2)),
+        if (s.phase === 'playing') {
+          if (Math.abs(moveX) > 0.05) {
+            s.paddleX = Math.max(
+              paddleW / 2 + 6,
+              Math.min(CANVAS_W - paddleW / 2 - 6, s.paddleX + moveX * 290 * dt),
             );
-            const speed = Math.hypot(ball.vx, ball.vy);
-            const bounceAngle = hitOffset * (Math.PI * 0.36);
-            ball.vx = Math.sin(bounceAngle) * speed;
-            ball.vy = -Math.max(70, Math.abs(Math.cos(bounceAngle) * speed));
-            ball.y = PADDLE_Y - PADDLE_H / 2 - BALL_R - 1;
-            if (sfxOnRef.current) synthRef.current?.playBlip(true);
           }
 
-          // Brick collisions
-          for (const b of s.bricks) {
-            if (b.hp <= 0) continue;
-            if (fineTune && ball.piercedIds.has(b.id)) continue;
+          if (s.tempLaserTimer > 0 && s.tempLaserFireCd <= 0) {
+            s.tempLaserFireCd = 0.28;
+            s.lasers.push(
+              { x: s.paddleX - paddleW / 2 + 6, y: PADDLE_Y - 10, vy: -360 },
+              { x: s.paddleX + paddleW / 2 - 6, y: PADDLE_Y - 10, vy: -360 },
+            );
+          }
 
-            const closestX = Math.max(b.x, Math.min(ball.x, b.x + b.w));
-            const closestY = Math.max(b.y, Math.min(ball.y, b.y + b.h));
-            const dx = ball.x - closestX;
-            const dy = ball.y - closestY;
-
-            if (dx * dx + dy * dy <= BALL_R * BALL_R) {
-              const dmg = fineTune ? 2 : 1;
-              b.hp -= dmg;
-              b.hitFlash = 0.1;
-              s.score += b.hp <= 0 ? (b.kind === 'Halluc. Core' ? 400 : 100) : 45;
-
-              spawnBrickParticles(
-                s.particles,
-                closestX,
-                closestY,
-                fineTune ? '#fbbf24' : b.color,
-                b.hp <= 0 ? 12 : 5,
-              );
-
-              if (sfxOnRef.current) {
-                if (b.hp <= 0) synthRef.current?.playPoint();
-                else synthRef.current?.playBlip(false);
-              }
-
-              if (b.hp <= 0 && Math.random() < 0.3) {
-                s.capsules.push({
-                  x: b.x + b.w / 2,
-                  y: b.y + b.h / 2,
-                  vy: 90,
-                  kind: randomPowerUpKind(),
-                });
-              }
-
-              if (fineTune) {
-                // Pierces cleanly without bouncing unless hitting an ultra-armored brick that survived
-                ball.piercedIds.set(b.id, 0.22);
-              } else {
-                if (Math.abs(dx) > Math.abs(dy)) {
-                  ball.vx *= -1;
-                } else {
-                  ball.vy *= -1;
+          const activeLasers: PaddleLaser[] = [];
+          for (const lz of s.lasers) {
+            lz.y += lz.vy * dt;
+            if (lz.y < 6) continue;
+            let hitBrick = false;
+            for (const b of s.bricks) {
+              if (b.hp <= 0) continue;
+              if (lz.x >= b.x && lz.x <= b.x + b.w && lz.y >= b.y && lz.y <= b.y + b.h) {
+                b.hp -= 1;
+                b.hitFlash = 0.1;
+                hitBrick = true;
+                const broken = b.hp <= 0;
+                s.score += broken ? 90 : 35;
+                spawnBrickDebris(s.particles, s.shards, b, lz.x, lz.y, broken);
+                if (sfxOnRef.current) {
+                  fxRef.current?.playBrickImpact(b.kind, broken);
                 }
-                // Prevent nearly horizontal lock
-                if (Math.abs(ball.vy) < 48) {
-                  ball.vy = ball.vy >= 0 ? 55 : -55;
+                if (broken && Math.random() < 0.25) {
+                  s.capsules.push({
+                    x: b.x + b.w / 2,
+                    y: b.y + b.h / 2,
+                    vy: 90,
+                    kind: randomPowerUpKind(),
+                  });
                 }
                 break;
               }
             }
+            if (!hitBrick) activeLasers.push(lz);
           }
+          s.lasers = activeLasers;
           s.bricks = s.bricks.filter((b) => b.hp > 0);
 
-          if (ball.y - BALL_R <= CANVAS_H + 10) {
-            survivingBalls.push(ball);
-          }
-        }
+          // Sub-stepped reliable TRUTH ball physics
+          const fineTune = s.fineTuneTimer > 0;
+          const survivingBalls: TruthBall[] = [];
 
-        s.balls = survivingBalls;
-
-        // Check if all balls were lost
-        if (s.balls.length === 0) {
-          s.lives -= 1;
-          if (sfxOnRef.current) synthRef.current?.playFail();
-          if (s.lives <= 0) {
-            s.lives = 0;
-            s.phase = 'lost';
-          } else {
-            s.balls = [createDockedBall(s.nextBallId++, s.paddleX)];
-          }
-        }
-
-        // Falling power-up capsules
-        const nextCaps: FallingCapsule[] = [];
-        for (const c of s.capsules) {
-          c.y += c.vy * dt;
-          if (
-            Math.abs(c.y - PADDLE_Y) <= 15 &&
-            Math.abs(c.x - s.paddleX) <= paddleW / 2 + 18
-          ) {
-            s.score += 80;
-            const style = POWERUP_STYLES[c.kind];
-            if (c.kind === 'RAG') {
-              s.ragTimer = 11.0;
-            } else if (c.kind === 'TEMP 0.1') {
-              s.tempLaserTimer = 7.0;
-              s.tempLaserFireCd = 0;
-            } else if (c.kind === 'FINE-TUNE') {
-              s.fineTuneTimer = 6.0;
-            } else if (c.kind === 'MULTI-AGENT') {
-              const refBall = s.balls[0];
-              if (refBall) {
-                if (refBall.docked) {
-                  refBall.docked = false;
-                  refBall.vx = 0;
-                  refBall.vy = -225;
-                }
-                const speed = Math.max(210, Math.hypot(refBall.vx, refBall.vy));
-                while (s.balls.length < 3) {
-                  const spread = s.balls.length === 1 ? -0.45 : 0.45;
-                  const baseAngle = Math.atan2(refBall.vy, refBall.vx) + spread;
-                  s.balls.push({
-                    id: s.nextBallId++,
-                    x: refBall.x,
-                    y: refBall.y,
-                    vx: Math.cos(baseAngle) * speed,
-                    vy:
-                      Math.abs(Math.sin(baseAngle) * speed) < 60
-                        ? -speed * 0.75
-                        : Math.sin(baseAngle) * speed,
-                    docked: false,
-                    trail: [],
-                    piercedIds: new Map<number, number>(),
-                  });
-                }
-              }
+          for (const ball of s.balls) {
+            if (ball.docked) {
+              ball.x = s.paddleX;
+              ball.y = PADDLE_Y - PADDLE_H / 2 - BALL_R - 2;
+              survivingBalls.push(ball);
+              continue;
             }
 
-            s.bannerText = style.banner;
-            s.bannerTimer = 2.0;
-            spawnBrickParticles(s.particles, s.paddleX, PADDLE_Y - 6, style.color, 10);
-            if (sfxOnRef.current) synthRef.current?.playPowerup();
-            continue;
-          }
-          if (c.y < CANVAS_H + 16) nextCaps.push(c);
-        }
-        s.capsules = nextCaps;
+            for (const [bid, cd] of ball.piercedIds.entries()) {
+              if (cd - dt <= 0) ball.piercedIds.delete(bid);
+              else ball.piercedIds.set(bid, cd - dt);
+            }
 
-        // Level progression across 5 levels
-        if (s.bricks.length === 0 && s.phase === 'playing') {
-          if (s.level < 5) {
-            s.level += 1;
-            s.score += 350;
-            s.balls = [createDockedBall(s.nextBallId++, s.paddleX)];
-            s.lasers = [];
-            s.capsules = [];
-            s.bricks = buildBricksForLevel(s.level);
-            s.bannerText = LEVEL_NAMES[s.level] ?? `Lv.${s.level}`;
-            s.bannerTimer = 2.5;
-            if (sfxOnRef.current) synthRef.current?.playLevelUp();
-          } else {
-            s.score += 750;
-            s.phase = 'won';
-            if (sfxOnRef.current) synthRef.current?.playWin();
+            const totalStepDist = Math.hypot(ball.vx * dt, ball.vy * dt);
+            const subSteps = Math.max(1, Math.ceil(totalStepDist / 3.4));
+            const subDt = dt / subSteps;
+
+            for (let step = 0; step < subSteps; step += 1) {
+              ball.x += ball.vx * subDt;
+              ball.y += ball.vy * subDt;
+
+              // Wall bounces
+              if (ball.x - BALL_R < 6) {
+                ball.x = 6 + BALL_R;
+                ball.vx = Math.abs(ball.vx);
+                if (sfxOnRef.current) fxRef.current?.playWallTick();
+              } else if (ball.x + BALL_R > CANVAS_W - 6) {
+                ball.x = CANVAS_W - 6 - BALL_R;
+                ball.vx = -Math.abs(ball.vx);
+                if (sfxOnRef.current) fxRef.current?.playWallTick();
+              }
+              if (ball.y - BALL_R < 8) {
+                ball.y = 8 + BALL_R;
+                ball.vy = Math.abs(ball.vy);
+                if (sfxOnRef.current) fxRef.current?.playWallTick();
+              }
+
+              // Paddle collision with proportional bounce & metallic recoil
+              if (
+                ball.vy > 0 &&
+                ball.y + BALL_R >= PADDLE_Y - PADDLE_H / 2 &&
+                ball.y - BALL_R <= PADDLE_Y + PADDLE_H / 2 &&
+                Math.abs(ball.x - s.paddleX) <= paddleW / 2 + BALL_R
+              ) {
+                const hitOffset = Math.max(
+                  -0.96,
+                  Math.min(0.96, (ball.x - s.paddleX) / (paddleW / 2)),
+                );
+                const speed = Math.hypot(ball.vx, ball.vy);
+                const bounceAngle = hitOffset * (Math.PI * 0.36);
+                ball.vx = Math.sin(bounceAngle) * speed;
+                ball.vy = -Math.max(70, Math.abs(Math.cos(bounceAngle) * speed));
+                ball.y = PADDLE_Y - PADDLE_H / 2 - BALL_R - 1;
+                s.paddleRecoil = 4.6;
+                s.paddleSquash = 0.2;
+                if (sfxOnRef.current) fxRef.current?.playPaddleHit();
+              }
+
+              // Sub-stepped Brick collisions
+              for (const b of s.bricks) {
+                if (b.hp <= 0) continue;
+                if (fineTune && ball.piercedIds.has(b.id)) continue;
+
+                const closestX = Math.max(b.x, Math.min(ball.x, b.x + b.w));
+                const closestY = Math.max(b.y, Math.min(ball.y, b.y + b.h));
+                const dx = ball.x - closestX;
+                const dy = ball.y - closestY;
+
+                if (dx * dx + dy * dy <= BALL_R * BALL_R) {
+                  const dmg = fineTune ? 2 : 1;
+                  b.hp -= dmg;
+                  b.hitFlash = 0.1;
+                  const broken = b.hp <= 0;
+                  s.score += broken ? (b.kind === 'Halluc. Core' ? 400 : 100) : 45;
+
+                  spawnBrickDebris(
+                    s.particles,
+                    s.shards,
+                    b,
+                    closestX,
+                    closestY,
+                    broken,
+                    fineTune ? '#FBBF24' : undefined,
+                  );
+
+                  if (sfxOnRef.current) {
+                    fxRef.current?.playBrickImpact(b.kind, broken);
+                  }
+
+                  if (broken && Math.random() < 0.3) {
+                    s.capsules.push({
+                      x: b.x + b.w / 2,
+                      y: b.y + b.h / 2,
+                      vy: 90,
+                      kind: randomPowerUpKind(),
+                    });
+                  }
+
+                  if (fineTune) {
+                    ball.piercedIds.set(b.id, 0.22);
+                  } else {
+                    if (Math.abs(dx) > Math.abs(dy)) {
+                      ball.vx *= -1;
+                    } else {
+                      ball.vy *= -1;
+                    }
+                    if (Math.abs(ball.vy) < 48) {
+                      ball.vy = ball.vy >= 0 ? 55 : -55;
+                    }
+                    break;
+                  }
+                }
+              }
+              s.bricks = s.bricks.filter((b) => b.hp > 0);
+            }
+
+            ball.trail.push({ x: ball.x, y: ball.y });
+            if (ball.trail.length > 16) ball.trail.shift();
+
+            if (ball.y - BALL_R <= CANVAS_H + 10) {
+              survivingBalls.push(ball);
+            }
+          }
+
+          s.balls = survivingBalls;
+
+          if (s.balls.length === 0) {
+            s.lives -= 1;
+            if (sfxOnRef.current) synthRef.current?.playFail();
+            if (s.lives <= 0) {
+              s.lives = 0;
+              s.phase = 'lost';
+            } else {
+              s.balls = [createDockedBall(s.nextBallId++, s.paddleX)];
+            }
+          }
+
+          const nextCaps: FallingCapsule[] = [];
+          for (const c of s.capsules) {
+            c.y += c.vy * dt;
+            if (
+              Math.abs(c.y - PADDLE_Y) <= 15 &&
+              Math.abs(c.x - s.paddleX) <= paddleW / 2 + 18
+            ) {
+              s.score += 80;
+              const style = POWERUP_STYLES[c.kind];
+              if (c.kind === 'RAG') {
+                s.ragTimer = 11.0;
+              } else if (c.kind === 'TEMP 0.1') {
+                s.tempLaserTimer = 7.0;
+                s.tempLaserFireCd = 0;
+              } else if (c.kind === 'FINE-TUNE') {
+                s.fineTuneTimer = 6.0;
+              } else if (c.kind === 'MULTI-AGENT') {
+                const refBall = s.balls[0];
+                if (refBall) {
+                  if (refBall.docked) {
+                    refBall.docked = false;
+                    refBall.vx = 0;
+                    refBall.vy = -225;
+                  }
+                  const speed = Math.max(210, Math.hypot(refBall.vx, refBall.vy));
+                  while (s.balls.length < 3) {
+                    const spread = s.balls.length === 1 ? -0.45 : 0.45;
+                    const baseAngle = Math.atan2(refBall.vy, refBall.vx) + spread;
+                    s.balls.push({
+                      id: s.nextBallId++,
+                      x: refBall.x,
+                      y: refBall.y,
+                      vx: Math.cos(baseAngle) * speed,
+                      vy:
+                        Math.abs(Math.sin(baseAngle) * speed) < 60
+                          ? -speed * 0.75
+                          : Math.sin(baseAngle) * speed,
+                      docked: false,
+                      trail: [],
+                      piercedIds: new Map<number, number>(),
+                    });
+                  }
+                }
+              }
+
+              s.bannerText = style.banner;
+              s.bannerTimer = 2.0;
+              s.paddleSquash = 0.16;
+              for (let k = 0; k < 10; k += 1) {
+                const ang = (Math.PI * 2 * k) / 10;
+                s.particles.push({
+                  x: s.paddleX,
+                  y: PADDLE_Y - 6,
+                  vx: Math.cos(ang) * 90,
+                  vy: Math.sin(ang) * 90,
+                  life: 0.35,
+                  maxLife: 0.35,
+                  size: 2.5,
+                  color: style.color,
+                });
+              }
+              if (sfxOnRef.current) synthRef.current?.playPowerup();
+              continue;
+            }
+            if (c.y < CANVAS_H + 16) nextCaps.push(c);
+          }
+          s.capsules = nextCaps;
+
+          if (s.bricks.length === 0 && s.phase === 'playing') {
+            if (s.level < 5) {
+              s.level += 1;
+              s.score += 350;
+              s.balls = [createDockedBall(s.nextBallId++, s.paddleX)];
+              s.lasers = [];
+              s.capsules = [];
+              s.bricks = buildBricksForLevel(s.level);
+              s.bannerText = LEVEL_NAMES[s.level] ?? `Lv.${s.level}`;
+              s.bannerTimer = 2.5;
+              if (sfxOnRef.current) synthRef.current?.playLevelUp();
+            } else {
+              s.score += 750;
+              s.phase = 'won';
+              if (sfxOnRef.current) synthRef.current?.playWin();
+            }
           }
         }
       }
 
-      // Render Canvas
+      // Render 3D Material Bricks, Shards & Energy Sphere Canvas
       const canvas = canvasRef.current;
       const ctx = canvas?.getContext('2d');
       if (ctx) {
         ctx.save();
         ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
 
-        // Neon-glass dark gradient backdrop
         const bg = ctx.createLinearGradient(0, 0, 0, CANVAS_H);
         bg.addColorStop(0, '#050914');
         bg.addColorStop(0.6, '#091122');
-        bg.addColorStop(1, '#0b172b');
+        bg.addColorStop(1, '#0B172B');
         ctx.fillStyle = bg;
         ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
-        // Subtle cyber grid
         ctx.strokeStyle = 'rgba(34, 211, 238, 0.045)';
         ctx.lineWidth = 1;
         for (let gx = 20; gx < CANVAS_W; gx += 28) {
@@ -791,76 +1221,32 @@ export function PromptArkanoidGame() {
           ctx.stroke();
         }
 
-        // Arena neon glass frame
         ctx.strokeStyle =
-          s.fineTuneTimer > 0
-            ? 'rgba(251, 191, 36, 0.45)'
-            : 'rgba(34, 211, 238, 0.34)';
+          s.fineTuneTimer > 0 ? 'rgba(251, 191, 36, 0.5)' : 'rgba(34, 211, 238, 0.36)';
         ctx.lineWidth = 1.6;
         ctx.strokeRect(4, 4, CANVAS_W - 8, CANVAS_H - 8);
 
-        // 3D Beveled Optical Glass Prisms (Bricks)
         for (const b of s.bricks) {
-          const baseColor = b.hitFlash > 0 ? '#FFFFFF' : b.color;
+          drawMaterialBrick(ctx, b, s.time);
+        }
+
+        // Physical tumbling fragments with gravity
+        for (const sh of s.shards) {
           ctx.save();
-          ctx.shadowColor = baseColor;
-          ctx.shadowBlur = b.hp > 1 ? 10 : 6;
-
-          const grad = ctx.createLinearGradient(b.x, b.y, b.x + b.w, b.y + b.h);
-          grad.addColorStop(0, b.hp > 1 ? 'rgba(44, 62, 80, 0.94)' : 'rgba(23, 36, 52, 0.94)');
-          grad.addColorStop(0.55, 'rgba(11, 18, 32, 0.96)');
-          grad.addColorStop(1, 'rgba(6, 10, 19, 0.98)');
-          ctx.fillStyle = grad;
+          ctx.globalAlpha = Math.max(0, sh.life / sh.maxLife);
+          ctx.translate(sh.x, sh.y);
+          ctx.rotate(sh.rot);
+          ctx.fillStyle = sh.color;
           ctx.beginPath();
-          ctx.roundRect(b.x, b.y, b.w, b.h, 3.5);
+          ctx.moveTo(-sh.w * 0.5, -sh.h * 0.4);
+          ctx.lineTo(sh.w * 0.5, -sh.h * 0.2);
+          ctx.lineTo(sh.w * 0.35, sh.h * 0.5);
+          ctx.lineTo(-sh.w * 0.4, sh.h * 0.4);
+          ctx.closePath();
           ctx.fill();
-
-          ctx.strokeStyle = baseColor;
-          ctx.lineWidth = b.hp > 1 ? 2 : 1.3;
+          ctx.strokeStyle = sh.highlight;
+          ctx.lineWidth = 0.6;
           ctx.stroke();
-          ctx.shadowBlur = 0;
-
-          // Beveled optical prism top & left highlights
-          ctx.fillStyle = 'rgba(255, 255, 255, 0.24)';
-          ctx.beginPath();
-          ctx.moveTo(b.x + 2, b.y + 1.5);
-          ctx.lineTo(b.x + b.w - 2, b.y + 1.5);
-          ctx.lineTo(b.x + b.w - 5, b.y + 4.5);
-          ctx.lineTo(b.x + 5, b.y + 4.5);
-          ctx.closePath();
-          ctx.fill();
-
-          // Diagonal glass sheen across prism
-          ctx.fillStyle = 'rgba(255, 255, 255, 0.09)';
-          ctx.beginPath();
-          ctx.moveTo(b.x + 4, b.y + 2);
-          ctx.lineTo(b.x + b.w * 0.45, b.y + 2);
-          ctx.lineTo(b.x + b.w * 0.22, b.y + b.h - 2);
-          ctx.lineTo(b.x + 4, b.y + b.h - 2);
-          ctx.closePath();
-          ctx.fill();
-
-          // Bottom 3D bevel shadow
-          ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
-          ctx.fillRect(b.x + 2, b.y + b.h - 3.5, b.w - 4, 2.2);
-
-          ctx.font = b.kind === 'Halluc. Core' ? '800 8.5px JetBrains Mono, monospace' : '700 7.2px JetBrains Mono, monospace';
-          ctx.fillStyle = b.hitFlash > 0 ? '#0B1220' : baseColor;
-          ctx.textAlign = 'center';
-          const shortLabel =
-            b.kind === 'Allucinazione' && b.w < 54
-              ? 'Alluc.'
-              : b.kind === 'Over-Hype' && b.w < 54
-                ? 'Hype'
-                : b.kind;
-          ctx.fillText(shortLabel, b.x + b.w / 2, b.y + b.h / 2 + 3);
-
-          if (b.hp > 1) {
-            ctx.fillStyle = '#F6E29C';
-            ctx.font = '800 6.5px JetBrains Mono, monospace';
-            ctx.textAlign = 'right';
-            ctx.fillText(`×${b.hp}`, b.x + b.w - 3, b.y + 8);
-          }
           ctx.restore();
         }
 
@@ -888,14 +1274,14 @@ export function PromptArkanoidGame() {
         // Paddle lasers
         for (const lz of s.lasers) {
           ctx.save();
-          ctx.shadowColor = '#fb923c';
+          ctx.shadowColor = '#FB923C';
           ctx.shadowBlur = 8;
-          ctx.fillStyle = '#fed7aa';
+          ctx.fillStyle = '#FED7AA';
           ctx.fillRect(lz.x - 1.6, lz.y - 7, 3.2, 13);
           ctx.restore();
         }
 
-        // Brick break particles
+        // Sparks
         for (const pt of s.particles) {
           ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
           ctx.fillStyle = pt.color;
@@ -903,18 +1289,27 @@ export function PromptArkanoidGame() {
         }
         ctx.globalAlpha = 1;
 
-        // 3D #00E6FF Sphere (Champagne Gold during FINE-TUNE) + Specular Highlight
+        // Energy Sphere TRUTH + Smooth Luminous Wake Trail
         const isGolden = s.fineTuneTimer > 0;
         for (const ball of s.balls) {
-          ball.trail.forEach((pt, idx) => {
-            const frac = (idx + 1) / ball.trail.length;
-            ctx.beginPath();
-            ctx.arc(pt.x, pt.y, BALL_R * (0.4 + frac * 0.5), 0, Math.PI * 2);
-            ctx.fillStyle = isGolden
-              ? `rgba(212, 175, 55, ${frac * 0.45})`
-              : `rgba(0, 230, 255, ${frac * 0.42})`;
-            ctx.fill();
-          });
+          if (ball.trail.length > 1) {
+            ctx.save();
+            ctx.lineCap = 'round';
+            for (let idx = 1; idx < ball.trail.length; idx += 1) {
+              const frac = idx / ball.trail.length;
+              const p0 = ball.trail[idx - 1];
+              const p1 = ball.trail[idx];
+              ctx.beginPath();
+              ctx.moveTo(p0.x, p0.y);
+              ctx.lineTo(p1.x, p1.y);
+              ctx.strokeStyle = isGolden
+                ? `rgba(251, 191, 36, ${frac * 0.55})`
+                : `rgba(0, 230, 255, ${frac * 0.55})`;
+              ctx.lineWidth = BALL_R * (0.45 + frac * 1.15);
+              ctx.stroke();
+            }
+            ctx.restore();
+          }
 
           ctx.save();
           const ballGrad = ctx.createRadialGradient(
@@ -938,7 +1333,7 @@ export function PromptArkanoidGame() {
           ctx.arc(ball.x, ball.y, BALL_R, 0, Math.PI * 2);
           ctx.fillStyle = ballGrad;
           ctx.shadowColor = isGolden ? '#D4AF37' : '#00E6FF';
-          ctx.shadowBlur = isGolden ? 14 : 12;
+          ctx.shadowBlur = isGolden ? 15 : 13;
           ctx.fill();
           ctx.restore();
 
@@ -948,15 +1343,20 @@ export function PromptArkanoidGame() {
           ctx.fillText('TRUTH', ball.x, ball.y - 9);
         }
 
-        // Brushed Champagne Gold #D4AF37 Paddle
+        // Brushed Metallic Paddle with Impact Recoil & Compression Animation
         ctx.save();
-        const pLeft = s.paddleX - paddleW / 2;
-        const pTop = PADDLE_Y - PADDLE_H / 2;
+        const scaleX = 1 + s.paddleSquash * 0.55;
+        const scaleY = 1 - s.paddleSquash;
+        ctx.translate(s.paddleX, PADDLE_Y + s.paddleRecoil);
+        ctx.scale(scaleX, scaleY);
+
+        const pLeft = -paddleW / 2;
+        const pTop = -PADDLE_H / 2;
         const pGrad = ctx.createLinearGradient(pLeft, pTop, pLeft, pTop + PADDLE_H);
         pGrad.addColorStop(0, '#FFF2B8');
-        pGrad.addColorStop(0.35, '#D4AF37');
-        pGrad.addColorStop(0.75, '#A68221');
-        pGrad.addColorStop(1, '#6D5210');
+        pGrad.addColorStop(0.32, '#D4AF37');
+        pGrad.addColorStop(0.7, '#94A3B8');
+        pGrad.addColorStop(1, '#334155');
         ctx.fillStyle = pGrad;
         ctx.strokeStyle =
           s.tempLaserTimer > 0 ? '#00E6FF' : s.ragTimer > 0 ? '#67E8F9' : '#FFF2B8';
@@ -969,6 +1369,10 @@ export function PromptArkanoidGame() {
         ctx.stroke();
         ctx.shadowBlur = 0;
 
+        // Recessed center energy bar
+        ctx.fillStyle = 'rgba(11, 18, 32, 0.35)';
+        ctx.fillRect(pLeft + 10, pTop + 2, paddleW - 20, 2);
+
         // Edge laser emitters
         ctx.fillStyle = s.tempLaserTimer > 0 ? '#00E6FF' : '#E2E8F0';
         ctx.fillRect(pLeft + 4, pTop - 3, 4, 4);
@@ -977,36 +1381,45 @@ export function PromptArkanoidGame() {
         ctx.font = '800 7.6px JetBrains Mono, monospace';
         ctx.fillStyle = '#0B1220';
         ctx.textAlign = 'center';
-        ctx.fillText('SYSTEM PROMPT', s.paddleX, PADDLE_Y + 3);
+        ctx.fillText('SYSTEM PROMPT', 0, 3);
         ctx.restore();
 
         // Banner overlay
-        if (s.bannerTimer > 0 && s.phase === 'playing') {
-          ctx.fillStyle = 'rgba(7, 11, 20, 0.85)';
-          ctx.strokeStyle = 'rgba(34, 211, 238, 0.45)';
+        if (s.bannerTimer > 0 && s.phase === 'playing' && !pausedRef.current) {
+          ctx.fillStyle = 'rgba(7, 11, 20, 0.88)';
+          ctx.strokeStyle = 'rgba(34, 211, 238, 0.5)';
           ctx.lineWidth = 1;
           ctx.fillRect(20, CANVAS_H / 2 + 12, CANVAS_W - 40, 26);
           ctx.strokeRect(20, CANVAS_H / 2 + 12, CANVAS_W - 40, 26);
           ctx.font = '700 10px JetBrains Mono, monospace';
-          ctx.fillStyle = '#fde68a';
+          ctx.fillStyle = '#FDE68A';
           ctx.textAlign = 'center';
           ctx.fillText(s.bannerText, CANVAS_W / 2, CANVAS_H / 2 + 29);
         }
 
-        // End screens
-        if (s.phase === 'won' || s.phase === 'lost') {
+        if (pausedRef.current) {
+          ctx.fillStyle = 'rgba(5, 9, 20, 0.76)';
+          ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+          ctx.textAlign = 'center';
+          ctx.font = '800 18px JetBrains Mono, monospace';
+          ctx.fillStyle = '#F6E29C';
+          ctx.fillText('PAUSA', CANVAS_W / 2, CANVAS_H / 2 - 4);
+          ctx.font = '700 10px JetBrains Mono, monospace';
+          ctx.fillStyle = '#00E6FF';
+          ctx.fillText('Premi P o Riprendi per continuare', CANVAS_W / 2, CANVAS_H / 2 + 18);
+        } else if (s.phase === 'won' || s.phase === 'lost') {
           ctx.fillStyle = 'rgba(5, 9, 20, 0.86)';
           ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
           ctx.textAlign = 'center';
           ctx.font = '800 17px Inter, sans-serif';
-          ctx.fillStyle = s.phase === 'won' ? '#4ade80' : '#fca5a5';
+          ctx.fillStyle = s.phase === 'won' ? '#4ADE80' : '#FCA5A5';
           ctx.fillText(
             s.phase === 'won' ? 'GROUND TRUTH VERIFIED ✓' : 'CONTEXT EXHAUSTED',
             CANVAS_W / 2,
             CANVAS_H / 2 - 12,
           );
           ctx.font = '700 13px JetBrains Mono, monospace';
-          ctx.fillStyle = '#22d3ee';
+          ctx.fillStyle = '#22D3EE';
           ctx.fillText(`SCORE: ${s.score} · LV ${s.level}/5`, CANVAS_W / 2, CANVAS_H / 2 + 16);
         }
 
@@ -1038,125 +1451,82 @@ export function PromptArkanoidGame() {
     return () => {
       window.cancelAnimationFrame(rafId);
     };
-  }, []);
+  }, [handleLaser, handleLaunch, resetGame]);
 
-  return (
-    <div className="stack">
-      <div className="panel stack" style={{ gap: 10 }}>
-        <div className="row-between" style={{ gap: 6 }}>
-          <div className="row" style={{ gap: 6 }}>
-            <span className="badge badge-cyan">
-              <Sparkles size={14} />
-              <span>Lv.{hud.level}/5</span>
-            </span>
-            {hud.ragActive && <span className="badge badge-cyan">RAG WIDE</span>}
-            {hud.tempLaserActive && <span className="badge badge-amber">TEMP 0.1</span>}
-            {hud.fineTuneActive && <span className="badge badge-amber">FINE-TUNE</span>}
-            {hud.ballCount > 1 && (
-              <span className="badge badge-success">MULTI x{hud.ballCount}</span>
-            )}
-          </div>
-
-          <div className="row" style={{ gap: 6 }}>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              style={{ minHeight: 36, padding: '4px 8px', fontSize: '0.75rem' }}
-              onClick={toggleMusic}
-              aria-label={musicOn ? 'Disattiva musica 8-bit' : 'Attiva musica 8-bit'}
-            >
-              <Music size={13} />
-              <span>{musicOn ? 'ON' : 'OFF'}</span>
-            </button>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              style={{ minHeight: 36, padding: '4px 8px', fontSize: '0.75rem' }}
-              onClick={() => setSfxOn((v) => !v)}
-              aria-label={sfxOn ? 'Disattiva SFX' : 'Attiva SFX'}
-            >
-              {sfxOn ? <Volume2 size={13} /> : <VolumeX size={13} />}
-              <span>SFX</span>
-            </button>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              style={{ minHeight: 36, padding: '4px 8px', fontSize: '0.75rem' }}
-              onClick={resetGame}
-            >
-              <RotateCcw size={13} />
-              <span>Reset</span>
-            </button>
-          </div>
-        </div>
-
-        <div className="game-metric-row mono">
-          <span>
-            SCORE <strong style={{ color: 'var(--accent)' }}>{hud.score}</strong>
-          </span>
-          <span>
-            CONTEXT{' '}
-            <strong style={{ color: hud.lives > 1 ? 'var(--success)' : 'var(--danger)' }}>
-              {'♥'.repeat(hud.lives) || '0'}
-            </strong>
-          </span>
-          <span>
-            LASER{' '}
-            <strong
-              style={{
-                color: hud.tempLaserActive
-                  ? '#fb923c'
-                  : hud.laserReady
-                    ? 'var(--amber-bright)'
-                    : 'var(--muted)',
-              }}
-            >
-              {hud.tempLaserActive ? 'AUTO' : hud.laserReady ? 'READY' : 'WAIT'}
-            </strong>
-          </span>
-        </div>
-
-        <div
-          className="game-canvas-box"
+  const hudTop = (
+    <div className="row-between" style={{ gap: 6, flexWrap: 'wrap', width: '100%' }}>
+      <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+        <span className="badge badge-cyan mono">
+          <Sparkles size={13} />
+          <span>Lv.{hud.level}/5</span>
+        </span>
+        <span className="badge mono" style={{ color: '#F6E29C', background: 'rgba(11,18,32,0.78)' }}>
+          SCORE {hud.score}
+        </span>
+        <span
+          className="badge mono"
           style={{
-            borderColor: 'rgba(212, 175, 55, 0.58)',
-            background: 'linear-gradient(145deg, #172434, #0B1220)',
+            color: hud.lives > 1 ? '#4ADE80' : '#F43F5E',
+            background: 'rgba(11,18,32,0.78)',
           }}
         >
-          <canvas
-            ref={canvasRef}
-            width={CANVAS_W * DPR}
-            height={CANVAS_H * DPR}
-            style={{ aspectRatio: `${CANVAS_W} / ${CANVAS_H}`, touchAction: 'none' }}
-            onPointerDown={(e) => {
-              e.currentTarget.setPointerCapture(e.pointerId);
-              draggingRef.current = true;
-              movePaddleFromPointer(e.clientX);
-              if (simRef.current.balls.some((b) => b.docked)) {
-                handleLaunch();
-              }
-            }}
-            onPointerMove={(e) => {
-              if (!draggingRef.current) return;
-              movePaddleFromPointer(e.clientX);
-            }}
-            onPointerUp={() => {
-              draggingRef.current = false;
-            }}
-            onPointerCancel={() => {
-              draggingRef.current = false;
-            }}
-          />
-        </div>
+          {'♥'.repeat(hud.lives) || '0'}
+        </span>
+        {hud.ragActive && <span className="badge badge-cyan mono">RAG</span>}
+        {hud.tempLaserActive && <span className="badge badge-amber mono">TEMP 0.1</span>}
+        {hud.fineTuneActive && <span className="badge badge-amber mono">FINE-TUNE</span>}
+        {hud.ballCount > 1 && <span className="badge badge-success mono">x{hud.ballCount}</span>}
+      </div>
 
-        <div className="action-hint-box">
-          {hud.phase !== 'playing'
-            ? 'Partita conclusa: premi Reset per una nuova run su tutti i 5 livelli.'
-            : hud.ballDocked
-              ? `${LEVEL_NAMES[hud.level]} · Premi LAUNCH (o tocca il canvas) per lanciare TRUTH!`
-              : `${LEVEL_NAMES[hud.level]} · Trascina sul canvas o usa ← →. Power-up: RAG, MULTI-AGENT, TEMP 0.1, FINE-TUNE.`}
-        </div>
+      <div className="row" style={{ gap: 5 }}>
+        <button
+          type="button"
+          className={`btn mono ${musicOn ? 'btn-primary' : 'btn-secondary'}`}
+          onClick={toggleMusic}
+          aria-pressed={musicOn}
+          style={{ minHeight: 30, padding: '3px 8px', fontSize: '0.68rem', fontWeight: 800 }}
+        >
+          <Music size={12} />
+          <span>{musicOn ? 'ON' : 'OFF'}</span>
+        </button>
+        <button
+          type="button"
+          className={`btn ${sfxOn ? 'btn-secondary' : 'btn-ghost'}`}
+          onClick={() => setSfxOn((v) => !v)}
+          aria-pressed={sfxOn}
+          aria-label="Attiva o disattiva SFX"
+          style={{ minHeight: 30, padding: '3px 7px' }}
+        >
+          {sfxOn ? <Volume2 size={13} /> : <VolumeX size={13} />}
+        </button>
+        <button
+          type="button"
+          className="btn btn-secondary"
+          onClick={resetGame}
+          style={{ minHeight: 30, padding: '3px 8px', fontSize: '0.72rem' }}
+        >
+          <RotateCcw size={12} />
+          <span>Reset</span>
+        </button>
+      </div>
+    </div>
+  );
 
+  return (
+    <ArcadeStage
+      title="Prompt Arkanoid · Ground Truth"
+      subtitle={LEVEL_NAMES[hud.level]}
+      tutorialHint={
+        hud.ballDocked
+          ? 'Tocca o premi LAUNCH per lanciare TRUTH · Trascina sul campo per guidare il paddle'
+          : 'Trascina il dito sul campo o usa ← → · Premi LASER per colpi ausiliari'
+      }
+      paused={paused}
+      onTogglePause={handleTogglePause}
+      onRestart={resetGame}
+      preferLandscape
+      hudTop={hudTop}
+      overlayControls={
         <VirtualJoypad
           mode="2way"
           labelA="LAUNCH"
@@ -1167,7 +1537,54 @@ export function PromptArkanoidGame() {
           onPressA={handleLaunch}
           onPressB={handleLaser}
         />
+      }
+    >
+      <div
+        style={{
+          width: '100%',
+          height: '100%',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          background: '#050914',
+          padding: 4,
+          boxSizing: 'border-box',
+        }}
+      >
+        <canvas
+          ref={canvasRef}
+          width={CANVAS_W * DPR}
+          height={CANVAS_H * DPR}
+          style={{
+            width: 'auto',
+            height: 'auto',
+            maxWidth: '100%',
+            maxHeight: '100%',
+            aspectRatio: `${CANVAS_W} / ${CANVAS_H}`,
+            display: 'block',
+            borderRadius: 10,
+            touchAction: 'none',
+          }}
+          onPointerDown={(e) => {
+            e.currentTarget.setPointerCapture(e.pointerId);
+            draggingRef.current = true;
+            movePaddleFromPointer(e.clientX);
+            if (simRef.current.balls.some((b) => b.docked)) {
+              handleLaunch();
+            }
+          }}
+          onPointerMove={(e) => {
+            if (!draggingRef.current) return;
+            movePaddleFromPointer(e.clientX);
+          }}
+          onPointerUp={() => {
+            draggingRef.current = false;
+          }}
+          onPointerCancel={() => {
+            draggingRef.current = false;
+          }}
+        />
       </div>
-    </div>
+    </ArcadeStage>
   );
 }
