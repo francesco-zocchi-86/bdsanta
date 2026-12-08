@@ -3,12 +3,14 @@ import {
   ArrowLeft,
   ChevronRight,
   Music,
+  Pause,
   RotateCcw,
   SkipForward,
   Sparkles,
   Volume2,
   VolumeX,
   Wind,
+  X,
 } from 'lucide-react';
 import { BreathingOrb } from '../components/BreathingOrb';
 import musicTracksData from '../data/musicTracks.json';
@@ -25,6 +27,7 @@ import {
   subscribeMusicState,
   type MusicState,
 } from '../utils/musicPlayer';
+import { safeGetJson, safeSetJson } from '../utils/storage';
 
 export interface ZenViewProps {
   initialSessionId?: string;
@@ -58,6 +61,7 @@ type ZenCardMeta = {
 const ZEN_SESSIONS = zenSessionsData as ZenSession[];
 const MUSIC_TRACKS = musicTracksData as MusicTrack[];
 const SLOT_ORDER: readonly SlotKey[] = ['open', 'mid', 'end'];
+const ZEN_HOLD_STORAGE_KEY = 'zen-hold-enabled';
 
 const ZEN_CARD_META: Record<string, ZenCardMeta> = {
   'morning-boot': {
@@ -114,6 +118,7 @@ type StageAmbience = {
   background: string;
   borderColor: string;
   headerBorderColor: string;
+  fullscreenGlow: string;
 };
 
 const ZEN_STAGE_AMBIENCE: Record<string, StageAmbience> = {
@@ -122,30 +127,40 @@ const ZEN_STAGE_AMBIENCE: Record<string, StageAmbience> = {
       'radial-gradient(ellipse 84% 58% at 50% 42%, rgba(212, 175, 55, 0.14), rgba(0, 230, 255, 0.08) 38%, rgba(23, 36, 52, 0.9) 66%, rgba(11, 18, 32, 0.99) 100%)',
     borderColor: 'rgba(212, 175, 55, 0.36)',
     headerBorderColor: 'rgba(212, 175, 55, 0.24)',
+    fullscreenGlow:
+      'radial-gradient(ellipse 90% 60% at 50% 46%, rgba(212, 175, 55, 0.09), rgba(15, 21, 43, 0.35) 55%, rgba(7, 13, 23, 0) 100%)',
   },
   'pre-meeting-buffer': {
     background:
       'radial-gradient(ellipse 86% 58% at 50% 42%, rgba(0, 230, 255, 0.13), rgba(203, 213, 225, 0.06) 40%, rgba(23, 36, 52, 0.9) 66%, rgba(11, 18, 32, 0.99) 100%)',
     borderColor: 'rgba(0, 230, 255, 0.32)',
     headerBorderColor: 'rgba(212, 175, 55, 0.2)',
+    fullscreenGlow:
+      'radial-gradient(ellipse 90% 60% at 50% 46%, rgba(0, 230, 255, 0.08), rgba(12, 24, 42, 0.35) 55%, rgba(7, 13, 23, 0) 100%)',
   },
   'emergency-cooling': {
     background:
       'radial-gradient(ellipse 88% 60% at 50% 42%, rgba(0, 230, 255, 0.14), rgba(20, 184, 166, 0.09) 42%, rgba(20, 35, 52, 0.9) 68%, rgba(11, 18, 32, 0.99) 100%)',
     borderColor: 'rgba(45, 212, 191, 0.34)',
     headerBorderColor: 'rgba(0, 230, 255, 0.2)',
+    fullscreenGlow:
+      'radial-gradient(ellipse 90% 60% at 50% 46%, rgba(0, 230, 255, 0.07), rgba(16, 28, 48, 0.32) 55%, rgba(7, 13, 23, 0) 100%)',
   },
   'incremental-peace': {
     background:
       'radial-gradient(ellipse 86% 58% at 50% 42%, rgba(16, 185, 129, 0.14), rgba(212, 175, 55, 0.08) 42%, rgba(21, 36, 50, 0.9) 68%, rgba(11, 18, 32, 0.99) 100%)',
     borderColor: 'rgba(16, 185, 129, 0.34)',
     headerBorderColor: 'rgba(212, 175, 55, 0.24)',
+    fullscreenGlow:
+      'radial-gradient(ellipse 90% 60% at 50% 46%, rgba(20, 88, 86, 0.14), rgba(10, 28, 38, 0.34) 55%, rgba(7, 13, 23, 0) 100%)',
   },
   'smart-working-reset': {
     background:
       'radial-gradient(ellipse 86% 58% at 50% 42%, rgba(167, 139, 250, 0.14), rgba(212, 175, 55, 0.07) 42%, rgba(22, 31, 56, 0.9) 68%, rgba(11, 18, 32, 0.99) 100%)',
     borderColor: 'rgba(167, 139, 250, 0.34)',
     headerBorderColor: 'rgba(212, 175, 55, 0.22)',
+    fullscreenGlow:
+      'radial-gradient(ellipse 90% 60% at 50% 46%, rgba(0, 210, 235, 0.07), rgba(6, 22, 36, 0.35) 55%, rgba(7, 13, 23, 0) 100%)',
   },
 };
 
@@ -154,6 +169,8 @@ const DEFAULT_STAGE_AMBIENCE: StageAmbience = {
     'radial-gradient(ellipse 88% 58% at 50% 42%, rgba(0, 230, 255, 0.12), rgba(23, 36, 52, 0.88) 62%, rgba(11, 18, 32, 0.98) 100%)',
   borderColor: 'rgba(212, 175, 55, 0.28)',
   headerBorderColor: 'rgba(212, 175, 55, 0.2)',
+  fullscreenGlow:
+    'radial-gradient(ellipse 90% 60% at 50% 46%, rgba(0, 230, 255, 0.08), rgba(7, 13, 23, 0) 100%)',
 };
 
 function formatMmSs(totalSeconds: number): string {
@@ -163,10 +180,13 @@ function formatMmSs(totalSeconds: number): string {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
-function formatBreathSchema(breath: BreathPattern): string {
-  return breath.restSec > 0
-    ? `${breath.inhaleSec}-${breath.holdSec}-${breath.exhaleSec}-${breath.restSec}`
-    : `${breath.inhaleSec}-${breath.holdSec}-${breath.exhaleSec}`;
+function formatBreathBadge(baseBreath: BreathPattern, holdEnabled: boolean): string {
+  if (!holdEnabled) {
+    return `${baseBreath.inhaleSec}-${baseBreath.exhaleSec} · Senza apnea`;
+  }
+  return baseBreath.restSec > 0
+    ? `${baseBreath.inhaleSec}-${baseBreath.holdSec}-${baseBreath.exhaleSec}-${baseBreath.restSec}`
+    : `${baseBreath.inhaleSec}-${baseBreath.holdSec}-${baseBreath.exhaleSec}`;
 }
 
 function drawSessionCues(session: ZenSession): DrawnCue[] {
@@ -199,6 +219,290 @@ function resolveSessionById(id?: string): ZenSession | null {
   return ZEN_SESSIONS.find((s) => s.id === id) ?? null;
 }
 
+interface ZenControlPillBarProps {
+  compact: boolean;
+  voiceEnabled: boolean;
+  musicOn: boolean;
+  holdEnabled: boolean;
+  hoveredControl: string | null;
+  onHoverControl: (control: string | null) => void;
+  onToggleVoice: () => void;
+  onToggleMusic: () => void;
+  onNextTrack: () => void;
+  onToggleHold: () => void;
+  onReset: () => void;
+}
+
+function ZenControlPillBar({
+  compact,
+  voiceEnabled,
+  musicOn,
+  holdEnabled,
+  hoveredControl,
+  onHoverControl,
+  onToggleVoice,
+  onToggleMusic,
+  onNextTrack,
+  onToggleHold,
+  onReset,
+}: ZenControlPillBarProps) {
+  const minBtnH = compact ? 42 : 46;
+  const iconSize = compact ? 15 : 16;
+
+  return (
+    <nav
+      aria-label="Controlli sessione Zen"
+      style={{
+        width: '100%',
+        maxWidth: compact ? 376 : 396,
+        margin: '0 auto',
+        display: 'grid',
+        gridTemplateColumns: 'repeat(5, minmax(0, 1fr))',
+        alignItems: 'center',
+        gap: 2,
+        padding: compact ? '3px 5px' : '4px 6px',
+        borderRadius: 9999,
+        background: compact ? 'rgba(11, 18, 32, 0.76)' : 'rgba(11, 18, 32, 0.84)',
+        backdropFilter: 'blur(14px)',
+        WebkitBackdropFilter: 'blur(14px)',
+        border: '1px solid rgba(212, 175, 55, 0.24)',
+        boxShadow:
+          '0 12px 30px rgba(2, 6, 14, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.06)',
+      }}
+    >
+      <button
+        type="button"
+        onClick={onToggleVoice}
+        onMouseEnter={() => onHoverControl('voice')}
+        onMouseLeave={() => onHoverControl(null)}
+        aria-pressed={voiceEnabled}
+        aria-label={
+          voiceEnabled
+            ? 'Voce guida attiva, premi per disattivare'
+            : 'Voce guida disattivata, premi per attivare'
+        }
+        style={{
+          minHeight: minBtnH,
+          minWidth: 0,
+          padding: '5px 2px',
+          borderRadius: 9999,
+          border: 'none',
+          background:
+            hoveredControl === 'voice'
+              ? 'rgba(0, 230, 255, 0.12)'
+              : voiceEnabled
+                ? 'rgba(0, 230, 255, 0.09)'
+                : 'transparent',
+          color: voiceEnabled ? '#00E6FF' : '#94A3B8',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 3,
+          transition: 'background-color 0.18s ease, color 0.18s ease',
+        }}
+      >
+        {voiceEnabled ? (
+          <Volume2 size={iconSize} strokeWidth={1.85} aria-hidden="true" />
+        ) : (
+          <VolumeX size={iconSize} strokeWidth={1.85} aria-hidden="true" />
+        )}
+        <span
+          style={{
+            fontSize: '0.58rem',
+            fontWeight: 600,
+            lineHeight: 1.1,
+            whiteSpace: 'nowrap',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            maxWidth: '100%',
+          }}
+        >
+          Voce
+        </span>
+      </button>
+
+      <button
+        type="button"
+        onClick={onToggleMusic}
+        onMouseEnter={() => onHoverControl('music')}
+        onMouseLeave={() => onHoverControl(null)}
+        aria-pressed={musicOn}
+        aria-label={
+          musicOn
+            ? 'Musica ambient attiva, premi per disattivare'
+            : 'Musica ambient disattivata, premi per attivare'
+        }
+        style={{
+          minHeight: minBtnH,
+          minWidth: 0,
+          padding: '5px 2px',
+          borderRadius: 9999,
+          border: 'none',
+          background:
+            hoveredControl === 'music'
+              ? 'rgba(212, 175, 55, 0.12)'
+              : musicOn
+                ? 'rgba(16, 185, 129, 0.1)'
+                : 'transparent',
+          color: musicOn ? '#34D399' : '#94A3B8',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 3,
+          transition: 'background-color 0.18s ease, color 0.18s ease',
+        }}
+      >
+        <Music size={iconSize} strokeWidth={1.85} aria-hidden="true" />
+        <span
+          style={{
+            fontSize: '0.58rem',
+            fontWeight: 600,
+            lineHeight: 1.1,
+            whiteSpace: 'nowrap',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            maxWidth: '100%',
+          }}
+        >
+          Musica
+        </span>
+      </button>
+
+      <button
+        type="button"
+        onClick={onNextTrack}
+        onMouseEnter={() => onHoverControl('next')}
+        onMouseLeave={() => onHoverControl(null)}
+        aria-label="Altra traccia"
+        style={{
+          minHeight: minBtnH,
+          minWidth: 0,
+          padding: '5px 2px',
+          borderRadius: 9999,
+          border: 'none',
+          background:
+            hoveredControl === 'next' ? 'rgba(212, 175, 55, 0.1)' : 'transparent',
+          color: hoveredControl === 'next' ? '#F6E29C' : '#CBD5E1',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 3,
+          transition: 'background-color 0.18s ease, color 0.18s ease',
+        }}
+      >
+        <SkipForward size={iconSize} strokeWidth={1.85} aria-hidden="true" />
+        <span
+          style={{
+            fontSize: '0.57rem',
+            fontWeight: 600,
+            lineHeight: 1.1,
+            whiteSpace: 'nowrap',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            maxWidth: '100%',
+          }}
+        >
+          Altra traccia
+        </span>
+      </button>
+
+      <button
+        type="button"
+        onClick={onToggleHold}
+        onMouseEnter={() => onHoverControl('hold')}
+        onMouseLeave={() => onHoverControl(null)}
+        aria-pressed={holdEnabled}
+        aria-label={
+          holdEnabled
+            ? 'Pause e apnea attive, premi per passare a respiro continuo senza apnea'
+            : 'Modalità senza apnea attiva, premi per attivare pause e apnea'
+        }
+        style={{
+          minHeight: minBtnH,
+          minWidth: 0,
+          padding: '5px 2px',
+          borderRadius: 9999,
+          border: 'none',
+          background:
+            hoveredControl === 'hold'
+              ? 'rgba(212, 175, 55, 0.12)'
+              : holdEnabled
+                ? 'rgba(212, 175, 55, 0.1)'
+                : 'transparent',
+          color: holdEnabled ? '#F6E29C' : '#94A3B8',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 3,
+          transition: 'background-color 0.18s ease, color 0.18s ease',
+        }}
+      >
+        {holdEnabled ? (
+          <Pause size={iconSize} strokeWidth={1.85} aria-hidden="true" />
+        ) : (
+          <Wind size={iconSize} strokeWidth={1.85} aria-hidden="true" />
+        )}
+        <span
+          style={{
+            fontSize: '0.57rem',
+            fontWeight: 600,
+            lineHeight: 1.1,
+            whiteSpace: 'nowrap',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            maxWidth: '100%',
+          }}
+        >
+          {holdEnabled ? 'Apnea ON' : 'Apnea OFF'}
+        </span>
+      </button>
+
+      <button
+        type="button"
+        onClick={onReset}
+        onMouseEnter={() => onHoverControl('reset')}
+        onMouseLeave={() => onHoverControl(null)}
+        aria-label="Reset sessione"
+        style={{
+          minHeight: minBtnH,
+          minWidth: 0,
+          padding: '5px 2px',
+          borderRadius: 9999,
+          border: 'none',
+          background:
+            hoveredControl === 'reset' ? 'rgba(212, 175, 55, 0.1)' : 'transparent',
+          color: hoveredControl === 'reset' ? '#F6E29C' : '#CBD5E1',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 3,
+          transition: 'background-color 0.18s ease, color 0.18s ease',
+        }}
+      >
+        <RotateCcw size={iconSize} strokeWidth={1.85} aria-hidden="true" />
+        <span
+          style={{
+            fontSize: '0.58rem',
+            fontWeight: 600,
+            lineHeight: 1.1,
+            whiteSpace: 'nowrap',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            maxWidth: '100%',
+          }}
+        >
+          Reset
+        </span>
+      </button>
+    </nav>
+  );
+}
+
 export function ZenView({ initialSessionId, onSessionChange }: ZenViewProps) {
   const { play, stop: stopAudio } = useAudioCue();
   const lastInitialRef = useRef<string | undefined>(initialSessionId);
@@ -212,6 +516,11 @@ export function ZenView({ initialSessionId, onSessionChange }: ZenViewProps) {
     () => (selectedSessionId ? resolveSessionById(selectedSessionId) : null),
     [selectedSessionId],
   );
+
+  const [holdEnabled, setHoldEnabled] = useState<boolean>(() => {
+    const stored = safeGetJson<unknown>(ZEN_HOLD_STORAGE_KEY, true);
+    return typeof stored === 'boolean' ? stored : true;
+  });
 
   const [running, setRunning] = useState<boolean>(false);
   const [elapsedSec, setElapsedSec] = useState<number>(0);
@@ -236,6 +545,21 @@ export function ZenView({ initialSessionId, onSessionChange }: ZenViewProps) {
 
   const triggeredSlotsRef = useRef<Set<string>>(new Set());
   const lastFrameRef = useRef<number | null>(null);
+
+  const effectivePattern = useMemo<BreathPattern>(() => {
+    if (!activeSession) {
+      return { inhaleSec: 4, holdSec: 0, exhaleSec: 6, restSec: 0 };
+    }
+    if (holdEnabled) {
+      return activeSession.breath;
+    }
+    return {
+      inhaleSec: activeSession.breath.inhaleSec,
+      holdSec: 0,
+      exhaleSec: activeSession.breath.exhaleSec,
+      restSec: 0,
+    };
+  }, [activeSession, holdEnabled]);
 
   // Subscribe to ambient music player state
   useEffect(() => {
@@ -498,6 +822,30 @@ export function ZenView({ initialSessionId, onSessionChange }: ZenViewProps) {
     void nextRandomMusic(MUSIC_TRACKS);
   }, []);
 
+  const handleToggleHold = useCallback(() => {
+    setHoldEnabled((prev) => {
+      const next = !prev;
+      safeSetJson(ZEN_HOLD_STORAGE_KEY, next);
+      return next;
+    });
+  }, []);
+
+  // Allow Escape key to exit fullscreen active meditation cleanly into paused view
+  useEffect(() => {
+    if (!running) {
+      return undefined;
+    }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        handleToggleRun();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [running, handleToggleRun]);
+
   const markImageFailed = useCallback((id: string) => {
     setFailedImages((prev) => (prev[id] ? prev : { ...prev, [id]: true }));
   }, []);
@@ -712,7 +1060,7 @@ export function ZenView({ initialSessionId, onSessionChange }: ZenViewProps) {
                           color: '#B8F8FF',
                         }}
                       >
-                        Respiro {formatBreathSchema(session.breath)}
+                        Respiro {formatBreathBadge(session.breath, holdEnabled)}
                       </span>
                       <span
                         className="mono"
@@ -739,13 +1087,220 @@ export function ZenView({ initialSessionId, onSessionChange }: ZenViewProps) {
     );
   }
 
-  // STEP 2: Luxury Open-Stage Breathing Player
   const musicOn = !musicState.muted;
   const isFreshPreStart =
     !isCompleted && !activeCueText && elapsedSec <= 0.05;
   const stageAmbience =
     ZEN_STAGE_AMBIENCE[activeSession.id] ?? DEFAULT_STAGE_AMBIENCE;
+  const remainingSec = Math.max(0, activeSession.durationSec - elapsedSec);
+  const breathBadgeText = formatBreathBadge(activeSession.breath, holdEnabled);
 
+  // STEP 2A: Minimal Fullscreen Immersive Meditation View when running === true
+  if (running) {
+    return (
+      <section
+        aria-label={`Sessione Zen attiva: ${activeSession.title}`}
+        style={{
+          position: 'fixed',
+          inset: 0,
+          zIndex: 900,
+          backgroundColor: '#070D17',
+          backgroundImage: stageAmbience.fullscreenGlow,
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          paddingTop: 'max(12px, env(safe-area-inset-top))',
+          paddingBottom: 'max(14px, env(safe-area-inset-bottom))',
+          paddingLeft: 'max(14px, env(safe-area-inset-left))',
+          paddingRight: 'max(14px, env(safe-area-inset-right))',
+          overflowY: 'auto',
+          overflowX: 'hidden',
+        }}
+      >
+        {/* Discreet Top Bar: Session Title + Breath Badge + Remaining MM:SS + Close X */}
+        <header
+          style={{
+            width: '100%',
+            maxWidth: 440,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 10,
+            padding: '2px 4px',
+            minWidth: 0,
+          }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              minWidth: 0,
+              flex: 1,
+            }}
+          >
+            <span
+              style={{
+                fontSize: '0.88rem',
+                fontWeight: 600,
+                letterSpacing: '0.01em',
+                color: 'rgba(226, 232, 240, 0.88)',
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+              }}
+            >
+              {activeSession.title}
+            </span>
+            <span
+              className="mono"
+              style={{
+                fontSize: '0.65rem',
+                fontWeight: 600,
+                padding: '2px 7px',
+                borderRadius: 999,
+                background: 'rgba(15, 24, 38, 0.72)',
+                border: holdEnabled
+                  ? '1px solid rgba(212, 175, 55, 0.28)'
+                  : '1px solid rgba(0, 230, 255, 0.28)',
+                color: holdEnabled ? '#F6E29C' : '#BAE6FD',
+                flexShrink: 0,
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {breathBadgeText}
+            </span>
+          </div>
+
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              flexShrink: 0,
+            }}
+          >
+            <span
+              className="mono"
+              aria-label={`Tempo residuo ${formatMmSs(remainingSec)}`}
+              style={{
+                fontSize: '0.82rem',
+                fontWeight: 500,
+                color: 'rgba(246, 226, 156, 0.88)',
+                fontVariantNumeric: 'tabular-nums',
+              }}
+            >
+              {formatMmSs(remainingSec)}
+            </span>
+
+            <button
+              type="button"
+              onClick={handleBackToModes}
+              onMouseEnter={() => setHoveredControl('close')}
+              onMouseLeave={() => setHoveredControl(null)}
+              aria-label="Esci dalla sessione Zen"
+              style={{
+                width: 36,
+                height: 36,
+                borderRadius: '9999px',
+                border: '1px solid rgba(148, 163, 184, 0.24)',
+                background:
+                  hoveredControl === 'close'
+                    ? 'rgba(226, 232, 240, 0.14)'
+                    : 'rgba(15, 24, 38, 0.65)',
+                color: hoveredControl === 'close' ? '#FFFFFF' : '#CBD5E1',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                transition: 'background-color 0.18s ease, color 0.18s ease',
+              }}
+            >
+              <X size={16} strokeWidth={2} aria-hidden="true" />
+            </button>
+          </div>
+        </header>
+
+        {/* Center Expansive 3D/Volumetric Breathing Stage */}
+        <div
+          style={{
+            flex: '1 1 auto',
+            width: '100%',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            minWidth: 0,
+          }}
+        >
+          <BreathingOrb
+            pattern={effectivePattern}
+            running={running}
+            elapsedSec={elapsedSec}
+            theme={activeSession.id}
+            onToggleRun={handleToggleRun}
+          />
+        </div>
+
+        {/* Discreet Bottom Whisper + Minimal 5-Button Audio/Apnea/Reset Pill Bar */}
+        <div
+          style={{
+            width: '100%',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            gap: 10,
+          }}
+        >
+          <div
+            style={{
+              minHeight: 40,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: '0 12px',
+            }}
+          >
+            {renderedWhisper && (
+              <p
+                aria-live="polite"
+                style={{
+                  margin: 0,
+                  maxWidth: 340,
+                  textAlign: 'center',
+                  fontSize: '0.89rem',
+                  lineHeight: 1.45,
+                  fontWeight: 400,
+                  letterSpacing: '0.01em',
+                  color: 'rgba(226, 232, 240, 0.9)',
+                  opacity: whisperVisible ? 1 : 0,
+                  transform: whisperVisible ? 'translateY(0)' : 'translateY(4px)',
+                  transition: 'opacity 520ms ease, transform 520ms ease',
+                }}
+              >
+                {renderedWhisper}
+              </p>
+            )}
+          </div>
+
+          <ZenControlPillBar
+            compact={true}
+            voiceEnabled={voiceEnabled}
+            musicOn={musicOn}
+            holdEnabled={holdEnabled}
+            hoveredControl={hoveredControl}
+            onHoverControl={setHoveredControl}
+            onToggleVoice={handleToggleVoice}
+            onToggleMusic={handleToggleMusic}
+            onNextTrack={handleNextTrack}
+            onToggleHold={handleToggleHold}
+            onReset={handleReset}
+          />
+        </div>
+      </section>
+    );
+  }
+
+  // STEP 2B: Pre-Start / Paused / Completed View
   return (
     <section
       aria-label={`Sessione Zen: ${activeSession.title}`}
@@ -761,13 +1316,13 @@ export function ZenView({ initialSessionId, onSessionChange }: ZenViewProps) {
         flexDirection: 'column',
         justifyContent: 'space-between',
         gap: 10,
-        minHeight: 'min(560px, calc(100dvh - 154px))',
+        minHeight: 'min(580px, calc(100dvh - 154px))',
         overflow: 'hidden',
         minWidth: 0,
         transition: 'background 0.4s ease, border-color 0.4s ease',
       }}
     >
-      {/* Thin Top Bar: <- Modalità · Session Title · MM:SS / MM:SS */}
+      {/* Thin Top Bar: <- Modalità · Session Title · Schema Badge + MM:SS */}
       <header
         style={{
           display: 'flex',
@@ -838,34 +1393,70 @@ export function ZenView({ initialSessionId, onSessionChange }: ZenViewProps) {
             fontVariantNumeric: 'tabular-nums',
           }}
         >
-          {formatMmSs(elapsedSec)} / {formatMmSs(activeSession.durationSec)}
+          {formatMmSs(remainingSec)}
         </div>
       </header>
 
-      {/* Center Airy Breathing Lotus Stage */}
+      {/* Clear Interactive Breath Schema Badge (with/without Apnea) */}
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          marginTop: -2,
+        }}
+      >
+        <button
+          type="button"
+          onClick={handleToggleHold}
+          aria-pressed={holdEnabled}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 6,
+            padding: '4px 11px',
+            borderRadius: 999,
+            border: holdEnabled
+              ? '1px solid rgba(212, 175, 55, 0.36)'
+              : '1px solid rgba(0, 230, 255, 0.36)',
+            background: holdEnabled
+              ? 'rgba(212, 175, 55, 0.1)'
+              : 'rgba(0, 230, 255, 0.09)',
+            color: holdEnabled ? '#F6E29C' : '#BAE6FD',
+            fontSize: '0.7rem',
+            fontWeight: 600,
+            letterSpacing: '0.02em',
+            transition: 'all 0.2s ease',
+          }}
+        >
+          <span className="mono">{breathBadgeText}</span>
+        </button>
+      </div>
+
+      {/* Center Volumetric Breathing Stage */}
       <div
         style={{
           flex: '1 1 auto',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          padding: '4px 0',
+          padding: '2px 0',
           minWidth: 0,
         }}
       >
         <BreathingOrb
-          pattern={activeSession.breath}
+          pattern={effectivePattern}
           running={running}
           elapsedSec={elapsedSec}
-          onToggleRun={handleToggleRun}
           theme={activeSession.id}
+          onToggleRun={handleToggleRun}
         />
       </div>
 
       {/* Whisper Guidance Cue Below the Orb */}
       <div
         style={{
-          minHeight: 48,
+          minHeight: 44,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
@@ -877,10 +1468,10 @@ export function ZenView({ initialSessionId, onSessionChange }: ZenViewProps) {
             aria-live="polite"
             style={{
               margin: 0,
-              maxWidth: 320,
+              maxWidth: 340,
               textAlign: 'center',
-              fontSize: '0.92rem',
-              lineHeight: 1.5,
+              fontSize: '0.9rem',
+              lineHeight: 1.48,
               fontWeight: 400,
               letterSpacing: '0.01em',
               color: isCompleted
@@ -908,208 +1499,19 @@ export function ZenView({ initialSessionId, onSessionChange }: ZenViewProps) {
           width: '100%',
         }}
       >
-        <nav
-          aria-label="Controlli sessione Zen"
-          style={{
-            width: '100%',
-            maxWidth: 336,
-            margin: '0 auto',
-            display: 'grid',
-            gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
-            alignItems: 'center',
-            gap: 2,
-            padding: '4px 6px',
-            borderRadius: 9999,
-            background: 'rgba(11, 18, 32, 0.82)',
-            backdropFilter: 'blur(14px)',
-            WebkitBackdropFilter: 'blur(14px)',
-            border: '1px solid rgba(212, 175, 55, 0.28)',
-            boxShadow:
-              '0 12px 30px rgba(2, 6, 14, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.07)',
-          }}
-        >
-          <button
-            type="button"
-            onClick={handleToggleVoice}
-            onMouseEnter={() => setHoveredControl('voice')}
-            onMouseLeave={() => setHoveredControl(null)}
-            aria-pressed={voiceEnabled}
-            aria-label={
-              voiceEnabled
-                ? 'Voce guida attiva, premi per disattivare'
-                : 'Voce guida disattivata, premi per attivare'
-            }
-            style={{
-              minHeight: 46,
-              minWidth: 0,
-              padding: '6px 1px',
-              borderRadius: 9999,
-              border: 'none',
-              background:
-                hoveredControl === 'voice'
-                  ? 'rgba(0, 230, 255, 0.12)'
-                  : voiceEnabled
-                    ? 'rgba(0, 230, 255, 0.09)'
-                    : 'transparent',
-              color: voiceEnabled ? '#00E6FF' : '#94A3B8',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 3,
-              transition: 'background-color 0.18s ease, color 0.18s ease',
-            }}
-          >
-            {voiceEnabled ? (
-              <Volume2 size={16} strokeWidth={1.85} aria-hidden="true" />
-            ) : (
-              <VolumeX size={16} strokeWidth={1.85} aria-hidden="true" />
-            )}
-            <span
-              style={{
-                fontSize: '0.62rem',
-                fontWeight: 600,
-                lineHeight: 1.1,
-                whiteSpace: 'nowrap',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                maxWidth: '100%',
-              }}
-            >
-              Voce
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleToggleMusic}
-            onMouseEnter={() => setHoveredControl('music')}
-            onMouseLeave={() => setHoveredControl(null)}
-            aria-pressed={musicOn}
-            aria-label={
-              musicOn
-                ? 'Musica ambient attiva, premi per disattivare'
-                : 'Musica ambient disattivata, premi per attivare'
-            }
-            style={{
-              minHeight: 46,
-              minWidth: 0,
-              padding: '6px 1px',
-              borderRadius: 9999,
-              border: 'none',
-              background:
-                hoveredControl === 'music'
-                  ? 'rgba(212, 175, 55, 0.12)'
-                  : musicOn
-                    ? 'rgba(16, 185, 129, 0.1)'
-                    : 'transparent',
-              color: musicOn ? '#34D399' : '#94A3B8',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 3,
-              transition: 'background-color 0.18s ease, color 0.18s ease',
-            }}
-          >
-            <Music size={16} strokeWidth={1.85} aria-hidden="true" />
-            <span
-              style={{
-                fontSize: '0.62rem',
-                fontWeight: 600,
-                lineHeight: 1.1,
-                whiteSpace: 'nowrap',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                maxWidth: '100%',
-              }}
-            >
-              Musica
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleNextTrack}
-            onMouseEnter={() => setHoveredControl('next')}
-            onMouseLeave={() => setHoveredControl(null)}
-            aria-label="Altra traccia"
-            style={{
-              minHeight: 46,
-              minWidth: 0,
-              padding: '6px 1px',
-              borderRadius: 9999,
-              border: 'none',
-              background:
-                hoveredControl === 'next'
-                  ? 'rgba(212, 175, 55, 0.1)'
-                  : 'transparent',
-              color: hoveredControl === 'next' ? '#F6E29C' : '#CBD5E1',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 3,
-              transition: 'background-color 0.18s ease, color 0.18s ease',
-            }}
-          >
-            <SkipForward size={16} strokeWidth={1.85} aria-hidden="true" />
-            <span
-              style={{
-                fontSize: '0.61rem',
-                fontWeight: 600,
-                lineHeight: 1.1,
-                whiteSpace: 'nowrap',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                maxWidth: '100%',
-              }}
-            >
-              Altra traccia
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleReset}
-            onMouseEnter={() => setHoveredControl('reset')}
-            onMouseLeave={() => setHoveredControl(null)}
-            aria-label="Reset sessione"
-            style={{
-              minHeight: 46,
-              minWidth: 0,
-              padding: '6px 1px',
-              borderRadius: 9999,
-              border: 'none',
-              background:
-                hoveredControl === 'reset'
-                  ? 'rgba(212, 175, 55, 0.1)'
-                  : 'transparent',
-              color: hoveredControl === 'reset' ? '#F6E29C' : '#CBD5E1',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 3,
-              transition: 'background-color 0.18s ease, color 0.18s ease',
-            }}
-          >
-            <RotateCcw size={16} strokeWidth={1.85} aria-hidden="true" />
-            <span
-              style={{
-                fontSize: '0.62rem',
-                fontWeight: 600,
-                lineHeight: 1.1,
-                whiteSpace: 'nowrap',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                maxWidth: '100%',
-              }}
-            >
-              Reset
-            </span>
-          </button>
-        </nav>
+        <ZenControlPillBar
+          compact={false}
+          voiceEnabled={voiceEnabled}
+          musicOn={musicOn}
+          holdEnabled={holdEnabled}
+          hoveredControl={hoveredControl}
+          onHoverControl={setHoveredControl}
+          onToggleVoice={handleToggleVoice}
+          onToggleMusic={handleToggleMusic}
+          onNextTrack={handleNextTrack}
+          onToggleHold={handleToggleHold}
+          onReset={handleReset}
+        />
 
         {(musicState.currentTrack || !musicState.available) && (
           <div
