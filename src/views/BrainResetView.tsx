@@ -1,7 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { ArrowLeft, ChevronRight, Cpu, Orbit, Radio, Sparkles, Terminal } from 'lucide-react';
-import { GargantuaLabGame } from '../games/GargantuaLabGame';
 import { BugInvadersGame } from '../games/code/BugInvadersGame';
 import { PromptArkanoidGame } from '../games/code/PromptArkanoidGame';
 import { AsrcSurferGame } from '../games/dsp/AsrcSurferGame';
@@ -12,6 +11,8 @@ import { HexCalmGame } from '../games/hw/HexCalmGame';
 import { MemoryStackGame } from '../games/hw/MemoryStackGame';
 import { OscilloscopeFlappyGame } from '../games/hw/OscilloscopeFlappyGame';
 import { PcbDashGame } from '../games/hw/PcbDashGame';
+
+const GargantuaLabGame = lazy(() => import('../games/GargantuaLabGame'));
 
 export interface BrainResetViewProps {
   initialGameId?: string;
@@ -170,7 +171,35 @@ function renderGameIcon(cat: GameCategory): ReactNode {
 function renderGameComponent(gameId: GameId): ReactNode {
   switch (gameId) {
     case 'gargantua':
-      return <GargantuaLabGame />;
+      return (
+        <Suspense
+          fallback={
+            <div
+              className="panel"
+              style={{
+                minHeight: 340,
+                display: 'grid',
+                placeItems: 'center',
+                textAlign: 'center',
+                border: '1px solid rgba(212, 175, 55, 0.36)',
+                background: 'linear-gradient(160deg, #101A2B 0%, #070C17 100%)',
+              }}
+            >
+              <div className="stack" style={{ alignItems: 'center', gap: 10 }}>
+                <Orbit size={32} color="#D4AF37" />
+                <strong style={{ color: '#F6E29C', fontSize: '0.92rem' }}>
+                  Inizializzazione motore 3D Gargantua…
+                </strong>
+                <span className="muted" style={{ fontSize: '0.76rem' }}>
+                  Caricamento shader WebGL e fisica relativistica
+                </span>
+              </div>
+            </div>
+          }
+        >
+          <GargantuaLabGame />
+        </Suspense>
+      );
     case 'phase-lock':
       return <PhaseLockGame />;
     case 'notch-hunter':
