@@ -722,7 +722,10 @@ export function ZenView({ initialSessionId, onSessionChange }: ZenViewProps) {
       if (Math.random() > 0.65) {
         return null;
       }
-      const picked = pickWithoutRecentRepeat('zen-abort', ZEN_ABORT_PHRASES, 5);
+      const picked = pickWithoutRecentRepeat(ZEN_ABORT_PHRASES, 'zen-abort', 0.5);
+      if (!picked) {
+        return null;
+      }
       if (voiceEnabledRef.current) {
         void play({
           audioPath: picked.audioFile,
