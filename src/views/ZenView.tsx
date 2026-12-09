@@ -68,7 +68,7 @@ const ZEN_CARD_META: Record<string, ZenCardMeta> = {
     categoryClass: 'cat-system',
     categoryLabel: 'System Control',
     microCaption:
-      'Avvio a freddo senza caffè bollente: carica prima la pazienza, poi Slack.',
+      'Avvio a freddo senza caffè bollente: carica prima la pazienza, poi Microsoft Teams.',
     fallbackGlow: 'rgba(167, 139, 250, 0.28)',
     fallbackAccent: '#A78BFA',
   },
