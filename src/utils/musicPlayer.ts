@@ -259,14 +259,14 @@ async function playRandomFromPool(
 
     try {
       const audio = new Audio(url);
-      audio.loop = false;
+      audio.loop = tracks.length === 1;
       audio.preload = 'auto';
       audio.muted = currentState.muted;
       currentAudio = audio;
       applyAudioVolume(0);
 
       audio.onended = () => {
-        if (musicGeneration !== generation) {
+        if (musicGeneration !== generation || audio.loop) {
           return;
         }
         void playRandomFromPool(activePlaylist, track.id);
@@ -309,6 +309,10 @@ async function playRandomFromPool(
     currentTrack: null,
   });
   return false;
+}
+
+export async function startSessionMusic(track: MusicTrack): Promise<boolean> {
+  return playRandomFromPool([track], null);
 }
 
 export async function startRandomMusic(tracks: MusicTrack[]): Promise<boolean> {

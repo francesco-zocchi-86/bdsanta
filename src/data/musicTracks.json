@@ -1,42 +1,27 @@
 [
   {
-    "id": "ambient-01",
-    "title": "Ambient Drift 01",
-    "file": "music/ambient-01.mp3"
+    "id": "morning-boot",
+    "title": "Morning Boot · Ambient",
+    "file": "music/morning-boot.mp3"
   },
   {
-    "id": "ambient-02",
-    "title": "Warm Analog Pad 02",
-    "file": "music/ambient-02.mp3"
+    "id": "pre-meeting-buffer",
+    "title": "Pre-Meeting Buffer · Ambient",
+    "file": "music/pre-meeting-buffer.mp3"
   },
   {
-    "id": "ambient-03",
-    "title": "Zero Crossing Horizon 03",
-    "file": "music/ambient-03.mp3"
+    "id": "emergency-cooling",
+    "title": "Emergency Cooling · Ambient",
+    "file": "music/emergency-cooling.mp3"
   },
   {
-    "id": "ambient-04",
-    "title": "Lowpass Stillness 04",
-    "file": "music/ambient-04.mp3"
+    "id": "incremental-peace",
+    "title": "Incremental Peace · Ambient",
+    "file": "music/incremental-peace.mp3"
   },
   {
-    "id": "ambient-05",
-    "title": "Headroom Sanctuary 05",
-    "file": "music/ambient-05.mp3"
-  },
-  {
-    "id": "ambient-06",
-    "title": "Tape Saturation Calm 06",
-    "file": "music/ambient-06.mp3"
-  },
-  {
-    "id": "ambient-07",
-    "title": "Orbital Quiet 07",
-    "file": "music/ambient-07.mp3"
-  },
-  {
-    "id": "ambient-08",
-    "title": "Incremental Dawn 08",
-    "file": "music/ambient-08.mp3"
+    "id": "smart-working-reset",
+    "title": "Smart Working Reset · Ambient",
+    "file": "music/smart-working-reset.mp3"
   }
 ]

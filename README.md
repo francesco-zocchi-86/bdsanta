@@ -178,9 +178,13 @@ La navigazione usa 4 viste nell'header compatto (`Home`, `VU Meter`, `Zen`, `Res
 - **Fallback runtime**: `src/utils/audioPlayer.ts` verifica il `Content-Type` (`audio/*`, `video/mp4`, `octet-stream`; rifiuta `text/html` per evitare falsi 200 da SPA fallback) e ripiega automaticamente su `window.speechSynthesis` se un file manca.
 
 ### B. Musica Ambient Zen (`public/audio/music/`)
-- `src/data/musicTracks.json` dichiara 8 tracce opzionali (`music/ambient-01.mp3` .. `ambient-08.mp3`).
-- Attualmente la cartella `public/audio/music/` **non contiene ancora i file audio** (da generare/caricare a parte, es. con Google Flow Music).
-- `src/utils/musicPlayer.ts` gestisce in modo sicuro l'assenza dei file (resta silenzioso senza errori) e, appena vengono aggiunti i file `.mp3`/`.m4a`, li riproduce in ordine casuale con fade-in e ducking automatico quando parla la voce guida Zen.
+- Ogni sessione Zen ha una propria traccia MP3 dedicata in loop con fade-in e ducking vocale (`src/data/musicTracks.json`):
+  - `public/audio/music/morning-boot.mp3`
+  - `public/audio/music/pre-meeting-buffer.mp3`
+  - `public/audio/music/emergency-cooling.mp3`
+  - `public/audio/music/incremental-peace.mp3`
+  - `public/audio/music/smart-working-reset.mp3`
+- `src/utils/musicPlayer.ts` gestisce in modo sicuro l'eventuale assenza dei file (resta silenzioso senza errori) e riproduce automaticamente la traccia della sessione appena presente.
 
 ---
 
@@ -210,6 +214,6 @@ npm run preview    # Anteprima locale del bundle dist/
 3. **Mantieni la separazione Three.js**: `GargantuaLabGame.tsx` è lazy-loaded da `BrainResetView.tsx` e `three` è in `manualChunks` su `vite.config.ts` per non appesantire il first-load di Home/VU/Zen su mobile.
 4. **Se modifichi frasi VU o Zen**: aggiorna sia `src/data/vuPhrases.json` / `src/data/zenSessions.json` sia `scripts/tts_pronunciation_manifest.json`, poi rigenera solo le clip cambiate con `scripts/generate_voxcpm_tts.py`.
 5. **Possibili miglioramenti futuri opzionali** (non bloccanti):
-   - Caricare gli 8 file ambient in `public/audio/music/ambient-01.mp3`..`08.mp3` (già cablati in `musicTracks.json` e `musicPlayer.ts`).
+   - Caricare i 5 file MP3 dedicati in `public/audio/music/<session-id>.mp3` (già cablati in `musicTracks.json` e `musicPlayer.ts`).
    - Aggiungere test unitari dedicati per `src/games/gargantua/gargantuaSim.ts` e `src/utils/deepLink.ts`.
    - Eventuali ritocchi di bilanciamento/playtest su smartphone reali dopo prova dal vivo.

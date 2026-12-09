@@ -5,7 +5,6 @@ import {
   Music,
   Pause,
   RotateCcw,
-  SkipForward,
   Sparkles,
   Volume2,
   VolumeX,
@@ -20,9 +19,8 @@ import type { BreathPattern, MusicTrack, ZenSession } from '../types';
 import { pickWithoutRecentRepeat } from '../utils/antiRepeat';
 import {
   getMusicState,
-  nextRandomMusic,
   setMusicMuted,
-  startRandomMusic,
+  startSessionMusic,
   stopMusic,
   subscribeMusicState,
   type MusicState,
@@ -228,7 +226,6 @@ interface ZenControlPillBarProps {
   onHoverControl: (control: string | null) => void;
   onToggleVoice: () => void;
   onToggleMusic: () => void;
-  onNextTrack: () => void;
   onToggleHold: () => void;
   onReset: () => void;
 }
@@ -242,7 +239,6 @@ function ZenControlPillBar({
   onHoverControl,
   onToggleVoice,
   onToggleMusic,
-  onNextTrack,
   onToggleHold,
   onReset,
 }: ZenControlPillBarProps) {
@@ -254,10 +250,10 @@ function ZenControlPillBar({
       aria-label="Controlli sessione Zen"
       style={{
         width: '100%',
-        maxWidth: compact ? 376 : 396,
+        maxWidth: compact ? 316 : 336,
         margin: '0 auto',
         display: 'grid',
-        gridTemplateColumns: 'repeat(5, minmax(0, 1fr))',
+        gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
         alignItems: 'center',
         gap: 2,
         padding: compact ? '3px 5px' : '4px 6px',
@@ -367,45 +363,6 @@ function ZenControlPillBar({
           }}
         >
           Musica
-        </span>
-      </button>
-
-      <button
-        type="button"
-        onClick={onNextTrack}
-        onMouseEnter={() => onHoverControl('next')}
-        onMouseLeave={() => onHoverControl(null)}
-        aria-label="Altra traccia"
-        style={{
-          minHeight: minBtnH,
-          minWidth: 0,
-          padding: '5px 2px',
-          borderRadius: 9999,
-          border: 'none',
-          background:
-            hoveredControl === 'next' ? 'rgba(212, 175, 55, 0.1)' : 'transparent',
-          color: hoveredControl === 'next' ? '#F6E29C' : '#CBD5E1',
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: 3,
-          transition: 'background-color 0.18s ease, color 0.18s ease',
-        }}
-      >
-        <SkipForward size={iconSize} strokeWidth={1.85} aria-hidden="true" />
-        <span
-          style={{
-            fontSize: '0.57rem',
-            fontWeight: 600,
-            lineHeight: 1.1,
-            whiteSpace: 'nowrap',
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            maxWidth: '100%',
-          }}
-        >
-          Altra traccia
         </span>
       </button>
 
@@ -777,7 +734,10 @@ export function ZenView({ initialSessionId, onSessionChange }: ZenViewProps) {
 
     setRunning(true);
     if (!musicMutedRef.current) {
-      void startRandomMusic(MUSIC_TRACKS);
+      const sessionTrack = MUSIC_TRACKS.find((t) => t.id === activeSession.id);
+      if (sessionTrack) {
+        void startSessionMusic(sessionTrack);
+      }
     }
   }, [activeSession, running, elapsedSec, stopAudio]);
 
@@ -809,18 +769,13 @@ export function ZenView({ initialSessionId, onSessionChange }: ZenViewProps) {
     const nextMuted = !musicMutedRef.current;
     musicMutedRef.current = nextMuted;
     setMusicMuted(nextMuted);
-    if (!nextMuted && running && !musicState.playing) {
-      void startRandomMusic(MUSIC_TRACKS);
+    if (!nextMuted && running && !musicState.playing && activeSession) {
+      const sessionTrack = MUSIC_TRACKS.find((t) => t.id === activeSession.id);
+      if (sessionTrack) {
+        void startSessionMusic(sessionTrack);
+      }
     }
-  }, [running, musicState.playing]);
-
-  const handleNextTrack = useCallback(() => {
-    if (musicMutedRef.current) {
-      musicMutedRef.current = false;
-      setMusicMuted(false);
-    }
-    void nextRandomMusic(MUSIC_TRACKS);
-  }, []);
+  }, [running, musicState.playing, activeSession]);
 
   const handleToggleHold = useCallback(() => {
     setHoldEnabled((prev) => {
@@ -1294,7 +1249,6 @@ export function ZenView({ initialSessionId, onSessionChange }: ZenViewProps) {
             onHoverControl={setHoveredControl}
             onToggleVoice={handleToggleVoice}
             onToggleMusic={handleToggleMusic}
-            onNextTrack={handleNextTrack}
             onToggleHold={handleToggleHold}
             onReset={handleReset}
           />
@@ -1511,7 +1465,6 @@ export function ZenView({ initialSessionId, onSessionChange }: ZenViewProps) {
           onHoverControl={setHoveredControl}
           onToggleVoice={handleToggleVoice}
           onToggleMusic={handleToggleMusic}
-          onNextTrack={handleNextTrack}
           onToggleHold={handleToggleHold}
           onReset={handleReset}
         />
@@ -1537,7 +1490,7 @@ export function ZenView({ initialSessionId, onSessionChange }: ZenViewProps) {
                 <span>{musicState.currentTrack.title}</span>
               </>
             ) : (
-              <span>Carica MP3 in public/audio/music/</span>
+              <span>Carica public/audio/music/{activeSession.id}.mp3</span>
             )}
           </div>
         )}
