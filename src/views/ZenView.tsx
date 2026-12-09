@@ -76,7 +76,7 @@ const ZEN_CARD_META: Record<string, ZenCardMeta> = {
     categoryClass: 'cat-signal',
     categoryLabel: 'Signal Processing',
     microCaption:
-      'Buffer anti-slide inutili: così alla decima call annuisci ancora con eleganza.',
+      'Pre-carica headroom prima della riunione: così anche alla decima call resti in fascia verde.',
     fallbackGlow: 'rgba(0, 230, 255, 0.28)',
     fallbackAccent: '#00E6FF',
   },
