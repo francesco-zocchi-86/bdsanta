@@ -891,7 +891,10 @@ export function ZenView({ initialSessionId, onSessionChange }: ZenViewProps) {
 
           <div className="zen-mode-grid">
             {ZEN_SESSIONS.map((session) => {
-              const durationMin = Math.max(1, Math.round(session.durationSec / 60));
+              const durationLabel =
+                session.durationSec % 60 === 0
+                  ? `${session.durationSec / 60} min`
+                  : `${session.durationSec}s`;
               const cardMeta = ZEN_CARD_META[session.id] ?? DEFAULT_CARD_META;
               const imgFailed = Boolean(failedImages[session.id]);
 
@@ -992,7 +995,7 @@ export function ZenView({ initialSessionId, onSessionChange }: ZenViewProps) {
                           flexShrink: 0,
                         }}
                       >
-                        {durationMin} min
+                        {durationLabel}
                       </span>
                     </div>
                   </div>
