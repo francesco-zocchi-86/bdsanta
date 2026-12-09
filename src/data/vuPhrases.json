@@ -90,6 +90,30 @@
     "audioFile": "vu/vu-warn-15.m4a"
   },
   {
+    "id": "vu-warn-16",
+    "band": "warn",
+    "text": "Attenzione: gain in aumento. Qualcuno ha detto che ci vogliono cinque minuti? Prima un bel respiro, poi la stima.",
+    "audioFile": "vu/vu-warn-16.m4a"
+  },
+  {
+    "id": "vu-warn-17",
+    "band": "warn",
+    "text": "Livello vocale in aumento. Sospetta stima di due settimane. Mantieni la calma, Andrea.",
+    "audioFile": "vu/vu-warn-17.m4a"
+  },
+  {
+    "id": "vu-warn-18",
+    "band": "warn",
+    "text": "Segnale in crescita. Ricorda che anche la pazienza si può sviluppare un passo alla volta.",
+    "audioFile": "vu/vu-warn-18.m4a"
+  },
+  {
+    "id": "vu-warn-19",
+    "band": "warn",
+    "text": "Dinamica vocale in aumento. Non vorrai mica consumare tutta la pazienza nei primi cinque minuti del meeting.",
+    "audioFile": "vu/vu-warn-19.m4a"
+  },
+  {
     "id": "vu-clip-01",
     "band": "clip",
     "text": "Soft clipping rilevato. Abbassa il fader vocale e recupera margine dinamico.",
@@ -180,6 +204,36 @@
     "audioFile": "vu/vu-clip-15.m4a"
   },
   {
+    "id": "vu-clip-16",
+    "band": "clip",
+    "text": "Segnale molto caldo. Anche se hanno stimato due settimane, non serve spiegare tutta la complessità in un solo respiro.",
+    "audioFile": "vu/vu-clip-16.m4a"
+  },
+  {
+    "id": "vu-clip-17",
+    "band": "clip",
+    "text": "Clipping in avvicinamento. Cinque minuti o due settimane, la stima non migliora aumentando il volume.",
+    "audioFile": "vu/vu-clip-17.m4a"
+  },
+  {
+    "id": "vu-clip-18",
+    "band": "clip",
+    "text": "Forma d'onda in saturazione. La complessità del progetto è indipendente dalla pressione sonora.",
+    "audioFile": "vu/vu-clip-18.m4a"
+  },
+  {
+    "id": "vu-clip-19",
+    "band": "clip",
+    "text": "Headroom quasi esaurito. Non devi risolvere contemporaneamente il progetto, la stima e il collega.",
+    "audioFile": "vu/vu-clip-19.m4a"
+  },
+  {
+    "id": "vu-clip-20",
+    "band": "clip",
+    "text": "Segnale troppo caldo. Metti in pausa la discussione, non necessariamente l'innovazione.",
+    "audioFile": "vu/vu-clip-20.m4a"
+  },
+  {
     "id": "vu-red-01",
     "band": "red",
     "text": "Hard Limiter attivo. Pausa di cinque secondi: inspira piano, espira lungo.",
@@ -268,5 +322,41 @@
     "band": "red",
     "text": "Hard Limiter in azione. Spegni l'escalation per primo: è la mossa più intelligente della stanza.",
     "audioFile": "vu/vu-red-15.m4a"
+  },
+  {
+    "id": "vu-red-16",
+    "band": "red",
+    "text": "Hard Limiter in azione. Anche quando hai ragione, mantenere la calma è la strategia più efficace.",
+    "audioFile": "vu/vu-red-16.m4a"
+  },
+  {
+    "id": "vu-red-17",
+    "band": "red",
+    "text": "Livello critico. La complessità del progetto non cambia se ti concedi un minuto di pausa.",
+    "audioFile": "vu/vu-red-17.m4a"
+  },
+  {
+    "id": "vu-red-18",
+    "band": "red",
+    "text": "Limiter attivo. Le due settimane possono aspettare altri novanta secondi. Attiva il protocollo di raffreddamento.",
+    "audioFile": "vu/vu-red-18.m4a"
+  },
+  {
+    "id": "vu-red-19",
+    "band": "red",
+    "text": "Saturazione rilevata. Non devi convincere tutti in questo preciso istante. Respira e riparti un passo alla volta.",
+    "audioFile": "vu/vu-red-19.m4a"
+  },
+  {
+    "id": "vu-red-20",
+    "band": "red",
+    "text": "Protezione termica attivata. Il sistema raccomanda una pausa prima di proseguire con la validazione della stima.",
+    "audioFile": "vu/vu-red-20.m4a"
+  },
+  {
+    "id": "vu-red-21",
+    "band": "red",
+    "text": "Limite dinamico raggiunto. Prima recuperiamo la calma, poi affrontiamo la complessità.",
+    "audioFile": "vu/vu-red-21.m4a"
   }
 ]

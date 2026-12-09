@@ -1607,6 +1607,19 @@ button {
   }
 }
 
+.home-signature-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+@media (min-width: 640px) {
+  .home-signature-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+}
+
 .home-pillar-card {
   position: relative;
   display: flex;

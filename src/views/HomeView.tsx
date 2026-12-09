@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Activity, ArrowRight, Gamepad2, Sparkles, Wind } from 'lucide-react';
+import { Activity, ArrowRight, Calculator, Gamepad2, Sliders, Sparkles, Wind } from 'lucide-react';
 import type { AppRoute } from '../types';
 import { BrandLogo } from '../components/BrandLogo';
 
@@ -30,7 +30,7 @@ const PILLARS: readonly PillarConfig[] = [
     title: 'VU Meter',
     badgeClass: 'cat-signal',
     badgeLabel: 'Signal Processing',
-    description: 'Vocal Unstability Meter live con 45 interventi vocali italiani.',
+    description: 'Vocal Unstability Meter live con 60 interventi vocali italiani.',
     imageFile: 'assets/home/card_vu_meter.jpg',
     accentHex: '#00E6FF',
     iconBg: 'rgba(0, 230, 255, 0.14)',
@@ -44,7 +44,7 @@ const PILLARS: readonly PillarConfig[] = [
     title: 'Zen',
     badgeClass: 'cat-recovery',
     badgeLabel: 'Recovery Protocol',
-    description: '5 modalità guidate con loto organico, 45 frasi e musica ambient.',
+    description: '5 modalità guidate con loto organico, 55 frasi e musica ambient.',
     imageFile: 'assets/home/card_zen.jpg',
     accentHex: '#10B981',
     iconBg: 'rgba(16, 185, 129, 0.14)',
@@ -354,6 +354,180 @@ export function HomeView({ onNavigate }: HomeViewProps) {
           </div>
         </div>
       </button>
+
+      {/* BDSOUND SIGNATURE PLUGINS */}
+      <section aria-label="BDsound Signature Plugins" style={{ display: 'grid', gap: 12 }}>
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 3,
+            padding: '4px 2px 0',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span
+              className="mono"
+              style={{
+                fontSize: '0.7rem',
+                fontWeight: 800,
+                letterSpacing: '0.16em',
+                textTransform: 'uppercase',
+                color: '#D4AF37',
+              }}
+            >
+              BDSOUND SIGNATURE PLUGINS
+            </span>
+            <span
+              aria-hidden="true"
+              style={{
+                flex: 1,
+                height: 1,
+                background:
+                  'linear-gradient(90deg, rgba(212, 175, 55, 0.45), rgba(0, 230, 255, 0.14), transparent)',
+              }}
+            />
+          </div>
+          <p
+            style={{
+              margin: 0,
+              fontSize: '0.78rem',
+              color: '#94A3B8',
+              fontStyle: 'italic',
+            }}
+          >
+            Proprietary engineering technologies. Internally validated. Occasionally useful.
+          </p>
+        </div>
+
+        <div className="home-signature-grid">
+          {/* Plugin 01 — Smorza Usei Compressor */}
+          <button
+            type="button"
+            className="home-pillar-card"
+            onClick={() => onNavigate({ view: 'smorza' })}
+            style={{
+              borderColor: 'rgba(212, 175, 55, 0.36)',
+              boxShadow:
+                '0 14px 32px rgba(2, 6, 14, 0.56), inset 0 1px 0 rgba(246, 226, 156, 0.14)',
+            }}
+          >
+            <div className="home-pillar-inner" style={{ minHeight: 196 }}>
+              <div className="home-pillar-bg" aria-hidden="true">
+                {!failedImages['sig-smorza'] && (
+                  <img
+                    src={`${baseUrl}assets/home/card_smorza_usei.jpg`}
+                    alt=""
+                    loading="lazy"
+                    onError={() => markFailed('sig-smorza')}
+                  />
+                )}
+              </div>
+              <div
+                className="home-pillar-overlay"
+                aria-hidden="true"
+                style={{
+                  background:
+                    'linear-gradient(180deg, rgba(11,18,32,0.22) 0%, rgba(11,18,32,0.58) 52%, rgba(11,18,32,0.94) 100%)',
+                }}
+              />
+              <div
+                className="home-pillar-rim"
+                aria-hidden="true"
+                style={{ boxShadow: 'inset 0 0 0 1px rgba(212, 175, 55, 0.28)' }}
+              />
+              <div className="home-pillar-content">
+                <div className="home-pillar-top">
+                  <span
+                    className="home-pillar-icon"
+                    style={{
+                      background: 'rgba(212, 175, 55, 0.16)',
+                      border: '1px solid rgba(212, 175, 55, 0.45)',
+                      color: '#F6E29C',
+                      boxShadow: '0 0 18px rgba(212, 175, 55, 0.24)',
+                    }}
+                  >
+                    <Sliders size={18} strokeWidth={2} aria-hidden="true" />
+                  </span>
+                  <span className="badge cat-legendary">PLUGIN 01 · VST</span>
+                </div>
+                <div className="home-pillar-bottom">
+                  <div className="home-pillar-title-row">
+                    <h3 className="home-pillar-title">Smorza Usei Compressor™</h3>
+                    <ArrowRight size={18} color="#F6E29C" style={{ flexShrink: 0 }} aria-hidden="true" />
+                  </div>
+                  <p className="home-pillar-desc">
+                    Advanced Enthusiasm Dynamics Processor · Because every great idea needs a reality check.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </button>
+
+          {/* Plugin 02 — BDsound Time Estimator */}
+          <button
+            type="button"
+            className="home-pillar-card"
+            onClick={() => onNavigate({ view: 'estimator' })}
+            style={{
+              borderColor: 'rgba(0, 230, 255, 0.34)',
+              boxShadow:
+                '0 14px 32px rgba(2, 6, 14, 0.56), inset 0 1px 0 rgba(0, 230, 255, 0.14)',
+            }}
+          >
+            <div className="home-pillar-inner" style={{ minHeight: 196 }}>
+              <div className="home-pillar-bg" aria-hidden="true">
+                {!failedImages['sig-estimator'] && (
+                  <img
+                    src={`${baseUrl}assets/home/card_time_estimator.jpg`}
+                    alt=""
+                    loading="lazy"
+                    onError={() => markFailed('sig-estimator')}
+                  />
+                )}
+              </div>
+              <div
+                className="home-pillar-overlay"
+                aria-hidden="true"
+                style={{
+                  background:
+                    'linear-gradient(180deg, rgba(11,18,32,0.22) 0%, rgba(11,18,32,0.58) 52%, rgba(11,18,32,0.94) 100%)',
+                }}
+              />
+              <div
+                className="home-pillar-rim"
+                aria-hidden="true"
+                style={{ boxShadow: 'inset 0 0 0 1px rgba(0, 230, 255, 0.28)' }}
+              />
+              <div className="home-pillar-content">
+                <div className="home-pillar-top">
+                  <span
+                    className="home-pillar-icon"
+                    style={{
+                      background: 'rgba(0, 230, 255, 0.14)',
+                      border: '1px solid rgba(0, 230, 255, 0.42)',
+                      color: '#00E6FF',
+                      boxShadow: '0 0 18px rgba(0, 230, 255, 0.24)',
+                    }}
+                  >
+                    <Calculator size={18} strokeWidth={2} aria-hidden="true" />
+                  </span>
+                  <span className="badge cat-signal">PLUGIN 02 · ENGINE</span>
+                </div>
+                <div className="home-pillar-bottom">
+                  <div className="home-pillar-title-row">
+                    <h3 className="home-pillar-title">BDsound Time Estimator™</h3>
+                    <ArrowRight size={18} color="#00E6FF" style={{ flexShrink: 0 }} aria-hidden="true" />
+                  </div>
+                  <p className="home-pillar-desc">
+                    Universal Engineering Estimation Engine · 5 minuti o 2 settimane. Confidence: 100%.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </button>
+        </div>
+      </section>
 
       <p
         className="mono"

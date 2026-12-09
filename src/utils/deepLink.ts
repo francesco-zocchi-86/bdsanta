@@ -1,6 +1,13 @@
 import type { AppRoute, ViewId } from '../types';
 
-export const VALID_VIEWS: readonly ViewId[] = ['home', 'vu', 'zen', 'reset'] as const;
+export const VALID_VIEWS: readonly ViewId[] = [
+  'home',
+  'vu',
+  'zen',
+  'reset',
+  'smorza',
+  'estimator',
+] as const;
 
 const VALID_VIEW_SET = new Set<string>(VALID_VIEWS);
 
@@ -11,6 +18,12 @@ function resolveView(rawValue: string | null): ViewId {
   const normalized = rawValue.trim().toLowerCase();
   if (normalized === 'agc') {
     return 'vu';
+  }
+  if (normalized === 'smorza-usei' || normalized === 'compressor') {
+    return 'smorza';
+  }
+  if (normalized === 'time-estimator' || normalized === 'bdsound-estimator') {
+    return 'estimator';
   }
   if (VALID_VIEW_SET.has(normalized)) {
     return normalized as ViewId;

@@ -155,6 +155,8 @@ La navigazione usa 4 viste nell'header compatto (`Home`, `VU Meter`, `Zen`, `Res
 | **Brain Reset — Hub** | `?view=reset` | 11 giochi (1 Flagship Legendary + 10 tecnici). |
 | **Brain Reset — Gargantua 3D** | `?view=reset&game=gargantua` | 4 missioni Three.js (*Docking*, *Miller Escape*, *Mann Turret*, *Black Hole Slingshot*). |
 | **Brain Reset — Altri 10 Giochi** | `?view=reset&game=<id>` | `phase-lock`, `notch-hunter`, `asrc-surfer`, `beamformer-defender`, `hex-calm`, `pcb-dash`, `memory-stack`, `osc-flappy`, `bug-invaders`, `prompt-arkanoid`. |
+| **Plugin 01 — Smorza Usei Compressor™** | `?view=smorza` *(alias `compressor`, `smorza-usei`)* | Compressore analogico VST satirico sull'entusiasmo + 6 preset + CEO Bypass. |
+| **Plugin 02 — BDsound Time Estimator™** | `?view=estimator` *(alias `time-estimator`, `bdsound-estimator`)* | Motore di stima deterministico (5 MINUTI / 2 SETTIMANE, Confidence 100%) + Andrea Validation Engine™ + Reality Check. |
 
 ---
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { NavShell } from './components/NavShell';
 import type { AppRoute } from './types';
 import { parseRoute, syncRouteToHistory } from './utils/deepLink';
@@ -6,6 +6,13 @@ import { BrainResetView } from './views/BrainResetView';
 import { HomeView } from './views/HomeView';
 import { VuMeterView } from './views/VuMeterView';
 import { ZenView } from './views/ZenView';
+
+const SmorzaUseiView = lazy(() =>
+  import('./views/SmorzaUseiView').then((m) => ({ default: m.SmorzaUseiView })),
+);
+const TimeEstimatorView = lazy(() =>
+  import('./views/TimeEstimatorView').then((m) => ({ default: m.TimeEstimatorView })),
+);
 
 function readInitialRoute(): AppRoute {
   if (typeof window === 'undefined') {
@@ -64,6 +71,32 @@ export function App() {
           initialGameId={route.game}
           onGameChange={handleGameChange}
         />
+      );
+    }
+    if (route.view === 'smorza') {
+      return (
+        <Suspense
+          fallback={
+            <div className="panel mono" style={{ textAlign: 'center', padding: '28px 16px', color: '#D4AF37' }}>
+              Caricamento Smorza Usei Compressor™...
+            </div>
+          }
+        >
+          <SmorzaUseiView onBack={() => handleNavigate({ view: 'home' })} />
+        </Suspense>
+      );
+    }
+    if (route.view === 'estimator') {
+      return (
+        <Suspense
+          fallback={
+            <div className="panel mono" style={{ textAlign: 'center', padding: '28px 16px', color: '#00E6FF' }}>
+              Caricamento BDsound Time Estimator™...
+            </div>
+          }
+        >
+          <TimeEstimatorView onBack={() => handleNavigate({ view: 'home' })} />
+        </Suspense>
       );
     }
     return <VuMeterView onNavigate={handleNavigate} />;

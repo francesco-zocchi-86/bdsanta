@@ -28,6 +28,7 @@ import numpy as np
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 VU_JSON = REPO_ROOT / "src/data/vuPhrases.json"
 ZEN_JSON = REPO_ROOT / "src/data/zenSessions.json"
+ZEN_ABORT_JSON = REPO_ROOT / "src/data/zenAbortPhrases.json"
 MANIFEST_JSON = REPO_ROOT / "scripts/tts_pronunciation_manifest.json"
 AUDIO_ROOT = REPO_ROOT / "public/audio"
 REF_DIR = REPO_ROOT / "scripts/voice_refs"
@@ -35,8 +36,20 @@ REF_DIR = REPO_ROOT / "scripts/voice_refs"
 VOXCPM_PATH = "/Users/Shared/PIXI/.cache/models/voxcpm2-8bit"
 
 GROUPS = {
-    "vu": {"seed": 303691894, "ref_id": "vu-warn-01", "loud_db": -16.0, "max_sil": 34, "tgt_sil": 19},
-    "zen": {"seed": 909101, "ref_id": "zen-cool-open-1", "loud_db": -19.0, "max_sil": 40, "tgt_sil": 23},
+    "vu": {
+        "seed": 303691894,
+        "ref_text": "Attenzione: il VU Meter segnala entusiasmo in rapida salita. Consigliato meno tre decibel.",
+        "loud_db": -16.0,
+        "max_sil": 34,
+        "tgt_sil": 19,
+    },
+    "zen": {
+        "seed": 420202,
+        "ref_text": "Sistema in avvio. Appoggia le spalle e segui il cerchio.",
+        "loud_db": -17.0,
+        "max_sil": 34,
+        "tgt_sil": 19,
+    },
 }
 
 
@@ -140,6 +153,10 @@ def load_clips(only: str, manifest: dict[str, dict[str, str]]) -> list[tuple[str
                 for v in session["slots"][slot]["variants"]:
                     cid = str(v["id"])
                     clips.append((cid, "zen", manifest[cid]["ttsText"], rel(str(v["audioFile"]))))
+        if ZEN_ABORT_JSON.exists():
+            for item in json.loads(ZEN_ABORT_JSON.read_text(encoding="utf-8")):
+                cid = str(item["id"])
+                clips.append((cid, "zen", manifest[cid]["ttsText"], rel(str(item["audioFile"]))))
     return clips
 
 
@@ -161,7 +178,7 @@ def main() -> int:
         if not ref_wav.exists():
             print(f"ERROR missing reference voice {ref_wav}", file=sys.stderr)
             return 1
-        refs[group] = (str(ref_wav), manifest[str(cfg["ref_id"])]["ttsText"])
+        refs[group] = (str(ref_wav), str(cfg["ref_text"]))
 
     import mlx.core as mx
     from mlx_audio.tts.utils import load_model
