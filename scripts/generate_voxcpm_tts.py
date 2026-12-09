@@ -153,16 +153,17 @@ def load_clips(only: str, manifest: dict[str, dict[str, str]]) -> list[tuple[str
                 for v in session["slots"][slot]["variants"]:
                     cid = str(v["id"])
                     clips.append((cid, "zen", manifest[cid]["ttsText"], rel(str(v["audioFile"]))))
+    if only in ("all", "zen-abort"):
         if ZEN_ABORT_JSON.exists():
             for item in json.loads(ZEN_ABORT_JSON.read_text(encoding="utf-8")):
                 cid = str(item["id"])
-                clips.append((cid, "zen", manifest[cid]["ttsText"], rel(str(item["audioFile"]))))
+                clips.append((cid, "vu", manifest[cid]["ttsText"], rel(str(item["audioFile"]))))
     return clips
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Generate ANDREA DSP voices with VoxCPM2")
-    parser.add_argument("--only", choices=["all", "vu", "zen"], default="all")
+    parser.add_argument("--only", choices=["all", "vu", "zen", "zen-abort"], default="all")
     parser.add_argument("--limit", type=int, default=0)
     parser.add_argument("--skip-existing", action="store_true")
     args = parser.parse_args()

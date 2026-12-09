@@ -493,8 +493,7 @@ export function ZenView({ initialSessionId, onSessionChange }: ZenViewProps) {
     activeSession ? drawSessionCues(activeSession) : [],
   );
   const [activeCueText, setActiveCueText] = useState<string | null>(null);
-  const [abortToastText, setAbortToastText] = useState<string | null>(null);
-  const abortToastTimerRef = useRef<number | null>(null);
+  const [abortModalText, setAbortModalText] = useState<string | null>(null);
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
   const [hoveredControl, setHoveredControl] = useState<string | null>(null);
 
@@ -577,9 +576,6 @@ export function ZenView({ initialSessionId, onSessionChange }: ZenViewProps) {
   // Cleanup audio & ambient music on unmount
   useEffect(() => {
     return () => {
-      if (abortToastTimerRef.current !== null) {
-        window.clearTimeout(abortToastTimerRef.current);
-      }
       stopAudio();
       stopMusic();
     };
@@ -708,49 +704,42 @@ export function ZenView({ initialSessionId, onSessionChange }: ZenViewProps) {
     [onSessionChange, stopAudio],
   );
 
-  const triggerAbortEasterEgg = useCallback(
-    (showToastOnModeScreen: boolean): string | null => {
-      if (
-        !activeSession ||
-        elapsedSec < 4 ||
-        elapsedSec >= activeSession.durationSec - 4 ||
-        ZEN_ABORT_PHRASES.length === 0
-      ) {
-        return null;
-      }
-      // Occasional Easter egg (~65% on early interruption)
-      if (Math.random() > 0.65) {
-        return null;
-      }
-      const picked = pickWithoutRecentRepeat(ZEN_ABORT_PHRASES, 'zen-abort', 0.5);
-      if (!picked) {
-        return null;
-      }
-      if (voiceEnabledRef.current) {
-        void play({
-          audioPath: picked.audioFile,
-          fallbackText: picked.text,
-        });
-      }
-      if (showToastOnModeScreen) {
-        setAbortToastText(picked.text);
-        if (abortToastTimerRef.current !== null) {
-          window.clearTimeout(abortToastTimerRef.current);
-        }
-        abortToastTimerRef.current = window.setTimeout(() => {
-          setAbortToastText(null);
-          abortToastTimerRef.current = null;
-        }, 6800);
-      }
-      return picked.text;
-    },
-    [activeSession, elapsedSec, play],
-  );
+  const triggerAbortEasterEgg = useCallback((): string | null => {
+    if (
+      !activeSession ||
+      elapsedSec < 4 ||
+      elapsedSec >= activeSession.durationSec - 4 ||
+      ZEN_ABORT_PHRASES.length === 0
+    ) {
+      return null;
+    }
+    // Occasional Easter egg (~65% on early interruption)
+    if (Math.random() > 0.65) {
+      return null;
+    }
+    const picked = pickWithoutRecentRepeat(ZEN_ABORT_PHRASES, 'zen-abort', 0.5);
+    if (!picked) {
+      return null;
+    }
+    if (voiceEnabledRef.current) {
+      void play({
+        audioPath: picked.audioFile,
+        fallbackText: picked.text,
+      });
+    }
+    setAbortModalText(picked.text);
+    return picked.text;
+  }, [activeSession, elapsedSec, play]);
+
+  const handleCloseAbortModal = useCallback(() => {
+    stopAudio();
+    setAbortModalText(null);
+  }, [stopAudio]);
 
   const handleBackToModes = useCallback(() => {
     stopAudio();
     stopMusic();
-    triggerAbortEasterEgg(true);
+    triggerAbortEasterEgg();
     triggeredSlotsRef.current.clear();
     setRunning(false);
     setElapsedSec(0);
@@ -771,10 +760,7 @@ export function ZenView({ initialSessionId, onSessionChange }: ZenViewProps) {
       setRunning(false);
       stopAudio();
       stopMusic();
-      const quip = triggerAbortEasterEgg(false);
-      if (quip) {
-        setActiveCueText(quip);
-      }
+      triggerAbortEasterEgg();
       return;
     }
 
@@ -787,7 +773,7 @@ export function ZenView({ initialSessionId, onSessionChange }: ZenViewProps) {
       setDrawnCues(drawSessionCues(activeSession));
     }
 
-    setAbortToastText(null);
+    setAbortModalText(null);
     setRunning(true);
     if (!musicMutedRef.current) {
       const sessionTrack = MUSIC_TRACKS.find((t) => t.id === activeSession.id);
@@ -804,10 +790,10 @@ export function ZenView({ initialSessionId, onSessionChange }: ZenViewProps) {
     setRunning(false);
     stopAudio();
     stopMusic();
-    const quip = triggerAbortEasterEgg(false);
+    triggerAbortEasterEgg();
     triggeredSlotsRef.current.clear();
     setElapsedSec(0);
-    setActiveCueText(quip);
+    setActiveCueText(null);
     setDrawnCues(drawSessionCues(activeSession));
   }, [activeSession, stopAudio, triggerAbortEasterEgg]);
 
@@ -862,10 +848,86 @@ export function ZenView({ initialSessionId, onSessionChange }: ZenViewProps) {
     setFailedImages((prev) => (prev[id] ? prev : { ...prev, [id]: true }));
   }, []);
 
+  const abortModal = abortModalText ? (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Sessione Zen interrotta"
+      style={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: 9999,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: 20,
+        background: 'rgba(5, 9, 18, 0.78)',
+        backdropFilter: 'blur(10px)',
+        WebkitBackdropFilter: 'blur(10px)',
+      }}
+    >
+      <div
+        style={{
+          width: '100%',
+          maxWidth: 380,
+          borderRadius: 18,
+          padding: '22px 20px 18px',
+          background:
+            'linear-gradient(160deg, rgba(23, 36, 52, 0.98) 0%, rgba(11, 18, 32, 0.99) 100%)',
+          border: '1px solid rgba(212, 175, 55, 0.55)',
+          boxShadow:
+            '0 24px 64px rgba(0, 0, 0, 0.72), 0 0 28px rgba(212, 175, 55, 0.14), inset 0 1px 0 rgba(246, 226, 156, 0.18)',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          textAlign: 'center',
+          gap: 14,
+        }}
+      >
+        <span
+          className="mono"
+          style={{
+            fontSize: '0.68rem',
+            fontWeight: 700,
+            letterSpacing: '0.16em',
+            textTransform: 'uppercase',
+            color: '#D4AF37',
+          }}
+        >
+          ANDREA DSP™ · SESSIONE INTERROTTA
+        </span>
+        <p
+          style={{
+            margin: 0,
+            color: '#F1F5F9',
+            fontSize: '1.02rem',
+            fontWeight: 600,
+            lineHeight: 1.5,
+          }}
+        >
+          «{abortModalText}»
+        </p>
+        <button
+          type="button"
+          className="btn btn-primary"
+          onClick={handleCloseAbortModal}
+          style={{
+            minWidth: 120,
+            justifyContent: 'center',
+            marginTop: 4,
+          }}
+        >
+          OK
+        </button>
+      </div>
+    </div>
+  ) : null;
+
   // STEP 1: Mode Selection First (Illustrated 16:9 ANDREA DSP™ Cards)
   if (!activeSession) {
     return (
       <div className="stack">
+        {abortModal}
         <section className="panel stack" style={{ gap: 14 }}>
           <div className="panel-header" style={{ marginBottom: 0 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
@@ -900,44 +962,6 @@ export function ZenView({ initialSessionId, onSessionChange }: ZenViewProps) {
               <span>{ZEN_SESSIONS.length} modalità · 55 voci</span>
             </span>
           </div>
-
-          {abortToastText && (
-            <div
-              role="status"
-              aria-live="polite"
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 10,
-                padding: '10px 14px',
-                borderRadius: 12,
-                background: 'rgba(212, 175, 55, 0.12)',
-                border: '1px solid rgba(212, 175, 55, 0.42)',
-                color: '#F6E29C',
-                fontSize: '0.84rem',
-                fontStyle: 'italic',
-                lineHeight: 1.4,
-              }}
-            >
-              <span>«{abortToastText}»</span>
-              <button
-                type="button"
-                onClick={() => setAbortToastText(null)}
-                aria-label="Chiudi messaggio"
-                style={{
-                  background: 'transparent',
-                  border: 'none',
-                  color: '#D4AF37',
-                  cursor: 'pointer',
-                  padding: 2,
-                  flexShrink: 0,
-                }}
-              >
-                <X size={14} aria-hidden="true" />
-              </button>
-            </div>
-          )}
 
           <div className="zen-mode-grid">
             {ZEN_SESSIONS.map((session) => {
@@ -1590,6 +1614,7 @@ export function ZenView({ initialSessionId, onSessionChange }: ZenViewProps) {
           </div>
         )}
       </div>
+      {abortModal}
     </section>
   );
 }
